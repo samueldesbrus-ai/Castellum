@@ -581,7 +581,7 @@ function dessinerUnite(u) {
   shadow(u.x, u.y, 36);
   if (u.j >= 0) { ctx.save(); ctx.globalAlpha = .5; ctx.strokeStyle = HEROS[p.heros].couleur; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(u.x, u.y + 2, 20, 8, 0, 0, 7); ctx.stroke(); ctx.restore(); }
   const fr = u.etat === 1 ? [1, 2, 3, 4, 5, 6][Math.floor(u.animT * 12) % 6] : 0, lunge = u.etat === 2 ? Math.max(0, Math.sin(u.animT * 9)) * 6 : 0;
-  drawCell(sh, u.dir || 0, fr, u.x, u.y - lunge, u.type === 'pillard' ? .78 : .74);
+  drawCell(sh, u.dir || 0, fr, u.x, u.y - lunge, u.type === 'pillard' ? .9 : .84);
   if (u.pv < 100) bar(u.x, u.y - 92, 40, u.pv / 100, u.j === D.vous ? '#7BC86C' : '#E8573E');
 }
 export function dessinerFleches() {

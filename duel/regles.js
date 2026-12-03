@@ -158,6 +158,45 @@ function bfs(S, de, vers, j) {
   pts.shift(); pts[pts.length - 1] = { x: vers.x, y: vers.y };
   return pts;
 }
+// Une enceinte doit toujours avoir une porte : si le donjon ou un bâtiment du camp se retrouve enfermé
+// (tracés faits en petits morceaux, sans porte automatique), on ouvre une porte dans le mur le plus
+// proche d'une forêt, pour que les villageois puissent sortir récolter.
+function enferme(S, h0, j) {
+  // zone close par les murs du camp (portes comprises) autour de l'hexagone h0 ; null si elle s'ouvre sur la carte
+  const vus = new Set([h0.q + ',' + h0.r]), file = [[h0.q, h0.r]], zone = [];
+  while (file.length) {
+    const [q, r] = file.shift(); zone.push([q, r]);
+    if (zone.length > 900) return null;
+    for (let c = 0; c < 6; c++) {
+      const q2 = q + DIRS[c][0], r2 = r + DIRS[c][1], k = q2 + ',' + r2; if (vus.has(k)) continue;
+      const w = S.murMap.get(cleCote(...coteCanon(q, r, c))); if (w && w.j === j) continue;
+      vus.add(k); file.push([q2, r2]);
+    }
+  }
+  return zone;
+}
+export function assurePortes(S, carte, j) {
+  if (!S.murMap) indexMurs(S);
+  const m = w => ({ x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2 });
+  const faites = new Set();
+  for (const b of S.bat.filter(b => b.j === j)) {
+    const c0 = centreBat(b), zone = enferme(S, mondeVersHex(c0.x, c0.y), j); if (!zone) continue;
+    const cle = zone.map(([q, r]) => q + ',' + r).sort()[0]; if (faites.has(cle)) continue; faites.add(cle);
+    const dedans = new Set(zone.map(([q, r]) => q + ',' + r));
+    const bord = (S.murs || []).filter(w => w.j === j && (dedans.has(w.q + ',' + w.r) !== dedans.has((w.q + DIRS[w.c][0]) + ',' + (w.r + DIRS[w.c][1]))));
+    // au moins une porte, puis une pour 9 côtés d'enceinte, bien réparties
+    const besoin = Math.max(1, Math.floor(bord.length / 9));
+    const foret = w => { let bd = 1e9; carte.arbres.forEach((t, i) => { if (S.noeuds.a[i] > 0) bd = Math.min(bd, Math.hypot(t.x - m(w).x, t.y - m(w).y)); }); return bd; };
+    while (bord.filter(w => w.porte).length < besoin) {
+      const portes = bord.filter(w => w.porte), libres = bord.filter(w => !w.porte); if (!libres.length) break;
+      const score = w => portes.length ? Math.min(...portes.map(p => Math.hypot(m(p).x - m(w).x, m(p).y - m(w).y))) : -foret(w);
+      libres.sort((a, b) => score(b) - score(a));
+      const w = libres[0]; w.porte = true; if (w.niv >= 1) w.pv = Math.max(w.pv, MUR.pvPorte); else w.ch = Math.max(w.ch || 0, MUR.tPorte);
+    }
+  }
+  indexMurs(S);
+}
+
 // prochain point à viser pour aller de u vers p sans buter contre un mur
 export function cheminVers(S, u, p, j) {
   if (!S.murs || !S.murs.length || !coupeMur(S, u.x, u.y, p.x, p.y, j)) { u.chemin = null; return p; }
@@ -298,6 +337,7 @@ export function commande(S, carte, j, heros, m) {
       S.murs.push(poserBouts({ id: S.nid++, j, q, r, c: cc, porte, niv: 0, pv: Math.round((porte ? MUR.pvPorte : MUR.pv) * .3), ch: porte ? MUR.tPorte : MUR.t }));
     });
     indexMurs(S);
+    assurePortes(S, carte, j);
     return null;
   }
   if (m.t === 'renfort') {

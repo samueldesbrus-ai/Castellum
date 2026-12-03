@@ -436,11 +436,11 @@ function dessinerHeros(H, p, moi) {
   ctx.save(); ctx.globalAlpha = .55; ctx.strokeStyle = HEROS[p.heros].couleur; ctx.lineWidth = 6;
   ctx.beginPath(); ctx.ellipse(H.x, H.y + 2, 34, 13, 0, 0, 7); ctx.stroke(); ctx.restore();
   shadow(H.x, H.y, 44);
-  if (H.mort) { ctx.save(); ctx.globalAlpha = .35; drawCell(sheet, 0, 0, H.x, H.y, 1.02); ctx.restore(); if (moi) { ctx.font = 'bold 22px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#231A36'; ctx.fillStyle = '#FFE2A8'; const t = 'Tu te relèves dans ' + H.mort + ' s'; ctx.strokeText(t, H.x, H.y - 150); ctx.fillText(t, H.x, H.y - 150); } return; }
+  if (H.mort) { ctx.save(); ctx.globalAlpha = .35; drawCell(sheet, 0, 0, H.x, H.y, .97); ctx.restore(); if (moi) { ctx.font = 'bold 22px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#231A36'; ctx.fillStyle = '#FFE2A8'; const t = 'Tu te relèves dans ' + H.mort + ' s'; ctx.strokeText(t, H.x, H.y - 150); ctx.fillText(t, H.x, H.y - 150); } return; }
   if (H.pv != null && H.pv < 100) bar(H.x, H.y - 138, 64, H.pv / 100, H.pv < 35 ? '#E8573E' : '#7BC86C');
   const b = 'duel/heros-' + p.heros + '-b';
-  if (H.travail && !H.bouge && IMG[b] && IMG[b].width) drawCell(b, H.sdir || 0, [3, 4, 4, 5][Math.floor(H.animT * 7) % 4], H.x, H.y, 1.02);
-  else drawCell(sheet, H.dir || 0, fr, H.x, H.y, 1.02);
+  if (H.travail && !H.bouge && IMG[b] && IMG[b].width) drawCell(b, H.sdir || 0, [3, 4, 4, 5][Math.floor(H.animT * 7) % 4], H.x, H.y, .97);
+  else drawCell(sheet, H.dir || 0, fr, H.x, H.y, .97);
   // la récolte s'empile dans ses bras, comme en solo
   const C = H.charge; const n = C ? C.bois + C.pierre + C.or : 0;
   if (n > 0) {
@@ -548,7 +548,7 @@ function dessiner() {
   dessinerFleches();
   G.fx.forEach(f => { ctx.save(); ctx.globalAlpha = 1 - f.t / f.d; ctx.fillStyle = f.c; ctx.translate(f.x, f.y); ctx.fillRect(-f.r / 2, -f.r / 2, f.r, f.r * .7); ctx.restore(); });
   // mon héros reste visible en transparence derrière les arbres
-  if (me && D.joueurs[D.vous]) { ctx.save(); ctx.globalAlpha = .28; const s = feuille(D.joueurs[D.vous].heros, D.vous); drawCell(s, me.dir || 0, me.bouge ? [1, 2, 3, 4, 5, 6][Math.floor(me.animT * 12) % 6] : 0, me.x, me.y, 1.02); ctx.restore(); }
+  if (me && D.joueurs[D.vous]) { ctx.save(); ctx.globalAlpha = .28; const s = feuille(D.joueurs[D.vous].heros, D.vous); drawCell(s, me.dir || 0, me.bouge ? [1, 2, 3, 4, 5, 6][Math.floor(me.animT * 12) % 6] : 0, me.x, me.y, .97); ctx.restore(); }
   // bords de la carte
   ctx.fillStyle = 'rgba(20,14,34,.85)';
   if (vx0 < 0) ctx.fillRect(vx0, vy0, -vx0, vy1 - vy0);

@@ -3,6 +3,13 @@
 À lire en premier par toute nouvelle discussion. Décisions prises avec Samuel (décembre 2026).
 Le dépôt et l'adresse restent « Castellum » : https://samueldesbrus-ai.github.io/Castellum/
 
+## Protocole de vérification avant chaque publication
+1. **Tailles** : `python3 outils/verif_tailles.py` (serveur local lancé à la racine). Cibles : héros = 1,00 ; villageois, soldats, pillards = 0,82 à 0,95 du héros (Jeanne, la vieille dame, un peu plus petite). Le script sort en erreur au-delà de 8 % d'écart.
+2. **Déplacements** : simulation de 45 min contre le bot ; aucun villageois immobile, chaque enceinte a une porte.
+3. **Partie complète** : le bot doit pouvoir prendre un donjon passif ; écran de fin affiché.
+4. **Sauvegardes du solo** : rejouer une ancienne sauvegarde sur la nouvelle version.
+5. **Captures téléphone** (390 × 844) de chaque écran touché, regardées avant d'annoncer.
+
 ## Règle d'or : un seul jeu
 - Solo et duel partagent **les mêmes systèmes**, écrits une seule fois dans `duel/` (modules communs `monde.js`, `regles.js`, utilisés aussi par le serveur `serveur/`). Le solo (`index.html`) s'y branche progressivement.
 - Avant de publier : `git pull`, rejouer une ancienne sauvegarde sur la nouvelle version, ne rien écraser du travail d'une autre discussion.
