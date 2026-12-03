@@ -34,7 +34,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #phase{background:rgba(35,26,54,.82);border-radius:14px;padding:6px 12px;text-align:center;min-width:150px}
 #phase .t{font-weight:700;font-size:16px}
 #phase .bar{height:6px;border-radius:3px;background:#45386A;margin-top:5px;overflow:hidden}
-#obj{font-size:13px;margin-top:5px;color:#F7D9A8;max-width:260px}
+#obj{font-size:13px;margin-top:5px;color:#F7D9A8;max-width:260px}#obj.hint{color:#FFE9A8;font-weight:bold}#phase{pointer-events:auto;cursor:pointer}
 #phase .bar i{display:block;height:100%;width:0;background:var(--orange)}
 #keep{background:rgba(35,26,54,.82);border-radius:14px;padding:6px 10px;font-size:13px;min-width:110px}
 #keep .bar{height:7px;border-radius:4px;background:#45386A;margin-top:4px;overflow:hidden}
@@ -699,6 +699,7 @@ function reveal(sl){sl.hidden=false;sl.born=null;sl.rev=G.t;puff(sl.x,sl.y-20,12
 function gateDone(){switch(G.ch){case 1:return G.fire.lit&&G.stats.recruits>=3;case 2:return G.houses>=2&&!!G.cabane;case 3:return G.kl>=1&&G.armory.state===1;
   case 4:return G.kl>=2&&G.segs.every(x=>x.built||x.alive);case 5:return G.cages.some(c=>c.open)&&G.age>=1;case 6:return G.cages.filter(c=>c.open).length>=4;default:return false;}}
 function startChapter(n){G.ch=n;const c=CHAP[n];G.Rt=Math.max(G.Rt,c.R);showChapter(n);
+  if(n===3&&!G.said.libre){G.said.libre=1;setTimeout(()=>toast('À toi de jouer : le but du chapitre est en haut, fais-le dans l’ordre que tu veux. Touche-le pour un indice.',5),5200);}
   if(n===4)G.slots.forEach(x=>{if(x.type==='mur'||x.type==='porte'||x.ring){x.hidden=false;x.born=null;}});
   if(n===4)setTimeout(()=>toast('Les fondations de l’ancienne enceinte réapparaissent',3),5000);}
 function dawnErrant(){if(G.errants.length>=3)return;const fs=G.efires.filter(f=>inTerr(f.x,f.y,80)&&!G.errants.some(e=>e.fire===f)&&dist(f,G.hero)>500);if(!fs.length)return;
@@ -791,7 +792,7 @@ function render(){
    G.ui.forEach(p=>{const t=p.t,e=t*t;const x=p.x+(tx-p.x)*e,y=p.y+(ty-p.y)*e-Math.sin(t*Math.PI)*70;const im=IMG.piece;if(im&&im.width)ctx.drawImage(im,x-14,y-14,28,28);});}
   if(joy.on){ctx.globalAlpha=.35;ctx.fillStyle='#F7EFDF';ctx.beginPath();ctx.arc(joy.ox,joy.oy,48,0,7);ctx.fill();ctx.globalAlpha=.7;const dx=joy.x-joy.ox,dy=joy.y-joy.oy,m=Math.min(48,Math.hypot(dx,dy))/(Math.hypot(dx,dy)||1);ctx.beginPath();ctx.arc(joy.ox+dx*m,joy.oy+dy*m,22,0,7);ctx.fill();ctx.globalAlpha=1;}
   // guidage vers l'objectif
-  if(G.obj&&G.obj.target&&!G.hero.dead){const o=G.obj.target;const sx=(o.x-cam.x)*z+VW/2,sy=(o.y-cam.y)*z+VH/2;
+  if(G.obj&&G.obj.target&&!G.hero.dead&&arrowOn()){const o=G.obj.target;const sx=(o.x-cam.x)*z+VW/2,sy=(o.y-cam.y)*z+VH/2;
     if(sx<30||sx>VW-30||sy<90||sy>VH-30){const a=Math.atan2(sy-VH/2,sx-VW/2);const r=Math.min(VW,VH)/2-56;ctx.save();ctx.translate(VW/2+Math.cos(a)*r,VH/2+Math.sin(a)*r*1.1);ctx.rotate(a);ctx.fillStyle='#F0A25A';ctx.strokeStyle='#231A36';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(26,0);ctx.lineTo(-12,-18);ctx.lineTo(-4,0);ctx.lineTo(-12,18);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();}
     else{const by=sy-(G.obj.tree?230:120)*z-Math.abs(Math.sin(G.t*4))*14;ctx.fillStyle='#F0A25A';ctx.strokeStyle='#231A36';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(sx,by+22);ctx.lineTo(sx-16,by);ctx.lineTo(sx-6,by);ctx.lineTo(sx-6,by-16);ctx.lineTo(sx+6,by-16);ctx.lineTo(sx+6,by);ctx.lineTo(sx+16,by);ctx.closePath();ctx.fill();ctx.stroke();}}
   // flèche vers le donjon si loin
@@ -976,11 +977,24 @@ function objective(){const H=G.hero;
         return {t:'Marche sur le château avec ton armée',target:G.fort};}
       return {t:G.corvin&&!G.corvin.dead?'Prends le château et défais le baron Corvin':'Abats les murs du château',target:G.fort};}
   }}
+// À partir du chapitre 3, le joueur voit le but du chapitre et choisit son ordre ; l'étape suivante et la flèche
+// ne s'affichent que s'il touche l'objectif, ou s'il n'avance plus depuis 45 s.
+const ck=b=>b?'✓':'○';
+function chapterGoal(){const segs=G.segs.filter(x=>x.built||x.alive).length;
+  switch(G.ch){case 3:return `Relève le hameau : donjon ${ck(G.kl>=1)} · armurerie ${ck(G.armory.state===1)}`;
+    case 4:return `Défends le hameau : soldat ${ck(G.allies.some(a=>!a.hero&&!a.dead))} · tour ${ck(G.towers.length)} · enceinte ${segs}/20 · donjon ${ck(G.kl>=2)}`;
+    case 5:return `Le bourg : 1er camp ${ck(G.cages.some(c=>c.open&&c.prisoner==='gens'))} · âge du bourg ${ck(G.age>=1)}`;
+    case 6:return `Libère les héros : ${G.cages.filter(c=>c.open&&c.prisoner!=='gens').length}/3`;
+    default:return `Reconquête : armée ${Math.min(armyN(),10)}/10 · bataille ${ck(G.sallyDone)} · château ${ck(G.fort.dead&&G.corvin&&G.corvin.dead)}`;}}
+function progressSig(){return [G.ch,G.houses,G.kl,G.armory.state,G.segs.filter(x=>x.built||x.alive).length,G.towers.length,G.cages.filter(c=>c.open).length,G.camps.filter(c=>c.dead).length,G.age,G.stats.recruits,G.allies.length,!!G.sally,G.res.bois>>4,G.res.pierre>>3,G.res.or>>3].join();}
+function hintOn(){return G.t<(G.hintUntil||0);}
+function arrowOn(){return G.ch<=2||hintOn()||(G.phase==='jour'&&G.t-(G.progT||0)>45);}
 function updatePhaseHud(){let t,f;
   if(G.phase==='jour'){t=`Ch. ${G.ch} · Jour ${G.day} · ${Math.ceil(G.phaseT)} s`;f=1-G.phaseT/G.phaseLen;}
   else if(G.phase==='nuit'){const left=G.enemies.filter(e=>!e.dead&&!e.home).length+G.spawnQ.length;t=`Nuit ${G.night} · ${left} ennemis`;const tot=Math.max(1,G.waveSize||1);f=1-left/tot;}
   else{t='Aube';f=1;}
-  if(!G.objT||G.t-G.objT>.3){G.objT=G.t;G.obj=objective();$('obj').textContent=G.obj.t;}
+  if(!G.objT||G.t-G.objT>.3){G.objT=G.t;G.obj=objective();const sig=progressSig();if(sig!==G.progSig){G.progSig=sig;G.progT=G.t;}
+    const goal=G.phase==='nuit'||G.ch<=2||hintOn()?null:chapterGoal();$('obj').textContent=goal?goal+'  ›':G.obj.t;$('obj').classList.toggle('hint',!!(G.ch>2&&hintOn()));}
   $('pt').textContent=t;$('pb').style.width=(f*100)+'%';$('pb').style.background=G.phase==='nuit'?'#9B7BD4':'#F0A25A';}
 function endGame(win){G.over=true;clearSave();if(win){try{localStorage.removeItem('castellum-aube');}catch(e){}}
   {const di=!win&&dawnInfo();const bd=$('bdawn');bd.style.display=di?'':'none';if(di)bd.textContent=`Reprendre à l’aube du jour ${di.day}`;
@@ -1256,6 +1270,7 @@ function begin(){clearSave();try{localStorage.removeItem('castellum-aube');}catc
 $('play').disabled=true;
 loadAll().then(()=>{$('loading').textContent='';$('play').disabled=false;newGame();cam.x=G.hero.x;cam.y=G.hero.y-70;});
 $('start').addEventListener('pointerdown',e=>{if(e.target.id==='play')return;sndInit();if(!SND.cur)musicNow('theme1');},{passive:true});
+$('phase').addEventListener('pointerdown',e=>{e.stopPropagation();if(!G||G.over)return;G.hintUntil=G.t+15;G.objT=0;snd('carte',.4);});
 $('bdawn').onclick=()=>{try{const s=localStorage.getItem('castellum-aube');if(s)localStorage.setItem(SAVE_KEY,s);}catch(e){}$('end').classList.add('hidden');resume();};
 $('play').onclick=()=>{sndInit();if(savedInfo())resume();else if(!seenIntro())playIntro(begin);else begin();};$('again').onclick=begin;
 $('bnew').onclick=()=>{const b=$('bnew');if(!b.dataset.sure){b.dataset.sure='1';b.textContent='Sûr ? La partie en cours sera effacée';return;}sndInit();clearSave();if(!seenIntro())playIntro(begin);else begin();};
