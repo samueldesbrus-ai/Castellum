@@ -129,7 +129,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
  </div>
 </div>
 <div id="end" class="overlay hidden">
- <div class="box"><img id="crown" alt="" style="display:none;height:220px;margin:-10px auto 4px;filter:drop-shadow(0 8px 18px rgba(0,0,0,.5))"><h1 id="et">Victoire</h1><p id="ep"></p><p id="eq" style="font-style:italic;font-family:Georgia,serif;color:#FFE2A8;display:none"></p><button class="btn" id="again">Rejouer</button></div>
+ <div class="box"><img id="crown" alt="" style="display:none;height:220px;margin:-10px auto 4px;filter:drop-shadow(0 8px 18px rgba(0,0,0,.5))"><h1 id="et">Victoire</h1><p id="ep"></p><p id="eq" style="font-style:italic;font-family:Georgia,serif;color:#FFE2A8;display:none"></p><button class="btn" id="bdawn" style="display:none">Reprendre à l’aube</button> <button class="btn" id="again">Rejouer</button></div>
 </div>
 <script>
 'use strict';
@@ -383,7 +383,7 @@ function keepW(){return G.kl<2?300:AGE_KEEP_W[G.age];}
 function addBuilt(x,y,r){G.built.push({x,y,r,t:G.t});}
 function build(s){
   const pop={x:s.x,y:s.y};
-  if(s.type==='mur'||s.type==='porte'){const g=s.seg;const st=G.age>=1?140:60;g.ab=false;g.alive=true;g.hp=g.max=st*(g.gate?1.5:1);buildSegCache(g);g.pop=0;s.paid={};}
+  if(s.type==='mur'||s.type==='porte'){const g=s.seg;g.built=true;const st=G.age>=1?140:60;g.ab=false;g.alive=true;g.hp=g.max=st*(g.gate?1.5:1);buildSegCache(g);g.pop=0;s.paid={};}
   else if(s.type==='tour'){G.towers.push({x:s.x,y:s.y,cd:0,pop:0,aim:null,anim:0,garrison:[]});s.done=true;}
   else if(s.type==='maison'){G.houses++;G.decor.push({k:['chaumiere-a','chaumiere-c','chaumiere-b'][G.houses%3],x:s.x,y:s.y,w:G.houses%3===2?200:250,pop:0,r:75});s.done=true;addBuilt(s.x,s.y,110);toast('Nouvelle maison : deux familles de plus peuvent s’installer',2);}
   else if(s.type==='cabane'){G.cabane={x:s.x,y:s.y};G.decor.push({k:'cabane-bucheron',x:s.x,y:s.y,w:250,pop:0,r:85});s.done=true;addBuilt(s.x,s.y,120);toast('Atelier de bûcheron : tes villageois portent plus et déposent ici');}
@@ -438,7 +438,7 @@ function shoot(from,to,dmg,side,h0=60){
   const lead=to.vx!=null?.35:0;const tx=to.x+(to.vx||0)*lead,ty=to.y+(to.vy||0)*lead;
   const d=Math.hypot(tx-from.x,ty-from.y);snd('arc',from===G.hero?.7:.3,from.x,from.y);G.arrows.push({x0:from.x,y0:from.y,h0,x1:tx,y1:ty,t:0,dur:Math.max(.25,d/620),H:d*.22,target:to,dmg,side,stuck:0});
 }
-function hurt(u,d){if(u.dead||u.down>0)return;if(u.hero&&u.hp-d<=0){u.hp=u.max;u.down=20;u.x=KEEP.x+rnd(-70,70);u.y=KEEP.y+170;u.mode='follow';toast(`${u.name} est blessé·e et se replie au camp`,2);return;}u.hp-=d;u.flash=.15;if(u.hp<=0)kill(u);}
+function hurt(u,d){if(u.dead||u.down>0)return;if(u.home)u.prov=6;if(u.hero&&u.hp-d<=0){u.hp=u.max;u.down=20;u.x=KEEP.x+rnd(-70,70);u.y=KEEP.y+170;u.mode='follow';toast(`${u.name} est blessé·e et se replie au camp`,2);return;}u.hp-=d;u.flash=.15;if(u.hp<=0)kill(u);}
 function kill(u){u.dead=.01;if(G.enemies.includes(u))gainXp((u.gold||1)*2);else if(G.animals.includes(u))gainXp(4);else if(u.kind==='camp')gainXp(25);if(u.kind==='camp'){G.stats.camps++;if(u.fort){toast('Le fort de Corvin est tombé !',3);}else{const cg=G.cages.find(c=>c.camp===u);toast(cg?'Camp détruit ! Libère les prisonniers de la cage':'Camp du baron détruit !',2.4);}}
   if(u.kind==='corvin')toast('Le baron Corvin est vaincu !',3);
   if(u.kind!=='camp')snd('mort',.6,u.x,u.y);
@@ -461,10 +461,12 @@ function update(dt){
   if(toastT>0){toastT-=dt;if(toastT<=0)toastEl.classList.remove('on');}
   // phase jour / nuit
   if(G.phase==='jour'){G.phaseT-=dt;if(G.phaseT<=8&&!G.bell){G.bell=true;toast(G.fire.lit?'Le soir tombe : prépare-toi !':'Le soir tombe…');snd('cloche',.6);}if(G.phaseT<=0){G.bell=false;startNight();}}
-  else if(G.phase==='nuit'){G.phaseT+=dt;if(G.spawnQ.length===0&&G.enemies.every(e=>e.dead||e.home)&&G.phaseT>6){
+  else if(G.phase==='nuit'){G.phaseT+=dt;
+    if(G.spawnQ.length===0&&G.phaseT>110){const left=G.enemies.filter(e=>!e.dead&&!e.home);if(left.length&&left.length<=4){left.forEach(e=>{e.gold=0;e.dead=.01;sfx('fumee',4,e.x,e.y-50,110,.5);});toast('Les derniers soldats du baron s’enfuient',2.2);}}
+    if(G.spawnQ.length===0&&G.enemies.every(e=>e.dead||e.home)&&G.phaseT>6){
       G.phase='aube';G.phaseT=3.5;toast(`Aube : nuit ${G.night} tenue !`);dawnErrant();}}
   else if(G.phase==='aube'){G.phaseT-=dt;if(G.phaseT<=0){G.day++;G.phase='jour';G.phaseLen=G.phaseT=85;G.raidT=28;G.workers.forEach(w=>{w.goHome=false;w.hidden=false;});
-    H.hp=H.max;toast(`Jour ${G.day}`,1.6);}}
+    H.hp=H.max;toast(`Jour ${G.day}`,1.6);if(running)saveDawn();}}
   G.R+=(G.Rt-G.R)*Math.min(1,dt*1.1);
   G.spawnQ.forEach(q=>{q.t-=dt;if(q.t<=0&&!q.done){q.done=true;spawnEnemy(q.k,q.sp);if(q.raid)G.enemies[G.enemies.length-1].raid=true;}});G.spawnQ=G.spawnQ.filter(q=>!q.done);
   if(G.phase==='jour'&&G.ch>=2){G.raidT-=dt;if(G.raidT<=0){if(G.phaseT>14)raid();G.raidT=rnd(38,52)-Math.min(16,G.day*2);}}
@@ -479,7 +481,7 @@ function update(dt){
     H.shootCd-=dt;H.chopCd-=dt;
     // il ne tire que sur ce qui menace, dans la zone claire
     let foe=null,fd=330;
-    for(const e of G.enemies){if(e.dead||!inTerr(e.x,e.y,-60))continue;if(e.home&&!e.alert)continue;const d=dist(H,e);if(d<fd){fd=d;foe=e;}}
+    for(const e of G.enemies){if(e.dead||!inTerr(e.x,e.y,-60))continue;if(e.home&&!e.alert&&!(e.camp&&dist(H,e.camp)<420))continue;const d=dist(H,e);if(d<fd){fd=d;foe=e;}}
     for(const a of G.animals){if(a.dead||!a.chase)continue;const d=dist(H,a);if(d<fd){fd=d;foe=a;}}
     if(!foe)for(const c of G.camps){if(c.dead||!inTerr(c.x,c.y)||G.enemies.some(e=>e.camp===c&&!e.dead))continue;const d=dist(H,c);if(d<fd){fd=d;foe=c;}}
     H.state=moving?'run':'idle';
@@ -554,8 +556,8 @@ function update(dt){
   // ennemis
   for(const e of G.enemies){if(e.dead){e.dead+=dt;continue;}
     e.animT+=dt;e.atkCd-=dt;if(e.flash>0)e.flash-=dt;
-    if(e.home){let tg=null,tdd=e.kind==='archerE'?320:240;const cs=[...G.allies.filter(a=>a.mode!=='tower'&&!(a.down>0)),...G.workers.filter(w=>!w.hidden),...(H.dead?[]:[H])];
-      for(const a of cs){if(a.dead)continue;const d=dist(e,a);if(d<tdd&&Math.hypot(a.x-e.home.x,a.y-e.home.y)<520){tdd=d;tg=a;}}
+    if(e.home){if(e.prov>0)e.prov-=dt;if(e.camp&&!H.dead&&dist(H,e.camp)<340&&!(e.prov>0)){e.prov=3;}let tg=null,tdd=e.prov>0?600:e.kind==='archerE'?320:240;const cs=[...G.allies.filter(a=>a.mode!=='tower'&&!(a.down>0)),...G.workers.filter(w=>!w.hidden),...(H.dead?[]:[H])];
+      for(const a of cs){if(a.dead)continue;const d=dist(e,a);if(d<tdd&&Math.hypot(a.x-e.home.x,a.y-e.home.y)<(e.prov>0?800:520)){tdd=d;tg=a;}}
       e.alert=!!tg;
       if(!tg){if(dist(e,e.home)>12){walkTo(e,e.home,10,dt);e.state='run';}else e.state='idle';continue;}
       if(tdd>e.range){const m=tdd||1;e.x+=(tg.x-e.x)/m*e.spd*dt;e.y+=(tg.y-e.y)/m*e.spd*dt;e.dir=dirCol(tg.x-e.x,tg.y-e.y);e.state='run';}
@@ -580,8 +582,9 @@ function update(dt){
         const mm=Math.hypot(mx,my)||1;e.vx=mx/mm*e.spd;e.vy=my/mm*e.spd;e.x+=e.vx*dt;e.y+=e.vy*dt;e.dir=dirCol(mx,my);e.state='run';}
       else{e.vx=e.vy=0;e.state='atk';e.dir=dirCol(goal.x-e.x,goal.y-e.y);
         if(e.atkCd<=0){e.atkCd=e.kind==='archerE'?1.6:1.1;
-          if(e.kind==='archerE')shoot(e,goal,e.dmg,'enemy',55);
-          else if(goal===KEEP){G.keep.hp-=e.dmg;G.keep.hit=.2;if(G.keep.hp<=0){if(G.ch>=5){endGame(false);return;}pillage();}updateHud();}
+          if(e.kind==='archerE'&&goal!==KEEP)shoot(e,goal,e.dmg,'enemy',55);
+          else if(goal===KEEP&&e.raid){const n=Math.min(G.res.or,2+G.ch);G.res.or-=n;e.gold=0;e.dead=.01;sfx('fumee',4,e.x,e.y-50,110,.5);toast(n?`Un éclaireur du baron a volé ${n} or au camp et s’enfuit`:'Un éclaireur fouille le camp et s’enfuit',2.2);updateHud();}
+          else if(goal===KEEP){if(e.kind==='archerE')shoot(e,{x:KEEP.x+rnd(-60,60),y:KEEP.y-20,dead:1},0,'enemy',55);G.keep.hp-=e.kind==='archerE'?e.dmg*.6:e.dmg;G.keep.hit=.2;if(G.keep.hp<=0){if(G.ch>=5){endGame(false);return;}pillage();}updateHud();}
           else{hurtUnit(goal,e.dmg);snd('epee',.4,e.x,e.y);}}}}
   }
   G.enemies=G.enemies.filter(e=>!e.dead||e.dead<.7);
@@ -606,7 +609,10 @@ function update(dt){
   }
   G.allies=G.allies.filter(a=>!a.dead||a.dead<.7);
   // ouvriers
+  const freeFoes=G.enemies.filter(e=>!e.dead&&!e.home);
   for(const w of G.workers){if(w.dead){w.dead+=dt;continue;}w.animT+=dt;if(w.flash>0)w.flash-=dt;
+    if(G.phase==='jour'){if(!w.goHome&&freeFoes.some(e=>dist(e,w)<420)){w.goHome=true;w.shelter=true;if(!G.said.abri){G.said.abri=1;toast('Les villageois courent se mettre à l’abri au donjon',2);}}
+      else if(w.shelter&&!freeFoes.length){w.shelter=false;w.goHome=false;w.hidden=false;}}
     const hb=w.kind==='basile'?G.cabane:G.carriere;const home=hb?{x:hb.x+(w.kind==='basile'?90:-90),y:hb.y+30}:{x:KEEP.x+(w.kind==='basile'?-60:60),y:KEEP.y+60};const night={x:KEEP.x+(w.kind==='basile'?-60:60),y:KEEP.y+60};
     if(w.goHome){if(w.hidden)continue;if(walkTo(w,night,95,dt)){w.hidden=true;if(w.carry){G.res[w.res]+=w.carry;w.carry=0;updateHud();}}continue;}
     if(w.carry>=(G.cabane&&w.kind==='basile'?8:5)||(w.target&&((w.target.wood!=null?w.target.wood:w.target.stone)<=0)&&w.carry>0)){w.target=null;if(walkTo(w,home,95,dt)){G.res[w.res]+=w.carry;w.carry=0;updateHud();}continue;}
@@ -662,16 +668,17 @@ function reveal(sl){sl.hidden=false;sl.born=null;sl.rev=G.t;puff(sl.x,sl.y-20,12
   const nm={maison:'d’une ancienne maison',cabane:'d’un ancien atelier'}[sl.type]||'anciennes';
   toast(`Sous les ronces : les fondations ${nm}`+((sl.ch||1)>G.ch?' (on pourra les relever plus tard)':''),2.6);snd('decouverte');}
 function gateDone(){switch(G.ch){case 1:return G.fire.lit&&G.stats.recruits>=3;case 2:return G.houses>=2&&!!G.cabane;case 3:return G.kl>=1&&G.armory.state===1;
-  case 4:return G.kl>=2&&G.segs.every(x=>x.alive);case 5:return G.cages.some(c=>c.open);case 6:return G.cages.filter(c=>c.open).length>=4;default:return false;}}
+  case 4:return G.kl>=2&&G.segs.every(x=>x.built||x.alive);case 5:return G.cages.some(c=>c.open)&&G.age>=1;case 6:return G.cages.filter(c=>c.open).length>=4;default:return false;}}
 function startChapter(n){G.ch=n;const c=CHAP[n];G.Rt=Math.max(G.Rt,c.R);showChapter(n);
   if(n===4)G.slots.forEach(x=>{if(x.type==='mur'||x.type==='porte'||x.ring){x.hidden=false;x.born=null;}});
   if(n===4)setTimeout(()=>toast('Les fondations de l’ancienne enceinte réapparaissent',3),5000);}
 function dawnErrant(){if(G.errants.length>=3)return;const fs=G.efires.filter(f=>inTerr(f.x,f.y,80)&&!G.errants.some(e=>e.fire===f)&&dist(f,G.hero)>500);if(!fs.length)return;
   const f=fs[Math.floor(Math.random()*fs.length)];G.errants.push(mkErrant(f));setTimeout(()=>toast('Un nouvel errant s’est installé près d’un feu',2.2),3600);}
-function pillage(){G.keep.hp=Math.round(G.keep.max*.5);G.res.bois=Math.floor(G.res.bois/2);G.res.or=Math.floor(G.res.or/2);G.res.pierre=Math.floor(G.res.pierre/2);
-  const w=G.workers.find(x=>!x.dead);if(w){w.dead=.01;}
+function pillage(){G.keep.hp=Math.round(G.keep.max*.5);const lost={};['bois','pierre','or'].forEach(k=>{lost[k]=Math.ceil(G.res[k]*.3);G.res[k]-=lost[k];});
+  G.stats.pillages=(G.stats.pillages||0)+1;
   G.enemies.forEach(e=>{if(!e.home&&!e.dead){e.gold=0;e.dead=.01;sfx('fumee',4,e.x,e.y-50,110,.5);}});G.spawnQ=[];
-  toast(w?`Le camp est pillé. ${w.name} n’a pas survécu… Le prince tient bon.`:'Le camp est pillé… mais le prince tient bon.',3.4);updateHud();}
+  const tx=['bois','pierre','or'].filter(k=>lost[k]).map(k=>lost[k]+' '+k).join(', ');
+  toast(`Le camp est pillé${tx?' : le baron emporte '+tx:''}. Le prince tient bon.`,3.4);updateHud();}
 function pushCircle(u,x,y,R){const dx=u.x-x,dy=(u.y-y)*1.8;const d=Math.hypot(dx,dy);if(d<R&&d>.01){const k=R/d;u.x=x+dx*k;u.y=y+dy*k/1.8;}}
 function collide(u,r){pushOutWalls(u,r,true);
   gridIn(u.x-150,u.y-150,u.x+150,u.y+150,(t,o)=>{if(t===2)return;if(t===0){if(o.wood>0)pushCircle(u,o.x,o.y,(o.thorn?(o.w>200?70:45):26)+r);}else if(o.stone>0)pushCircle(u,o.x,o.y,(o.filon?52:44)+r);});
@@ -917,11 +924,20 @@ function objective(){const H=G.hero;
       return th?{t:'Dégage les ronces de la colline : d’anciennes fondations y dorment',target:th,tree:true}:{t:'Récolte du bois pour bâtir',target:null};}
     case 3:if(G.kl<1)return {t:'Relève le donjon en ruine',target:slotT('releve')};
       return {t:'Restaure l’armurerie en ruine (bois et pierre)',target:slotT('armurerie')};
-    case 4:{if(!G.allies.some(a=>!a.hero&&!a.dead))return {t:'Arme un villageois à l’armurerie',target:nearestSlot(['lancier','archer'])};
-      const t0=G.towers.find(t=>!t.garrison.length);if(t0&&G.allies.some(a=>a.mode==='follow'&&a.kind==='archerA'))return {t:'Arrête-toi à la tour pour y poster ton archer',target:t0};
-      const left=G.segs.filter(x=>!x.alive).length;if(left)return {t:`Relève l’ancienne enceinte (${20-left}/20)`,target:nearestSlot(['mur','porte'])};
+    case 4:{const hasW=G.workers.some(w=>!w.dead&&!w.hidden);
+      if(!G.allies.some(a=>!a.hero&&!a.dead)){if(!hasW){const e=nearestOf(G.errants,e=>inTerr(e.x,e.y));
+        return e?{t:'Plus aucun villageois à armer : recrute un errant',target:e}:{t:'Plus aucun villageois : un errant viendra à l’aube',target:null};}
+      return {t:'Arme un villageois à l’armurerie',target:nearestSlot(['lancier','archer'])};}
+      if(!G.towers.length){const tw=nearestSlot(['tour']);if(tw)return {t:'Bâtis une tour de guet sur l’ancienne enceinte',target:tw};}
+      const t0=G.towers.find(t=>!t.garrison.length&&!t.incoming);
+      if(t0&&G.allies.some(a=>a.mode==='follow'&&a.kind==='archerA'&&!a.dead))return {t:'Arrête-toi à la tour pour y poster ton archer',target:t0};
+      if(t0&&!G.allies.some(a=>a.kind==='archerA'&&!a.dead)&&hasW)return {t:'Arme un archer pour la tour (une tour sans archer ne tire pas)',target:slotT('archer')};
+      const todo=G.segs.filter(x=>!x.built&&!x.alive);if(todo.length){const sl=nearestOf(todo.map(x=>x.slot));return {t:`Relève l’ancienne enceinte (${20-todo.length}/20)`,target:sl};}
       return {t:'Bâtis le donjon de bois',target:slotT('donjon')};}
-    case 5:{const c=nearestOf(G.cages,c=>!c.open&&c.prisoner==='gens');return {t:'Prends le premier camp du baron et libère ses prisonniers',target:c&&(c.camp.dead?c:c.camp)};}
+    case 5:{const c=nearestOf(G.cages,c=>!c.open&&c.prisoner==='gens');if(c)return {t:'Prends le premier camp du baron et libère ses prisonniers',target:c.camp.dead?c:c.camp};
+      if(G.age<1){const a=slotT('age');if(!G.carriere&&slotT('carriere')&&have('pierre')<50)return {t:'Bâtis la carrière : il faudra de la pierre pour le bourg',target:slotT('carriere')};
+        return {t:'Fais entrer le hameau dans l’âge du bourg (bois, pierre, or)',target:a};}
+      return {t:'Le bourg est né',target:null};}
     case 6:{const c=nearestOf(G.cages,c=>!c.open);const n=G.cages.filter(c=>c.open&&c.prisoner!=='gens').length;return {t:`Libère les héros captifs (${n}/3)`,target:c&&(c.camp.dead?c:c.camp)};}
     default:return {t:G.corvin&&!G.corvin.dead?'Marche sur le fort de Corvin et défais le baron':'Abats le fort de Corvin',target:G.fort};
   }}
@@ -931,7 +947,9 @@ function updatePhaseHud(){let t,f;
   else{t='Aube';f=1;}
   if(!G.objT||G.t-G.objT>.3){G.objT=G.t;G.obj=objective();$('obj').textContent=G.obj.t;}
   $('pt').textContent=t;$('pb').style.width=(f*100)+'%';$('pb').style.background=G.phase==='nuit'?'#9B7BD4':'#F0A25A';}
-function endGame(win){G.over=true;clearSave();musicNow(win?'victoire':'defaite');$('end').classList.remove('hidden');$('end').style.backgroundImage=`url(a/${win?'victoire':'defaite'}.jpg)`;
+function endGame(win){G.over=true;clearSave();if(win){try{localStorage.removeItem('castellum-aube');}catch(e){}}
+  {const di=!win&&dawnInfo();const bd=$('bdawn');bd.style.display=di?'':'none';if(di)bd.textContent=`Reprendre à l’aube du jour ${di.day}`;
+   const ag=$('again');ag.textContent=di?'Nouvelle partie':'Rejouer';ag.style.cssText=di?'font-size:15px;padding:8px 16px;background:#45386A;color:#F7EFDF':'';}musicNow(win?'victoire':'defaite');$('end').classList.remove('hidden');$('end').style.backgroundImage=`url(a/${win?'victoire':'defaite'}.jpg)`;
   $('et').textContent=win?'Victoire !':'Défaite…';
   $('ep').textContent=win?`Le baron Corvin est vaincu et la vallée est libre. Parti d’une ruine, le prince a rebâti un royaume en ${G.day} jour${G.day>1?"s":""}. ${G.stats.kills} soldats du baron abattus.`:`Le donjon est tombé pendant la nuit ${G.night}. ${G.stats.kills} soldats abattus.`;snd(win?'chapitre':'mort');
   const ci=$('crown'),eq=$('eq');ci.style.display=win?'block':'none';eq.style.display=win?'block':'none';eq.textContent=`« ${QUOTE} »`;
@@ -1160,13 +1178,25 @@ function packG(){const ids=new Map(),out=[];
     if(Array.isArray(v))o={$a:v.map(enc)};else{o={};for(const k in v){if(SKIPK[k]||(v===G&&SKIPTOP[k]))continue;const x=v[k];if(typeof x==='function'||x===undefined)continue;o[k]=enc(x);}}
     out[id]=o;return {$r:id};};
   enc(G);return JSON.stringify({v:SAVE_V,at:Date.now(),ch:G.ch,day:G.day,o:out});}
-function unpackG(str){const d=JSON.parse(str);if(d.v!==SAVE_V)return null;const o=d.o;const sh=o.map(x=>x&&x.$a?[]:{});
+function unpackG(str){const d=JSON.parse(str);if(!(d.v<=SAVE_V))return null;const o=d.o;const sh=o.map(x=>x&&x.$a?[]:{});
   const dec=x=>(x&&typeof x==='object'&&'$r' in x)?sh[x.$r]:x;
   o.forEach((x,i)=>{if(x.$a)x.$a.forEach(y=>sh[i].push(dec(y)));else for(const k in x)sh[i][k]=dec(x[k]);});return sh[0];}
 function saveGame(){if(!G||G.over||!running)return;try{localStorage.setItem(SAVE_KEY,packG());}catch(e){}}
 function savedInfo(){try{const s=localStorage.getItem(SAVE_KEY);if(!s)return null;const m=s.slice(0,120).match(/"ch":(\d+),"day":(\d+)/);return m?{ch:+m[1],day:+m[2]}:{ch:1,day:1};}catch(e){return null;}}
 function clearSave(){try{localStorage.removeItem(SAVE_KEY);}catch(e){}}
+function saveDawn(){try{localStorage.setItem('castellum-aube',packG());}catch(e){}}
+function dawnInfo(){try{const s=localStorage.getItem('castellum-aube');if(!s)return null;const m=s.slice(0,120).match(/"ch":(\d+),"day":(\d+)/);return m?{ch:+m[1],day:+m[2]}:null;}catch(e){return null;}}
+// Une sauvegarde d'une version plus ancienne du jeu est complétée avec ce qui manque :
+// nouveaux réglages (valeurs par défaut) et nouveaux emplacements de construction.
+function migrateG(g,fresh){
+  for(const k in fresh){if(!(k in g))g[k]=fresh[k];}
+  ['hero','res','stats','keep','fire','banner','armory'].forEach(k=>{const a=g[k],b=fresh[k];if(a&&b&&typeof a==='object')for(const j in b)if(!(j in a))a[j]=b[j];});
+  const key=s=>s.type+'|'+Math.round(s.x)+'|'+Math.round(s.y);const have=new Set(g.slots.map(key));
+  fresh.slots.forEach(s=>{if(s.seg)return;if(!have.has(key(s)))g.slots.push(s);});
+  g.segs.forEach(sg=>{if(sg.alive&&sg.built==null)sg.built=true;});
+  g.sv=SAVE_V;return g;}
 function loadGame(){let g=null;try{const s=localStorage.getItem(SAVE_KEY);if(s)g=unpackG(s);}catch(e){g=null;}if(!g)return false;
+  try{newGame();g=migrateG(g,G);}catch(e){}
   G=g;G.fx=[];G.ui=[];G.flies=[];G.sfx=[];G.texts=[];G.pat=null;G.over=false;G.chapShow=false;
   G.segs.forEach(sg=>{sg.cache=null;sg.chunks=null;});buildGrid();rebuildWalls();updateHud();return true;}
 let saveT=0;
@@ -1176,14 +1206,15 @@ addEventListener('pagehide',saveGame);
 // ---------- boucle ----------
 let last=0,running=false;
 function frame(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;if(running&&G&&!G.over){update(dt);saveT+=dt;if(saveT>15){saveT=0;saveGame();}}if(G)render();requestAnimationFrame(frame);}
-function resume(){if(!loadGame()){begin();return;}cam.x=G.hero.x;cam.y=G.hero.y-70;$('start').classList.add('hidden');$('end').classList.add('hidden');$('hud').classList.remove('hidden');running=true;saveT=0;
+function resume(){if(!loadGame()){try{const s=localStorage.getItem(SAVE_KEY);if(s)localStorage.setItem('castellum-save-secours',s);}catch(e){}begin();toast('Sauvegarde illisible : une copie est gardée de côté',3);return;}cam.x=G.hero.x;cam.y=G.hero.y-70;$('start').classList.add('hidden');$('end').classList.add('hidden');$('hud').classList.remove('hidden');running=true;saveT=0;
   sndStart();toast('Partie reprise — chapitre '+G.ch+', jour '+G.day,3.2);}
 function refreshStart(){const si=savedInfo();$('play').textContent=si?'Continuer':'Jouer';$('bnew').style.display=si?'':'none';$('saveinfo').textContent=si?('Partie en cours : chapitre '+si.ch+', jour '+si.day):'';$('bnew').textContent='Nouvelle partie';$('bnew').dataset.sure='';}
-function begin(){clearSave();saveT=0;newGame();rebuildWalls();cam.x=G.hero.x;cam.y=G.hero.y-70;$('start').classList.add('hidden');$('end').classList.add('hidden');$('hud').classList.remove('hidden');$('help').classList.remove('hidden');running=true;
+function begin(){clearSave();try{localStorage.removeItem('castellum-aube');}catch(e){}saveT=0;newGame();rebuildWalls();cam.x=G.hero.x;cam.y=G.hero.y-70;$('start').classList.add('hidden');$('end').classList.add('hidden');$('hud').classList.remove('hidden');$('help').classList.remove('hidden');running=true;
   sndStart();showChapter(1);setTimeout(()=>{if(G&&!G.over)showCard('prince');},5200);setTimeout(()=>$('help').classList.add('hidden'),9000);}
 $('play').disabled=true;
 loadAll().then(()=>{$('loading').textContent='';$('play').disabled=false;newGame();cam.x=G.hero.x;cam.y=G.hero.y-70;});
 $('start').addEventListener('pointerdown',e=>{if(e.target.id==='play')return;sndInit();if(!SND.cur)musicNow('theme1');},{passive:true});
+$('bdawn').onclick=()=>{try{const s=localStorage.getItem('castellum-aube');if(s)localStorage.setItem(SAVE_KEY,s);}catch(e){}$('end').classList.add('hidden');resume();};
 $('play').onclick=()=>{sndInit();if(savedInfo())resume();else if(!seenIntro())playIntro(begin);else begin();};$('again').onclick=begin;
 $('bnew').onclick=()=>{const b=$('bnew');if(!b.dataset.sure){b.dataset.sure='1';b.textContent='Sûr ? La partie en cours sera effacée';return;}sndInit();clearSave();if(!seenIntro())playIntro(begin);else begin();};
 refreshStart();
