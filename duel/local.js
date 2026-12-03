@@ -1,7 +1,7 @@
 // Ex Ruinis — duel hors ligne contre un bot : la « salle » tourne dans la page, sans serveur.
 // Mêmes messages que le serveur Cloudflare, pour tester tout le duel sans connexion.
 import { genCarte, pasHeros, heroDepart, reglagesPropres, HEROS, ORDRE_HEROS, VERSION } from './monde.js';
-import { initEco, pasEco, commande, grilleAvecBat, vilCompact, ecoCompact, STOCK, BAT, CONSTRUCTIBLES, coutPour, peutPayer, placementOk, mondeVersHex, hexVersMonde, centreBat, donjonDe, capacite, population } from './regles.js';
+import { initEco, pasEco, commande, grilleAvecBat, vilCompact, ecoCompact, STOCK, BAT, CONSTRUCTIBLES, coutPour, peutPayer, placementOk, mondeVersHex, hexVersMonde, centreBat, donjonDe, capacite, population, repousseMurs, coteLibre, DIRS, MUR } from './regles.js';
 
 const NOMS_BOT = { prince: 'Prince Aldric', chasseresse: 'Dame Ysolde', chevalier: 'Sire Gauvain', duchesse: 'Duchesse Mahaut' };
 
@@ -31,7 +31,13 @@ class SalleLocale {
     let m; try { m = JSON.parse(data); } catch (e) { return; }
     const J = this.s.joueurs[0];
     if (m.t === 'in') { const x = +m.x || 0, y = +m.y || 0, l = Math.hypot(x, y); J.ix = l > 1 ? x / l : x; J.iy = l > 1 ? y / l : y; }
-    else if (['cons', 'amel', 'form', 'rep'].includes(m.t)) {
+    else if (m.t === 'chat') {
+      const txt = String(m.txt || '').trim().slice(0, 120); if (!txt) return;
+      this.envoi({ t: 'chat', j: 0, txt });
+      const R = ['Bien joué !', 'Ha ! Mes murs tiendront.', 'Tu ne passeras pas.', 'On verra à l\'aube…', 'Joli royaume.', 'Mes archers t\'attendent.'];
+      setTimeout(() => this.envoi({ t: 'chat', j: 1, txt: R[Math.floor(Math.random() * R.length)] }), 1500 + Math.random() * 2500);
+    }
+    else if (['cons', 'amel', 'form', 'rep', 'mur', 'renfort'].includes(m.t)) {
       const err = commande(this.s, this.carte, 0, J.heros, m);
       if (err) this.envoi({ t: 'msg', txt: err });
       else { if (m.t === 'cons') this.grille = grilleAvecBat(this.s, this.carte); this.envoieEco(); }
@@ -42,7 +48,7 @@ class SalleLocale {
     const now = performance.now(), dt = Math.min(0.2, (now - this.dernier) / 1000); this.dernier = now;
     const S = this.s; S.t += dt;
     this.cerveau(dt);
-    for (const J of S.joueurs) pasHeros(J, dt, this.grille, this.carte);
+    S.joueurs.forEach((J, i) => { pasHeros(J, dt, this.grille, this.carte); repousseMurs(S, J, i); });
     const evts = [];
     pasEco(S, this.carte, this.grille, dt, S.joueurs.map(J => J.heros), evts);
     for (const e of evts) this.envoi({ t: 'evt', ...e });
@@ -77,12 +83,31 @@ class SalleLocale {
     if (a('atelier').length === 0 && peutPayer(res, coutPour('atelier', 0, h))) { essai('atelier', this.proche(this.carte.arbres, S.noeuds.a)); return; }
     if (pop >= cap && a('maison').filter(b => b.niv === 0).length === 0 && peutPayer(res, coutPour('maison', 0, h))) { essai('maison', centreBat(dj)); return; }
     if (a('carriere').length === 0 && n >= 3 && peutPayer(res, coutPour('carriere', 0, h))) { essai('carriere', this.proche(this.carte.rochers, S.noeuds.r)); return; }
+    if (a('tour').length === 0 && n >= 4 && peutPayer(res, coutPour('tour', 0, h))) { const c = centreBat(dj), e = this.carte.camps[0]; essai('tour', { x: c.x + (e.x - c.x) * .18, y: c.y + (e.y - c.y) * .18 }); return; }
+    if (!(S.murs || []).some(w => w.j === j) && res.bois > 190 && dj.niv >= 1 && a('maison').length >= 2) { const L = this.anneau(); if (L.length) commande(S, this.carte, j, h, { t: 'mur', cotes: L }); return; }
+    const tr = a('tour').find(b => b.niv >= 1 && b.niv < dj.niv && b.ch == null && peutPayer(res, coutPour('tour', b.niv, h)));
+    if (tr && res.bois > 80) { commande(S, this.carte, j, h, { t: 'amel', id: tr.id }); return; }
     if (pop < cap && res.or >= 10 && S.form[j].length < 2) { commande(S, this.carte, j, h, { t: 'form' }); return; }
     // améliorations : le donjon d'abord quand il bloque, sinon une maison
     if (dj.ch == null && dj.niv < 3 && peutPayer(res, coutPour('donjon', dj.niv, h))) { commande(S, this.carte, j, h, { t: 'amel', id: dj.id }); return; }
     const m = a('maison').find(b => b.niv > 0 && b.ch == null && b.niv < dj.niv && peutPayer(res, coutPour('maison', b.niv, h)));
     if (m) { commande(S, this.carte, j, h, { t: 'amel', id: m.id }); return; }
     if (a('maison').length < 6 && peutPayer(res, coutPour('maison', 0, h)) && res.bois > 60) essai('maison', centreBat(dj));
+  }
+
+  // une palissade autour du donjon : les côtés extérieurs de l'anneau d'hexagones à 3 pas, dans l'ordre du tour
+  anneau() {
+    const S = this.s, dj = donjonDe(S, 1), R = 3, c0 = hexVersMonde(dj.q, dj.r), L = [];
+    const dist = (dq, dr) => (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2;
+    for (let dq = -R; dq <= R; dq++) for (let dr = -R; dr <= R; dr++) {
+      if (dist(dq, dr) !== R) continue;
+      const q = dj.q + dq, r = dj.r + dr;
+      for (let c = 0; c < 6; c++) if (dist(dq + DIRS[c][0], dr + DIRS[c][1]) > R && coteLibre(S, this.carte, 1, q, r, c)) {
+        const k = [hexVersMonde(q, r), hexVersMonde(q + DIRS[c][0], r + DIRS[c][1])], m = { x: (k[0].x + k[1].x) / 2, y: (k[0].y + k[1].y) / 2 };
+        L.push({ q, r, c, a: Math.atan2((m.y - c0.y) / .62, m.x - c0.x) });
+      }
+    }
+    return L.sort((x, y) => x.a - y.a).slice(0, MUR.max).map(x => [x.q, x.r, x.c]);
   }
 
   proche(L, stock) {
@@ -115,9 +140,11 @@ class SalleLocale {
 export function socketLocal(code, params) {
   const ws = { readyState: 1, onmessage: null, onopen: null, onclose: null };
   const salle = new SalleLocale(code, params, ws);
+  if (typeof window !== 'undefined') window.SALLE_LOCALE = salle; // pour les tests
   ws.send = d => salle.recu(d);
   ws.close = () => { ws.readyState = 3; salle.fermer(); };
   setTimeout(() => ws.onopen && ws.onopen(), 0);
   return ws;
 }
 export { STOCK };
+export { SalleLocale };

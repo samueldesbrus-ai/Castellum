@@ -3,7 +3,8 @@
 import { HEROS, ORDRE_HEROS, TAILLES, VERSION, genCarte, grilleCollisions, pasHeros, codeValide, nouveauCode } from './monde.js';
 import { BAT, capHeros } from './regles.js';
 import { socketLocal } from './local.js';
-import { initRoyaume, montrerUI, recevoirInit, recevoirEco, recevoirEtat, recevoirEvt, avancer, listeDessin, dessinerGrille, dessinerFantome, dessinerNuit, sourcesVue, nuitForce, miniCarte, niveauDonjon } from './royaume.js';
+import { initRoyaume, montrerUI, recevoirInit, recevoirEco, recevoirEtat, recevoirEvt, recevoirChat, avancer, listeDessin, dessinerGrille, dessinerFantome, dessinerTrace, dessinerNuit, sourcesVue, nuitForce, miniCarte, niveauDonjon, traceActif } from './royaume.js';
+import { repousseMurs } from './regles.js';
 
 const Q = new URLSearchParams(location.search);
 const SERVEUR = Q.get('serveur') || (/^(localhost|127\.)/.test(location.hostname) ? 'http://127.0.0.1:8787' : 'https://ex-ruinis.samuel-desbrus.workers.dev');
@@ -289,6 +290,7 @@ function recevoir(m) {
   if (m.t === 'e') { appliquerEtat(m.j, false); recevoirEtat(m); return; }
   if (m.t === 'eco') { recevoirEco(m); return; }
   if (m.t === 'evt') { recevoirEvt(m); return; }
+  if (m.t === 'chat') { recevoirChat(m); return; }
   if (m.t === 'msg') { toast(m.txt, 2.4); return; }
 }
 
@@ -315,7 +317,9 @@ function entrerJeu() {
   $('start').classList.add('hidden'); $('end').classList.add('hidden'); $('hud').classList.add('hidden');
   hud.classList.remove('hidden'); mini.classList.remove('hidden'); montrerUI(true); if (typeof mm !== 'undefined') mm.style.display = 'none';
   const me = D.h[D.vous]; if (me) { cam.x = me.x; cam.y = me.y - 70; }
-  G = { t: 0, over: false, hero: { x: 0, y: 0, dead: 0 }, fx: [], fire: { x: 0, y: 0, lit: true }, fireT: 0 };
+  G = { t: 0, over: false, hero: { x: 0, y: 0, dead: 0 }, fx: [], fire: { x: 0, y: 0, lit: true }, fireT: 0, phase: 'jour', ch: 0, night: 0, enemies: [], fort: { x: -1e6, y: -1e6 }, light: 0 };
+  if (typeof sndInit === 'function') { sndInit(); try { SND.ctx && SND.ctx.resume(); } catch (e) {} }
+  if (typeof SND !== 'undefined') { SND.cur = undefined; SND.dayT = 8; SND.dayMode = 'silence'; }
   majHud();
   if (LOCAL) { const adv = D.joueurs[1 - D.vous]; if (adv) toast('Ton adversaire : ' + adv.nom + ', ' + HEROS[adv.heros].nom.toLowerCase(), 3.2); }
   else history.replaceState(null, '', LIEN);
@@ -389,6 +393,7 @@ function image(dt) {
   if (me) {
     me.ix = v.x; me.iy = v.y;
     pasHeros(me, dt, D.grille, D.carte);
+    if (D.S) repousseMurs(D.S, me, D.vous);
     if (me.sx != null) {
       const e = Math.hypot(me.sx - me.x, me.sy - me.y);
       if (e > 220) { me.x = me.sx; me.y = me.sy; }
@@ -396,6 +401,7 @@ function image(dt) {
     }
     me.animT += dt;
   }
+  sonsDuel(dt, me);
   const now = performance.now();
   const dv = Math.hypot(v.x - D.envoye.x, v.y - D.envoye.y);
   if (dv > 0.08 || (now - D.dernierEnvoi > 300 && (v.x || v.y))) { envoyer({ t: 'in', x: +v.x.toFixed(2), y: +v.y.toFixed(2) }); D.envoye = { x: v.x, y: v.y }; D.dernierEnvoi = now; }
@@ -468,6 +474,29 @@ function dessinerCamp(c, i) {
   ];
 }
 
+// ---------------------------------------------------------------- son : musique jour/nuit, ambiance, bruitages
+function sonsDuel(dt, me) {
+  if (typeof SND === 'undefined' || !G) return;
+  if (me) { G.hero.x = me.x; G.hero.y = me.y; }
+  const n = nuitForce(); G.light = n; G.phase = n > .5 ? 'nuit' : 'jour'; G.night = Math.floor((D.tt || 0) / 210);
+  const c = D.carte && D.carte.camps[D.vous]; if (c) { G.fire.x = c.x + 150; G.fire.y = c.y + 110; }
+  if (typeof sndUpdate === 'function') sndUpdate(dt);
+  if (!me || typeof snd !== 'function') return;
+  // pas du héros, coups de hache ou de pioche
+  D.sonT = (D.sonT || 0) - dt;
+  if (D.sonT <= 0) {
+    if (me.bouge) { snd('pas-herbe', .22); D.sonT = .34; }
+    else if (me.travail) { snd(me.travail === 'bois' ? 'hache' : 'pioche', .5); D.sonT = .55; }
+    else D.sonT = .1;
+  }
+  // les villageois au travail autour de toi
+  D.sonV = (D.sonV || 0) - dt;
+  if (D.sonV <= 0 && D.vil) {
+    D.sonV = .45;
+    for (const v of D.vil.values()) if (v.etat === 2 && Math.hypot(v.x - me.x, v.y - me.y) < 700 && Math.random() < .35) { snd(Math.random() < .7 ? 'hache' : 'pioche', .22, v.x, v.y); break; }
+  }
+}
+
 function dessiner() {
   const me = D.h[D.vous];
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = '#1b4d48'; ctx.fillRect(0, 0, VW, VH);
@@ -493,6 +522,7 @@ function dessiner() {
   });
   L.sort((a, b) => a[0] - b[0]); L.forEach(f => f[1]());
   dessinerFantome();
+  dessinerTrace();
   G.fx.forEach(f => { ctx.save(); ctx.globalAlpha = 1 - f.t / f.d; ctx.fillStyle = f.c; ctx.translate(f.x, f.y); ctx.fillRect(-f.r / 2, -f.r / 2, f.r, f.r * .7); ctx.restore(); });
   // mon héros reste visible en transparence derrière les arbres
   if (me && D.joueurs[D.vous]) { ctx.save(); ctx.globalAlpha = .28; const s = feuille(D.joueurs[D.vous].heros); drawCell(s, me.dir || 0, me.bouge ? [1, 2, 3, 4, 5, 6][Math.floor(me.animT * 12) % 6] : 0, me.x, me.y, 1.02); ctx.restore(); }
@@ -545,7 +575,7 @@ function dessinerMini() {
 initRoyaume(D, envoyer);
 
 // le jeu solo passe la main au duel pour chaque image
-window.DUEL = { get actif() { return D.actif; }, image, ouvrir: ecranAccueil, etat: D };
+window.DUEL = { get actif() { return D.actif; }, image, ouvrir: ecranAccueil, etat: D, bloque: () => D.actif && traceActif() };
 
 // bouton caché tant que le duel n'est pas prêt : il apparaît avec ?duel dans l'adresse
 if (Q.has('duel') || LOCAL) { const w = document.getElementById('wduel'); if (w) w.style.display = ''; }

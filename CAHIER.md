@@ -44,6 +44,8 @@ Le dépôt et l'adresse restent « Castellum » : https://samueldesbrus-ai.githu
 - Retours testeurs (Les politicards) : musique moins épique le jour, moins de guidage, attaques moins fréquentes ; remparts à une seule porte et ouvriers bloqués (corrigé le 3 déc.).
 
 ## Idées des testeurs à placer (3 déc.)
+- **Perspective** (Paul) : maisons vues de face alors que la carte et le héros sont vus du ciel. Il faut des bâtiments dessinés en vue 3/4 plongée (même angle que la grille d'hexagones) : planches à générer.
+- Planches du prince par stade (prince1, prince2…) absentes du dépôt : le code les attend.
 - Aller plus loin sur la carte : une **rivière** avec de l'eau qui permet un **moulin**, des **lumières** (lanternes, éclairage du fief la nuit), des **ateliers de siège pour construire des catapultes** (acte II du solo et duel).
 - **Chat** dans le multijoueur (lot 1).
 - Mode libre : pouvoir continuer à bâtir (corrigé provisoirement : nouvelles parcelles de maisons ; la ville sur hexagones réglera la question).
@@ -68,7 +70,7 @@ Départ en seigneur : donjon en bois, feu de camp, 2 villageois. Visuels : planc
 
 ### Étapes
 1. ✅ Serveur, salon, carte partagée, héros, brouillard, mini-carte.
-2. Royaumes : 2a ✅ (villageois, hexagones, chantiers, améliorations, impôt, jour/nuit, récolte du héros) ; **2b = chantier commun remparts et tours**.
+2. Royaumes : 2a ✅ (villageois, hexagones, chantiers, améliorations, impôt, jour/nuit, récolte du héros) ; 2b ✅ remparts (tracé au doigt, portes auto, calcul de chemin), tour guet → archers → pierre avec archer + renfort, chat, son du duel.
 3. Armées et combat : l'armée suit le héros + drapeau de ralliement ; victoire quand le donjon tombe. Réutiliser le combat du solo.
 4. Brouillard, pillards, atouts des héros.
 5. Équilibrage 45 min avec les testeurs.

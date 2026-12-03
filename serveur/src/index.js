@@ -2,7 +2,7 @@
 // Chaque partie est une « salle » identifiée par un code de 4 lettres. La salle fait tourner
 // la partie elle-même : si un joueur ferme l'appli, son royaume continue d'exister.
 import { genCarte, pasHeros, heroDepart, reglagesPropres, codeValide, HEROS, VERSION } from '../../duel/monde.js';
-import { initEco, pasEco, commande, grilleAvecBat, vilCompact, ecoCompact, STOCK } from '../../duel/regles.js';
+import { initEco, pasEco, commande, grilleAvecBat, vilCompact, ecoCompact, STOCK, indexMurs, repousseMurs } from '../../duel/regles.js';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,OPTIONS', 'Access-Control-Allow-Headers': '*' };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -31,6 +31,7 @@ export class Salle {
     this.s = null; this.boucle = null; this.n = 0;
     this.pret = state.blockConcurrencyWhile(async () => {
       this.s = (await state.storage.get('s')) || null;
+      if (this.s) indexMurs(this.s);
       if (this.s) this.prepare();
     });
   }
@@ -107,7 +108,10 @@ export class Salle {
     if (m.t === 'in') {
       const x = Number(m.x) || 0, y = Number(m.y) || 0, l = Math.hypot(x, y);
       J.ix = l > 1 ? x / l : x; J.iy = l > 1 ? y / l : y;
-    } else if (['cons', 'amel', 'form', 'rep'].includes(m.t)) {
+    } else if (m.t === 'chat') {
+      const txt = String(m.txt || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 120), now = Date.now();
+      if (txt && now - (J.chatT || 0) > 1200) { J.chatT = now; this.diffuse({ t: 'chat', j: idx, txt }); }
+    } else if (['cons', 'amel', 'form', 'rep', 'mur', 'renfort'].includes(m.t)) {
       const err = commande(this.s, this.carte, idx, J.heros, m);
       if (err) ws.send(JSON.stringify({ t: 'msg', txt: err }));
       else {
@@ -139,7 +143,7 @@ export class Salle {
     const S = this.s; if (!S) return;
     if (S.phase === 'jeu') {
       S.t += dt;
-      for (const J of S.joueurs) pasHeros(J, dt, this.grille, this.carte);
+      S.joueurs.forEach((J, i) => { pasHeros(J, dt, this.grille, this.carte); repousseMurs(S, J, i); });
       const evts = [];
       pasEco(S, this.carte, this.grille, dt, S.joueurs.map(J => J.heros), evts);
       for (const e of evts) this.diffuse({ t: 'evt', ...e });
