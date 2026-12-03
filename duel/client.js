@@ -2,12 +2,14 @@
 // S'appuie sur les outils de dessin du jeu solo (IMG, drawStatic, drawTree, drawCell, cam, ZOOM…).
 import { HEROS, ORDRE_HEROS, TAILLES, VERSION, genCarte, grilleCollisions, pasHeros, codeValide, nouveauCode } from './monde.js';
 import { BAT } from './regles.js';
+import { socketLocal } from './local.js';
 import { initRoyaume, montrerUI, recevoirInit, recevoirEco, recevoirEtat, recevoirEvt, avancer, listeDessin, dessinerGrille, dessinerFantome, dessinerNuit, sourcesVue, nuitForce, miniCarte, niveauDonjon } from './royaume.js';
 
 const Q = new URLSearchParams(location.search);
 const SERVEUR = Q.get('serveur') || (/^(localhost|127\.)/.test(location.hostname) ? 'http://127.0.0.1:8787' : 'https://ex-ruinis.samuel-desbrus.workers.dev');
 const WS = SERVEUR.replace(/^http/, 'ws');
 const LIEN = location.origin + location.pathname;
+const LOCAL = Q.has('bot') || !!window.DUEL_BOT; // duel hors ligne contre un bot
 
 const memo = {
   get(k, d) { try { const v = localStorage.getItem('exruinis-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -116,6 +118,11 @@ function ouvrir() { el.classList.remove('hidden'); }
 function fermer() { el.classList.add('hidden'); }
 
 function ecranAccueil() {
+  if (LOCAL) {
+    box.innerHTML = '<h2>⚔️ Duel contre un bot</h2><p class="sous">Pour tester le duel sans connexion : un adversaire automatique bâtit son royaume en face de toi.</p>';
+    box.appendChild(bouton('Préparer le duel', ecranCreer)); box.appendChild(document.createElement('br'));
+    box.appendChild(bouton('Retour', fermer, 'btn2')); ouvrir(); return;
+  }
   box.innerHTML = '<h2>⚔️ Duel</h2><p class="sous">Deux héros face à face. On gagne en prenant le donjon de l\'autre.</p>';
   const der = memo.get('dernier', null);
   if (der && codeValide(der.code)) box.appendChild(bouton('Reprendre la partie ' + der.code, () => connecter(der.code, { reprise: true })));
@@ -136,7 +143,7 @@ function ecranCreer() {
   box.appendChild(pills('Brouillard de guerre', [[true, 'Oui'], [false, 'Non']], 'brouillard'));
   box.appendChild(pills('Pillards autour des filons', [[false, 'Non'], [true, 'Oui (bientôt)']], 'pillards'));
   const err = document.createElement('div'); err.className = 'err'; box.appendChild(err);
-  box.appendChild(bouton('Créer la partie', () => { connecter(nouveauCode(), { creer: true }); }));
+  box.appendChild(bouton(LOCAL ? 'Lancer contre le bot' : 'Créer la partie', () => { connecter(nouveauCode(), { creer: true }); }));
   box.appendChild(document.createElement('br'));
   box.appendChild(bouton('Retour', ecranAccueil, 'btn2'));
 }
@@ -216,7 +223,7 @@ function connecter(code, opt) {
 }
 
 function ouvrirSocket() {
-  const ws = new WebSocket(WS + '/salle/' + D.code + '?' + D.params);
+  const ws = LOCAL ? socketLocal(D.code, D.params) : new WebSocket(WS + '/salle/' + D.code + '?' + D.params);
   D.ws = ws;
   ws.onmessage = e => { if (D.ws === ws) recevoir(JSON.parse(e.data)); };
   ws.onopen = () => { D.essais = 0; };
@@ -246,7 +253,7 @@ function recevoir(m) {
   if (m.t === 'init') {
     D.refus = false;
     D.vous = m.vous; D.joueurs = m.joueurs; D.phase = m.phase;
-    memo.set('dernier', { code: D.code });
+    if (!LOCAL) memo.set('dernier', { code: D.code });
     if (!D.carte || D.graine !== m.graine) {
       D.graine = m.graine; D.reglages = m.reglages;
       D.carte = genCarte(m.graine, m.reglages); D.grille = grilleCollisions(D.carte);
@@ -310,7 +317,8 @@ function entrerJeu() {
   const me = D.h[D.vous]; if (me) { cam.x = me.x; cam.y = me.y - 70; }
   G = { t: 0, over: false, hero: { x: 0, y: 0, dead: 0 }, fx: [], fire: { x: 0, y: 0, lit: true }, fireT: 0 };
   majHud();
-  history.replaceState(null, '', LIEN);
+  if (LOCAL) { const adv = D.joueurs[1 - D.vous]; if (adv) toast('Ton adversaire : ' + adv.nom + ', ' + HEROS[adv.heros].nom.toLowerCase(), 3.2); }
+  else history.replaceState(null, '', LIEN);
 }
 
 function sortirJeu() {
@@ -526,9 +534,11 @@ initRoyaume(D, envoyer);
 window.DUEL = { get actif() { return D.actif; }, image, ouvrir: ecranAccueil, etat: D };
 
 // bouton caché tant que le duel n'est pas prêt : il apparaît avec ?duel dans l'adresse
-if (Q.has('duel')) { const w = document.getElementById('wduel'); if (w) w.style.display = ''; }
+if (Q.has('duel') || LOCAL) { const w = document.getElementById('wduel'); if (w) w.style.display = ''; }
+if (LOCAL && document.getElementById('bduel')) document.getElementById('bduel').textContent = '⚔️ Duel contre un bot';
 const bd = document.getElementById('bduel');
 if (bd) bd.onclick = () => { sndInit(); ecranAccueil(); };
+if (window.DUEL_BOT) setTimeout(ecranAccueil, 0); // page de test : on arrive directement sur le duel
 const lien = Q.get('duel');
 if (lien && codeValide(lien.toUpperCase())) ecranRejoindre(lien.toUpperCase());
 addEventListener('pagehide', () => { if (D.code && D.vu) memo.set('vu-' + D.code, Array.from(D.vu)); });
