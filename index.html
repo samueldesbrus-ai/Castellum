@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Castellum — le prince déchu</title>
-<link rel="artifact-thumbnail" href="a/apercu.jpg">
+<title>Ex Ruinis — la reconquête du prince</title>
+<link rel="artifact-thumbnail" href="a/apercu-exruinis.jpg">
 <meta name="description" content="Un prince déchu. Une ruine. Un royaume à rebâtir.">
 <meta name="theme-color" content="#231A36">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
@@ -13,12 +13,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Castellum">
+<meta name="apple-mobile-web-app-title" content="Ex Ruinis">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Castellum — le prince déchu">
+<meta property="og:title" content="Ex Ruinis — la reconquête du prince">
 <meta property="og:description" content="Un prince déchu. Une ruine. Un royaume à rebâtir. Jeu gratuit dans le navigateur.">
 <meta property="og:url" content="https://samueldesbrus-ai.github.io/Castellum/">
-<meta property="og:image" content="https://samueldesbrus-ai.github.io/Castellum/a/apercu.jpg">
+<meta property="og:image" content="https://samueldesbrus-ai.github.io/Castellum/a/apercu-exruinis.jpg">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <style>
@@ -122,9 +122,9 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <div id="gallery" class="hidden"><h2>Personnages</h2><div class="grid"></div><button class="btn" id="gclose">Fermer</button></div>
 <div id="help" class="hidden">ZQSD / flèches ou glisse le doigt</div>
 <div id="start" class="overlay">
- <img id="poster" src="a/affiche-castellum.jpg" alt="Castellum">
+ <img id="poster" src="a/affiche-castellum.jpg" alt="Ex Ruinis">
  <div class="box">
-  <h1 class="st-title">Castellum</h1>
+  <h1 class="st-title">Ex Ruinis</h1>
   <p>Un prince déchu. Une ruine. Un royaume à rebâtir.</p>
   <p class="st-help" style="font-size:15px">Déplace le prince (doigt ou ZQSD). Arrête-toi près d’un arbre, d’un rocher ou de ronces pour récolter, et rapporte tout au camp. Reste sur un emplacement pour bâtir, près d’un errant pour le recruter. La nuit, les hommes du baron Corvin attaquent : chaque soldat abattu lâche de l’or.</p>
   <button class="btn" id="play">Jouer</button>
@@ -1105,7 +1105,7 @@ function playIntro(done){try{localStorage.setItem('castellum-intro','1');}catch(
     full();const a=Math.min(1,Math.max(0,(t-1)/.9))*(t>7?Math.max(0,1-(t-7)/.5):1);const fs=portrait?Math.min(26,W*.068):Math.min(34,W*.03);
     c.font=`italic ${fs}px Georgia, serif`;c.textAlign='center';c.fillStyle=`rgba(255,228,170,${a})`;c.shadowColor='rgba(0,0,0,.85)';c.shadowBlur=14;
     const lines=wrap(`« ${QUOTE} »`,Math.min(W*.84,820));const y0=H*.3;lines.forEach((l,i)=>c.fillText(l,W/2,y0+i*fs*1.45));
-    if(t>4){const b=Math.min(1,(t-4)/.8)*(t>7?Math.max(0,1-(t-7)/.5):1);const ts=portrait?Math.min(56,W*.14):Math.min(84,W*.07);c.font=`${ts}px 'Luckiest Guy', Trebuchet MS, sans-serif`;c.fillStyle=`rgba(255,214,120,${b})`;c.fillText('CASTELLUM',W/2,y0+lines.length*fs*1.45+ts*1.3);}
+    if(t>4){const b=Math.min(1,(t-4)/.8)*(t>7?Math.max(0,1-(t-7)/.5):1);const ts=portrait?Math.min(56,W*.14):Math.min(84,W*.07);c.font=`${ts}px 'Luckiest Guy', Trebuchet MS, sans-serif`;c.fillStyle=`rgba(255,214,120,${b})`;c.fillText('EX RUINIS',W/2,y0+lines.length*fs*1.45+ts*1.3);}
     c.shadowBlur=0;}
   function wrap(txt,mw){const ws=txt.split(' ');const out=[];let cur='';for(const w of ws){const tr=cur?cur+' '+w:w;if(c.measureText(tr).width>mw&&cur){out.push(cur);cur=w;}else cur=tr;}if(cur)out.push(cur);return out;}
   const SC=[[0,5.5,'Le prince vivait en paix dans le château de ses pères.',p1],
