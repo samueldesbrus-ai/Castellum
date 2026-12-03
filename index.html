@@ -498,9 +498,9 @@ function update(dt){
   const v=inputVec();const moving=Math.hypot(v.x,v.y)>.1;
   if(H.dead){H.dead-=dt;if(H.dead<=0){H.dead=0;H.hp=H.max;H.x=KEEP.x;H.y=KEEP.y+160;toast('Le prince se relève au camp',1.6);}}
   else{
-    const sp=270;
+    const sp=270;const ox=H.x,oy=H.y;
     if(moving){H.auto=null;H.x+=v.x*sp*dt;H.y+=v.y*sp*dt;H.dir=dirCol(v.x,v.y);H.still=0;H.vx=v.x*sp;H.vy=v.y*sp;H.stepT=(H.stepT||0)-dt;if(H.stepT<=0){H.stepT=.34;snd('pas',.22);}}else{H.still+=dt;H.vx=H.vy=0;}
-    if(!onLand(H.x,H.y)){H.x-=v.x*sp*dt;H.y-=v.y*sp*dt;}
+    if(!onLand(H.x,H.y)&&onLand(ox,oy)){H.x=ox;H.y=oy;}
     H.shootCd-=dt;H.chopCd-=dt;
     // il ne tire que sur ce qui menace, dans la zone claire
     let foe=null,fd=330;
@@ -517,12 +517,13 @@ function update(dt){
     if(H.auto&&(nodeLeft(H.auto)<=0||load>=H.cap))H.auto=null;
     if(!moving&&!foe&&!onAnySlot){
       let node=H.auto;
-      if(!node){let nd=100;gridIn(H.x-140,H.y-140,H.x+140,H.y+140,(t,o)=>{if(t===2||nodeLeft(o)<=0)return;const d=Math.hypot(o.x-H.x,(o.y-H.y)*1.4);if(d<nd){nd=d;node=o;}});}
-      if(!node&&H.still>.45&&load<H.cap){let nd=190;gridIn(H.x-220,H.y-220,H.x+220,H.y+220,(t,o)=>{if(t===2||nodeLeft(o)<=0)return;const d=Math.hypot(o.x-H.x,(o.y-H.y)*1.4);if(d<nd){nd=d;node=o;}});if(node)H.auto=node;}
+      const ok=o=>!(o.badT&&G.t-o.badT<10)&&(onLand(o.x-standOff(o),o.y+8)||onLand(o.x+standOff(o),o.y+8));
+      if(!node){let nd=100;gridIn(H.x-140,H.y-140,H.x+140,H.y+140,(t,o)=>{if(t===2||nodeLeft(o)<=0||!ok(o))return;const d=Math.hypot(o.x-H.x,(o.y-H.y)*1.4);if(d<nd){nd=d;node=o;}});}
+      if(!node&&H.still>.7&&load<H.cap){let nd=120;gridIn(H.x-160,H.y-160,H.x+160,H.y+160,(t,o)=>{if(t===2||nodeLeft(o)<=0||!ok(o))return;const d=Math.hypot(o.x-H.x,(o.y-H.y)*1.4);if(d<nd){nd=d;node=o;}});if(node){H.auto=node;H.autoT=0;}}
       if(node&&(load<H.cap||node.filon)){
-        const side=H.x<node.x?-1:1;const off=node.thorn?(node.w>200?100:74):node.wood!=null?62:72;const st={x:node.x+side*off,y:node.y+8};const nd=dist(H,st);
-        if(nd>14){const m=nd||1;H.x+=(st.x-H.x)/m*210*dt;H.y+=(st.y-H.y)/m*210*dt;H.dir=dirCol(st.x-H.x,st.y-H.y);H.state='run';}
-        else{H.state='chop';H.dir=dirCol(node.x-H.x,node.y-H.y);
+        const off=standOff(node);let side=H.x<node.x?-1:1;if(!onLand(node.x+side*off,node.y+8))side=-side;const st={x:node.x+side*off,y:node.y+8};const nd=dist(H,st);
+        if(nd>14){H.autoT=(H.autoT||0)+dt;if(H.autoT>2.5){node.badT=G.t;H.auto=null;H.autoT=0;}const m=nd||1;H.x+=(st.x-H.x)/m*210*dt;H.y+=(st.y-H.y)/m*210*dt;H.dir=dirCol(st.x-H.x,st.y-H.y);H.state='run';}
+        else{H.autoT=0;H.state='chop';H.dir=dirCol(node.x-H.x,node.y-H.y);
           if(H.chopCd<=0){H.chopCd=.5;node.shake=.2;node.hits=(node.hits||0)+1;sfx(node.wood!=null?'eclat-bois':'eclat-pierre',3,node.x+rnd(-20,20),node.y-50,110,.35);snd(node.thorn?'ronces':node.wood!=null?'hache':'pioche',.55);
             if(node.hits>(node.thorn?5:2)){
               if(node.wood!=null){node.wood--;H.carry.bois++;fly('buche',node.x,node.y-60,H,true);if(node.wood<=0){sfx('poussiere',4,node.x,node.y-30,160,.5);H.auto=null;if(node.hides)reveal(node.hides);if(!node.thorn)snd('arbre',.8,node.x,node.y);}}
@@ -532,6 +533,7 @@ function update(dt){
     }
     if(load<H.cap)H.fullMsg=false;
     collide(H,22);
+    if(!onLand(H.x,H.y)){const dx=CENTER.x-H.x,dy=CENTER.y-H.y,m=Math.hypot(dx,dy)||1;H.x+=dx/m*140*dt;H.y+=dy/m*140*dt;}
     // dépôt au donjon
     if(((H.x-KEEP.x)/200)**2+((H.y-KEEP.y-20)/154)**2<1&&(H.carry.bois+H.carry.pierre)>0){H.depCd=(H.depCd||0)-dt;if(H.depCd<=0){H.depCd=.05;const k=H.carry.bois>0?'bois':'pierre';H.carry[k]--;G.res[k]++;H.dep=H.dep||{bois:0,pierre:0};H.dep[k]++;if(H.carry.bois+H.carry.pierre===0){toast(`Déposé au camp : ${H.dep.bois?H.dep.bois+' bois':''}${H.dep.bois&&H.dep.pierre?', ':''}${H.dep.pierre?H.dep.pierre+' pierre':''}`,1.6);H.dep=null;}fly(k==='bois'?'buche':'pierre',H.x,H.y-90,{x:KEEP.x,y:KEEP.y-60},false);updateHud();}}
     // déposer ses troupes : archer dans une tour, lancier à la porte
@@ -707,6 +709,7 @@ function pillage(){G.keep.hp=Math.round(G.keep.max*.5);const lost={};['bois','pi
   const tx=['bois','pierre','or'].filter(k=>lost[k]).map(k=>lost[k]+' '+k).join(', ');
   toast(`Le camp est pillé${tx?' : le baron emporte '+tx:''}. Le prince tient bon.`,3.4);updateHud();}
 function pushCircle(u,x,y,R){const dx=u.x-x,dy=(u.y-y)*1.8;const d=Math.hypot(dx,dy);if(d<R&&d>.01){const k=R/d;u.x=x+dx*k;u.y=y+dy*k/1.8;}}
+function standOff(o){return o.thorn?(o.w>200?100:74):o.wood!=null?62:72;}
 function collide(u,r){pushOutWalls(u,r,true);
   gridIn(u.x-150,u.y-150,u.x+150,u.y+150,(t,o)=>{if(t===2)return;if(t===0){if(o.wood>0)pushCircle(u,o.x,o.y,(o.thorn?(o.w>200?70:45):26)+r);}else if(o.stone>0)pushCircle(u,o.x,o.y,(o.filon?52:44)+r);});
   for(const d of G.decor)if(d.r)pushCircle(u,d.x,d.y-12,d.r+r);
