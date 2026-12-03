@@ -3,7 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Castellum</title>
+<title>Castellum — le prince déchu</title>
+<meta name="description" content="Un prince déchu. Une ruine. Un royaume à rebâtir.">
+<meta name="theme-color" content="#231A36">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Castellum">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Castellum — le prince déchu">
+<meta property="og:description" content="Un prince déchu. Une ruine. Un royaume à rebâtir. Jeu gratuit dans le navigateur.">
+<meta property="og:url" content="https://samueldesbrus-ai.github.io/Castellum/">
+<meta property="og:image" content="https://samueldesbrus-ai.github.io/Castellum/a/apercu.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 :root{--nuit:#231A36;--parchemin:#F7EFDF;--orange:#F0A25A;--cuivre:#A9501A}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -30,6 +46,13 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .overlay .box{background:rgba(35,26,54,.8);border-radius:24px;padding:22px 26px;max-width:560px}
 .overlay h1{font-size:54px;margin:0 0 4px;letter-spacing:.02em}
 .overlay p{font-size:17px;line-height:1.45;margin:8px 0;color:#E9DDF2}
+#start{background:#231A36 url(a/affiche-flou.jpg) center/cover no-repeat}
+#poster{display:none}
+@media (orientation:landscape){#start{flex-direction:row;gap:36px}#start #poster{display:block;height:calc(100vh - 48px);max-width:46vw;object-fit:contain;border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.55)}#start .st-title{display:none}#start .box{max-width:min(520px,46vw)}}
+@media (orientation:portrait){#start{justify-content:flex-end;padding:0 16px calc(env(safe-area-inset-bottom) + 18px);
+  background:linear-gradient(to bottom,rgba(35,26,54,0) 0,rgba(35,26,54,0) calc(150vw - 260px),rgba(35,26,54,.92) calc(150vw - 40px),#231A36 150vw),url(a/affiche-castellum.jpg) top center/100% auto no-repeat,#231A36}
+  #start .st-title,#start .st-help{display:none}#start .box{background:rgba(35,26,54,.72);padding:14px 18px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}}
+@media (orientation:landscape) and (max-height:500px){#start .st-help{display:none}#start .box{padding:14px 18px}}
 .btn{pointer-events:auto;margin-top:14px;font:inherit;font-size:22px;font-weight:700;color:#231A36;background:var(--orange);border:0;border-radius:16px;padding:12px 34px;cursor:pointer}
 .hidden{display:none!important}
 #mini{position:fixed;left:auto;bottom:auto;right:10px;top:calc(env(safe-area-inset-top) + 64px);width:150px;height:116px;border-radius:12px;pointer-events:none}
@@ -92,11 +115,12 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <div id="cardpop"></div>
 <div id="gallery" class="hidden"><h2>Personnages</h2><div class="grid"></div><button class="btn" id="gclose">Fermer</button></div>
 <div id="help" class="hidden">ZQSD / flèches ou glisse le doigt</div>
-<div id="start" class="overlay" style="background-image:url(a/affiche.jpg)">
+<div id="start" class="overlay">
+ <img id="poster" src="a/affiche-castellum.jpg" alt="Castellum">
  <div class="box">
-  <h1>Castellum</h1>
+  <h1 class="st-title">Castellum</h1>
   <p>Un prince déchu. Une ruine. Un royaume à rebâtir.</p>
-  <p style="font-size:15px">Déplace le prince (doigt ou ZQSD). Arrête-toi près d’un arbre, d’un rocher ou de ronces pour récolter, et rapporte tout au camp. Reste sur un emplacement pour bâtir, près d’un errant pour le recruter. La nuit, les hommes du baron Corvin attaquent : chaque soldat abattu lâche de l’or.</p>
+  <p class="st-help" style="font-size:15px">Déplace le prince (doigt ou ZQSD). Arrête-toi près d’un arbre, d’un rocher ou de ronces pour récolter, et rapporte tout au camp. Reste sur un emplacement pour bâtir, près d’un errant pour le recruter. La nuit, les hommes du baron Corvin attaquent : chaque soldat abattu lâche de l’or.</p>
   <button class="btn" id="play">Jouer</button>
   <p id="saveinfo" style="font-size:14px;margin:6px 0 0;opacity:.85"></p>
   <div><button class="btn" id="bnew" style="display:none;font-size:15px;padding:8px 16px;background:#7A2E2E;color:#F7EFDF">Nouvelle partie</button></div>
