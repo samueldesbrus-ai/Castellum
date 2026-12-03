@@ -24,7 +24,7 @@
 <style>
 :root{--nuit:#231A36;--parchemin:#F7EFDF;--orange:#F0A25A;--cuivre:#A9501A}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#1b4d48;font-family:'Trebuchet MS',Verdana,sans-serif;color:var(--parchemin);touch-action:none;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#231A36;font-family:'Trebuchet MS',Verdana,sans-serif;color:var(--parchemin);touch-action:none;user-select:none;-webkit-user-select:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #hud{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 8px) 10px 0;display:flex;gap:8px;align-items:flex-start;justify-content:space-between;pointer-events:none}
 .res{display:flex;gap:6px;flex-wrap:nowrap}
@@ -47,11 +47,11 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .overlay .box{background:rgba(35,26,54,.8);border-radius:24px;padding:22px 26px;max-width:560px}
 .overlay h1{font-size:54px;margin:0 0 4px;letter-spacing:.02em}
 .overlay p{font-size:17px;line-height:1.45;margin:8px 0;color:#E9DDF2}
-#start{--poster:url(a/affiche-1.jpg);--flou:url(a/affiche-flou-1.jpg);background:#231A36 var(--flou) center/cover no-repeat}
+#start{--poster:url(a/affiche-castellum.jpg);--flou:url(a/affiche-flou.jpg);background:#231A36 var(--flou) center/cover no-repeat}
 #poster{display:none}
 @media (orientation:landscape){#start{flex-direction:row;gap:36px}#start #poster{display:block;height:calc(100vh - 48px);max-width:46vw;object-fit:contain;border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.55)}#start .st-title{display:none}#start .box{max-width:min(520px,46vw)}}
 @media (orientation:portrait){#start{justify-content:flex-end;padding:0 16px calc(env(safe-area-inset-bottom) + 18px);
-  background:linear-gradient(to bottom,rgba(35,26,54,0) 0,rgba(35,26,54,0) calc(150vw - 260px),rgba(35,26,54,.92) calc(150vw - 40px),#231A36 150vw),var(--poster) top center/100% auto no-repeat,#231A36}
+  background:linear-gradient(to bottom,rgba(35,26,54,0) 0,rgba(35,26,54,0) calc(150vw - 260px + env(safe-area-inset-top)),rgba(35,26,54,.92) calc(150vw - 40px + env(safe-area-inset-top)),#231A36 calc(150vw + env(safe-area-inset-top))),var(--poster) center env(safe-area-inset-top)/100% auto no-repeat,#231A36}
   #start .st-title,#start .st-help{display:none}#start .box{background:rgba(35,26,54,.72);padding:14px 18px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}}
 @media (orientation:landscape) and (max-height:500px){#start .st-help{display:none}#start .box{padding:14px 18px}}
 .btn{pointer-events:auto;margin-top:14px;font:inherit;font-size:22px;font-weight:700;color:#231A36;background:var(--orange);border:0;border-radius:16px;padding:12px 34px;cursor:pointer}
@@ -117,7 +117,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <div id="gallery" class="hidden"><h2>Personnages</h2><div class="grid"></div><button class="btn" id="gclose">Fermer</button></div>
 <div id="help" class="hidden">ZQSD / flèches ou glisse le doigt</div>
 <div id="start" class="overlay">
- <img id="poster" src="a/affiche-1.jpg" alt="Castellum">
+ <img id="poster" src="a/affiche-castellum.jpg" alt="Castellum">
  <div class="box">
   <h1 class="st-title">Castellum</h1>
   <p>Un prince déchu. Une ruine. Un royaume à rebâtir.</p>
@@ -1277,7 +1277,7 @@ function frame(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;if(running&&
 function resume(){if(!loadGame()){try{const s=localStorage.getItem(SAVE_KEY);if(s)localStorage.setItem('castellum-save-secours',s);}catch(e){}begin();toast('Sauvegarde illisible : une copie est gardée de côté',3);return;}cam.x=G.hero.x;cam.y=G.hero.y-70;$('start').classList.add('hidden');$('end').classList.add('hidden');$('hud').classList.remove('hidden');running=true;saveT=0;
   sndStart();toast('Partie reprise — chapitre '+G.ch+', jour '+G.day,3.2);}
 function posterStage(){let st=0;try{const s=localStorage.getItem(SAVE_KEY);if(s){const m=s.slice(0,140).match(/"ps":(\d)/);st=m?+m[1]:0;}else if(localStorage.getItem('castellum-victoire'))st=2;}catch(e){}return st;}
-function refreshPoster(){const k=posterStage()+1;const el=$('start');el.style.setProperty('--poster',`url(a/affiche-${k}.jpg)`);el.style.setProperty('--flou',`url(a/affiche-flou-${k}.jpg)`);$('poster').src=`a/affiche-${k}.jpg`;}
+function refreshPoster(){const st=posterStage();const img=st?`a/affiche-${st+1}.jpg`:'a/affiche-castellum.jpg',fl=st?`a/affiche-flou-${st+1}.jpg`:'a/affiche-flou.jpg';const el=$('start');el.style.setProperty('--poster',`url(${img})`);el.style.setProperty('--flou',`url(${fl})`);$('poster').src=img;}
 function refreshStart(){refreshPoster();const si=savedInfo();$('play').textContent=si?'Continuer':'Jouer';$('bnew').style.display=si?'':'none';$('saveinfo').textContent=si?('Partie en cours : chapitre '+si.ch+', jour '+si.day):'';$('bnew').textContent='Nouvelle partie';$('bnew').dataset.sure='';}
 function begin(){clearSave();try{localStorage.removeItem('castellum-aube');}catch(e){}saveT=0;newGame();rebuildWalls();cam.x=G.hero.x;cam.y=G.hero.y-70;$('start').classList.add('hidden');$('end').classList.add('hidden');$('hud').classList.remove('hidden');$('help').classList.remove('hidden');running=true;
   sndStart();showChapter(1);setTimeout(()=>{if(G&&!G.over)showCard('prince');},5200);setTimeout(()=>$('help').classList.add('hidden'),9000);}
