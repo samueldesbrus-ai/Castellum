@@ -20,6 +20,13 @@ Le dépôt et l'adresse restent « Castellum » : https://samueldesbrus-ai.githu
 - **Une seule tour qui s'améliore** : tour de guet (vision dans le brouillard) → tour d'archers → tour de pierre, niveau plafonné par le donjon.
 - **Tir** : la tour d'archers est livrée avec un archer ; on peut en poster un deuxième en renfort.
 
+- **Rendu** : pas d'image 2D simplement pivotée ou étirée. Les côtés d'hexagones n'ont que 3 orientations à l'écran (face, diagonale gauche, diagonale droite) : chaque élément (palissade, porte fermée/ouverte, mur de pierre) a son dessin par orientation (la diagonale droite = miroir de la gauche).
+- **Déplacements** : villageois et soldats calculent un vrai chemin (recherche sur la grille d'hexagones, côtés murés infranchissables sauf portes de leur camp). Plus de marche dans le vide contre un mur.
+
+## Ordres aux recrues (décidé le 3 déc., solo et duel)
+- On touche une recrue (villageois ou soldat), puis un lieu ou un bâtiment.
+- Arrivée selon l'endroit : arbre/rocher/filon → elle y récolte ; chantier → elle construit ; tour → elle s'y poste ; ailleurs → elle garde l'endroit.
+
 ## Ce qui existe aujourd'hui
 | | Solo (`index.html`) | Duel (`duel/`) |
 |---|---|---|
