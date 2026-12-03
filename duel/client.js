@@ -1,6 +1,8 @@
 // Ex Ruinis — duel : salon, connexion au serveur et affichage de la partie à deux.
 // S'appuie sur les outils de dessin du jeu solo (IMG, drawStatic, drawTree, drawCell, cam, ZOOM…).
 import { HEROS, ORDRE_HEROS, TAILLES, VERSION, genCarte, grilleCollisions, pasHeros, codeValide, nouveauCode } from './monde.js';
+import { BAT } from './regles.js';
+import { initRoyaume, montrerUI, recevoirInit, recevoirEco, recevoirEtat, recevoirEvt, avancer, listeDessin, dessinerGrille, dessinerFantome, dessinerNuit, sourcesVue, nuitForce, miniCarte, niveauDonjon } from './royaume.js';
 
 const Q = new URLSearchParams(location.search);
 const SERVEUR = Q.get('serveur') || (/^(localhost|127\.)/.test(location.hostname) ? 'http://127.0.0.1:8787' : 'https://ex-ruinis.samuel-desbrus.workers.dev');
@@ -52,7 +54,7 @@ css.textContent = `
 #dhud{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 8px);display:flex;gap:6px;align-items:center;z-index:5}
 #dhud .chip{gap:8px}
 #dmini{position:fixed;left:auto;bottom:auto;right:10px;top:calc(env(safe-area-inset-top) + 8px);width:170px;height:auto;border-radius:12px;pointer-events:none;z-index:5}
-@media (max-width:600px){#dmini{width:120px;top:calc(env(safe-area-inset-top) + 56px)}}
+@media (max-width:600px){#dmini{width:120px;top:calc(env(safe-area-inset-top) + 100px)}}
 `;
 document.head.appendChild(css);
 
@@ -262,6 +264,7 @@ function recevoir(m) {
       D.h = [];
     }
     appliquerEtat(m.etat, true);
+    recevoirInit(m);
     m.joueurs.forEach(p => chargeTeinte(HEROS[p.heros].teinte));
     if (D.phase === 'jeu') entrerJeu(); else ecranAttente();
     return;
@@ -280,7 +283,10 @@ function recevoir(m) {
     majJoueurs();
     return;
   }
-  if (m.t === 'e') { appliquerEtat(m.j, false); return; }
+  if (m.t === 'e') { appliquerEtat(m.j, false); recevoirEtat(m); return; }
+  if (m.t === 'eco') { recevoirEco(m); return; }
+  if (m.t === 'evt') { recevoirEvt(m); return; }
+  if (m.t === 'msg') { toast(m.txt, 2.4); return; }
 }
 
 function appliquerEtat(j, force) {
@@ -304,7 +310,7 @@ function entrerJeu() {
   D.actif = true;
   running = false;
   $('start').classList.add('hidden'); $('end').classList.add('hidden'); $('hud').classList.add('hidden');
-  hud.classList.remove('hidden'); mini.classList.remove('hidden'); if (typeof mm !== 'undefined') mm.style.display = 'none';
+  hud.classList.remove('hidden'); mini.classList.remove('hidden'); montrerUI(true); if (typeof mm !== 'undefined') mm.style.display = 'none';
   const me = D.h[D.vous]; if (me) { cam.x = me.x; cam.y = me.y - 70; }
   G = { t: 0, over: false, hero: { x: 0, y: 0, dead: 0 }, fx: [], fire: { x: 0, y: 0, lit: true }, fireT: 0 };
   majHud();
@@ -314,7 +320,7 @@ function entrerJeu() {
 function sortirJeu() {
   if (!D.actif) return;
   D.actif = false;
-  hud.classList.add('hidden'); mini.classList.add('hidden'); if (typeof mm !== 'undefined') mm.style.display = '';
+  hud.classList.add('hidden'); mini.classList.add('hidden'); montrerUI(false); if (typeof mm !== 'undefined') mm.style.display = '';
   G = null;
   if (typeof newGame === 'function' && IMG.herbe) { newGame(); cam.x = G.hero.x; cam.y = G.hero.y - 70; }
 }
@@ -347,7 +353,8 @@ function majBrouillard() {
   if (!fogC) { fogC = document.createElement('canvas'); }
   if (fogC.width !== cols || fogC.height !== rows) { fogC.width = cols; fogC.height = rows; D.fogImg = fogC.getContext('2d').createImageData(cols, rows); }
   const camp = D.carte.camps[D.vous];
-  const sources = [[me.x, me.y, VUE_HEROS], [camp.x, camp.y, VUE_CAMP]];
+  const nf = nuitForce();
+  const sources = [[me.x, me.y, VUE_HEROS * (1 - .4 * nf)], [camp.x, camp.y, VUE_CAMP * (1 - .35 * nf)], ...sourcesVue()];
   const vis = D.visible || (D.visible = new Uint8Array(cols * rows)); vis.fill(0);
   for (const [x, y, r] of sources) {
     const c0 = Math.max(0, Math.floor((x - r) / BROUILLARD)), c1 = Math.min(cols - 1, Math.floor((x + r) / BROUILLARD));
@@ -397,6 +404,7 @@ function image(dt) {
   });
   if (me) { cam.x += (me.x - cam.x) * Math.min(1, dt * 6); cam.y += (me.y - 70 - cam.y) * Math.min(1, dt * 6); G.hero.x = me.x; G.hero.y = me.y; }
   G.fx = G.fx.filter(f => (f.t += dt) < f.d); G.fx.forEach(f => { f.x += f.vx * dt; f.y += f.vy * dt; });
+  avancer(dt);
   if (D.reglages.brouillard) majBrouillard();
   dessiner();
   dessinerMini();
@@ -435,7 +443,7 @@ function dessinerCamp(c, i) {
   return [
     [c.y, () => {
       ctx.save(); ctx.globalAlpha = .35; ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(c.x, c.y + 10, 190, 80, 0, 0, 7); ctx.fill(); ctx.restore();
-      shadow(c.x, c.y, 200); drawStatic('donjon-bois', c.x, c.y, 250);
+      const nv = niveauDonjon(i) - 1; shadow(c.x, c.y, 200); drawStatic(BAT.donjon.img[nv], c.x, c.y, BAT.donjon.w[nv]);
     }],
     [c.y + 110, () => { G.fire.x = c.x + 150; G.fire.y = c.y + 110; drawFire(); }],
     [c.y + 40, () => drapeau(c.x - 165, c.y + 40, col)],
@@ -452,7 +460,9 @@ function dessiner() {
   ctx.fillStyle = D.pat || '#7fa64f'; ctx.fillRect(Math.max(0, vx0), Math.max(0, vy0), Math.min(D.carte.w, vx1) - Math.max(0, vx0), Math.min(D.carte.h, vy1) - Math.max(0, vy0));
   for (const p of D.carte.taches) { if (p.x + p.rx < vx0 || p.x - p.rx > vx1 || p.y + p.ry < vy0 || p.y - p.ry > vy1) continue; ctx.fillStyle = p.c ? 'rgba(220,240,150,.09)' : 'rgba(40,90,30,.10)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, 7); ctx.fill(); }
   const vis = (x, y) => x > vx0 - 200 && x < vx1 + 200 && y > vy0 && y < vy1 + 100;
+  dessinerGrille(vx0, vy0, vx1, vy1);
   const L = [];
+  listeDessin(L, vis, voit);
   for (const f of D.carte.flore) if (vis(f.x, f.y)) L.push([f.y - 40, () => drawStatic(f.k, f.x, f.y, f.w)]);
   for (const t of D.arbres) if (vis(t.x, t.y)) L.push([t.y, () => drawTree(t)]);
   for (const r of D.rochers) if (vis(r.x, r.y)) L.push([r.y, () => drawRock(r)]);
@@ -464,6 +474,7 @@ function dessiner() {
     if (vis(H.x, H.y)) L.push([H.y, () => dessinerHeros(H, p, i === D.vous)]);
   });
   L.sort((a, b) => a[0] - b[0]); L.forEach(f => f[1]());
+  dessinerFantome();
   G.fx.forEach(f => { ctx.save(); ctx.globalAlpha = 1 - f.t / f.d; ctx.fillStyle = f.c; ctx.translate(f.x, f.y); ctx.fillRect(-f.r / 2, -f.r / 2, f.r, f.r * .7); ctx.restore(); });
   // mon héros reste visible en transparence derrière les arbres
   if (me && D.joueurs[D.vous]) { ctx.save(); ctx.globalAlpha = .28; const s = 'duel/seigneur-' + HEROS[D.joueurs[D.vous].heros].teinte; drawCell(IMG[s] && IMG[s].width ? s : 'seigneur', me.dir || 0, me.bouge ? [1, 2, 3, 4, 5, 6][Math.floor(me.animT * 12) % 6] : 0, me.x, me.y, 1.02); ctx.restore(); }
@@ -476,6 +487,7 @@ function dessiner() {
   grade(vx0, vy0, vx1, vy1);
   if (D.reglages.brouillard && fogC) { ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(fogC, 0, 0, D.fogCols, D.fogRows, 0, 0, D.fogCols * BROUILLARD, D.fogRows * BROUILLARD); ctx.restore(); }
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  dessinerNuit();
   vignette();
   if (joy.on) { ctx.globalAlpha = .35; ctx.fillStyle = '#F7EFDF'; ctx.beginPath(); ctx.arc(joy.ox, joy.oy, 48, 0, 7); ctx.fill(); ctx.globalAlpha = .7; const dx = joy.x - joy.ox, dy = joy.y - joy.oy, m = Math.min(48, Math.hypot(dx, dy)) / (Math.hypot(dx, dy) || 1); ctx.beginPath(); ctx.arc(joy.ox + dx * m, joy.oy + dy * m, 22, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
   // flèche vers mon donjon quand il est hors de l'écran
@@ -504,12 +516,15 @@ function dessinerMini() {
     if (i !== D.vous && D.reglages.brouillard && !D.vu[Math.floor(c.y / BROUILLARD) * D.fogCols + Math.floor(c.x / BROUILLARD)]) return;
     m.fillStyle = HEROS[p.heros].couleur; m.strokeStyle = '#F7EFDF'; m.lineWidth = 1.5; m.fillRect(ox + c.x * sc - 5, oy + c.y * sc - 5, 10, 10); m.strokeRect(ox + c.x * sc - 5, oy + c.y * sc - 5, 10, 10);
   });
+  miniCarte(m, ox, oy, sc);
   D.h.forEach((Hh, i) => {
     const p = D.joueurs[i]; if (!p) return;
     if (i !== D.vous && !voit(Hh.x, Hh.y)) return;
     m.fillStyle = HEROS[p.heros].couleur; m.strokeStyle = '#FFF'; m.lineWidth = 1.5; m.beginPath(); m.arc(ox + Hh.x * sc, oy + Hh.y * sc, 5, 0, 7); m.fill(); m.stroke();
   });
 }
+
+initRoyaume(D, envoyer);
 
 // le jeu solo passe la main au duel pour chaque image
 window.DUEL = { get actif() { return D.actif; }, image, ouvrir: ecranAccueil, etat: D };

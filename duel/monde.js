@@ -1,7 +1,7 @@
 // Ex Ruinis — duel : règles et carte partagées entre le serveur (Cloudflare) et le navigateur.
 // Tout ce qui est ici doit donner exactement le même résultat des deux côtés : pas de Math.random.
 
-export const VERSION = 1;
+export const VERSION = 2;
 
 export const HEROS = {
   prince:      { nom: 'Le Prince',              couleur: '#3D6FD8', teinte: 'bleu',   atout: 'Bâtisseur : constructions moins chères' },
@@ -119,6 +119,8 @@ export function grilleCollisions(carte) {
   carte.camps.forEach(c => { ajoute(c.x, c.y - 12, 92); ajoute(c.x + 150, c.y + 110, 34); });
   return g;
 }
+
+export function ajouteObstacle(g, x, y, r) { const k = Math.floor(x / CELLULE) + ',' + Math.floor(y / CELLULE); let l = g.get(k); if (!l) g.set(k, l = []); l.push({ x, y, r }); }
 
 function pousse(u, x, y, R) {
   const dx = u.x - x, dy = (u.y - y) * 1.8, d = Math.hypot(dx, dy);

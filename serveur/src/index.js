@@ -1,7 +1,8 @@
 // Ex Ruinis — serveur de duel (Cloudflare Worker + Durable Object).
 // Chaque partie est une « salle » identifiée par un code de 4 lettres. La salle fait tourner
 // la partie elle-même : si un joueur ferme l'appli, son royaume continue d'exister.
-import { genCarte, grilleCollisions, pasHeros, heroDepart, reglagesPropres, codeValide, HEROS, VERSION } from '../../duel/monde.js';
+import { genCarte, pasHeros, heroDepart, reglagesPropres, codeValide, HEROS, VERSION } from '../../duel/monde.js';
+import { initEco, pasEco, commande, grilleAvecBat, vilCompact, ecoCompact, STOCK } from '../../duel/regles.js';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,OPTIONS', 'Access-Control-Allow-Headers': '*' };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -34,7 +35,17 @@ export class Salle {
     });
   }
 
-  prepare() { this.carte = genCarte(this.s.graine, this.s.reglages); this.grille = grilleCollisions(this.carte); }
+  prepare() {
+    this.carte = genCarte(this.s.graine, this.s.reglages);
+    if (!this.s.res) initEco(this.s, this.carte);
+    this.grille = grilleAvecBat(this.s, this.carte);
+  }
+
+  noeudsChanges() {
+    const L = [], N = this.s.noeuds, base = { a: STOCK.bois, r: STOCK.pierre, f: STOCK.or };
+    for (const k in N) N[k].forEach((v, i) => { if (v !== base[k]) L.push([k, i, v]); });
+    return L;
+  }
 
   liste() {
     const enLigne = new Set(this.sockets.values());
@@ -82,7 +93,7 @@ export class Salle {
     ws.addEventListener('error', () => this.ferme(ws));
 
     if (this.s.joueurs.length === 2 && this.s.phase === 'attente') this.s.phase = 'jeu';
-    ws.send(JSON.stringify({ t: 'init', v: VERSION, code, graine: this.s.graine, reglages: this.s.reglages, vous: idx, phase: this.s.phase, tt: this.s.t, joueurs: this.liste(), etat: this.etat() }));
+    ws.send(JSON.stringify({ t: 'init', v: VERSION, code, graine: this.s.graine, reglages: this.s.reglages, vous: idx, phase: this.s.phase, tt: this.s.t, joueurs: this.liste(), etat: this.etat(), v: vilCompact(this.s), eco: ecoCompact(this.s), n: this.noeudsChanges() }));
     this.diffuse({ t: 'joueurs', phase: this.s.phase, joueurs: this.liste() });
     this.demarre();
     await this.sauve();
@@ -96,6 +107,13 @@ export class Salle {
     if (m.t === 'in') {
       const x = Number(m.x) || 0, y = Number(m.y) || 0, l = Math.hypot(x, y);
       J.ix = l > 1 ? x / l : x; J.iy = l > 1 ? y / l : y;
+    } else if (['cons', 'amel', 'form', 'rep'].includes(m.t)) {
+      const err = commande(this.s, this.carte, idx, J.heros, m);
+      if (err) ws.send(JSON.stringify({ t: 'msg', txt: err }));
+      else {
+        if (m.t === 'cons') this.grille = grilleAvecBat(this.s, this.carte);
+        this.envoieEco();
+      }
     } else if (m.t === 'ping') {
       ws.send(JSON.stringify({ t: 'pong', c: m.c }));
     }
@@ -122,10 +140,18 @@ export class Salle {
     if (S.phase === 'jeu') {
       S.t += dt;
       for (const J of S.joueurs) pasHeros(J, dt, this.grille, this.carte);
+      const evts = [];
+      pasEco(S, this.carte, this.grille, dt, S.joueurs.map(J => J.heros), evts);
+      for (const e of evts) this.diffuse({ t: 'evt', ...e });
     }
     this.n++;
-    if (this.n % DIFFUSION === 0) this.diffuse({ t: 'e', tt: Math.round(S.t * 1000) / 1000, j: this.etat() });
+    if (this.n % DIFFUSION === 0) this.diffuse({ t: 'e', tt: Math.round(S.t * 1000) / 1000, j: this.etat(), v: vilCompact(S) });
+    if (this.n % 5 === 0) this.envoieEco();
     if (this.n % 200 === 0) this.sauve();
+  }
+
+  envoieEco() {
+    const S = this.s; this.diffuse({ t: 'eco', ...ecoCompact(S), n: S.change || [] }); S.change = [];
   }
 
   etat() { return this.s.joueurs.map(J => [Math.round(J.x), Math.round(J.y), J.dir | 0, J.bouge ? 1 : 0]); }
