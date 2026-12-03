@@ -2,7 +2,7 @@ name: Serveur de duel
 on:
   push:
     branches: [main]
-    paths: ['serveur/**', 'duel/monde.js', 'duel/regles.js', '.github/workflows/serveur.yml']
+    paths: ['serveur/**', 'duel/monde.js', 'duel/regles.js', 'duel/combat.js', 'duel/partie.js', '.github/workflows/serveur.yml']
   workflow_dispatch:
 jobs:
   deployer:

@@ -1,7 +1,7 @@
 // Ex Ruinis — duel, étape 2 côté navigateur : ressources, villageois, construction sur hexagones, jour et nuit.
 import { HEROS } from './monde.js';
-import { UNITES, TYPES_U, armee, armeeMax, coutU } from './combat.js';
-import { BAT, CONSTRUCTIBLES, STOCK, CYCLE, JOUR, NUIT, VIL_COUT, hexVersMonde, mondeVersHex, coinsHex, cases, centreBat, placementOk, coutPour, peutPayer, capacite, population, impotDe, donjonDe, phaseDuJour, grilleAvecBat, DIRS, MUR, SEG, panLibre, portesAuto, coutMurs, mursDepuis, indexMurs, vueBat, nomBat, RENFORT } from './regles.js';
+import { UNITES, TYPES_U, RECRUES, armee, armeeMax, coutU } from './combat.js';
+import { BAT, CONSTRUCTIBLES, STOCK, CYCLE, JOUR, NUIT, VIL_COUT, hexVersMonde, mondeVersHex, coinsHex, cases, centreBat, placementOk, coutPour, peutPayer, capacite, population, impotDe, donjonDe, phaseDuJour, grilleAvecBat, DIRS, MUR, SEG, panLibre, portesAuto, coutMurs, mursDepuis, indexMurs, vueBat, nomBat, RENFORT, imgBat, COR, SUBITE } from './regles.js';
 
 let D = null, envoyer = null;
 const NOMS_RES = { bois: 'bois', pierre: 'pierre', or: 'or' };
@@ -47,6 +47,18 @@ css.textContent = `
 #rchatin{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 76px);width:min(520px,94vw);background:rgba(35,26,54,.96);border-radius:18px;padding:10px;z-index:8;display:flex;flex-wrap:wrap;gap:6px}
 #rchatin input{flex:1;min-width:0;font:inherit;font-size:16px;border-radius:12px;border:0;padding:10px 12px;background:#F7EFDF;color:#231A36}
 #rchatin .btn{margin:0;font-size:16px;padding:9px 14px}
+#rbar .btn.ico{padding:4px 8px}#rbar .btn.ico img{width:38px;height:38px;display:block}
+#rbar .btn.ico.on{background:#F0A25A}
+#rtemps{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 236px);z-index:5;font-size:15px;font-weight:700;pointer-events:none}
+@media (min-width:601px){#rtemps{top:calc(env(safe-area-inset-top) + 130px)}}
+#rtemps.cor,#rjour.cor{background:#7A1E14;color:#FFE2A8}
+#rcarte{position:fixed;inset:0;z-index:25;display:flex;align-items:center;justify-content:center;background:rgba(20,14,34,.55)}
+#rcarte .c{background:#2E2448;border-radius:22px;padding:18px 18px 16px;width:min(360px,88vw);color:#F7EFDF;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.6);animation:rpop .35s cubic-bezier(.2,1.4,.4,1)}
+#rcarte img{width:110px;height:110px;object-fit:contain;margin:-4px auto 4px;display:block;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))}
+#rcarte h3{margin:2px 0 6px;font-size:22px;color:#FFE2A8}#rcarte p{margin:6px 0;font-size:15px;line-height:1.35;color:#E6DDF2}
+#rcarte .btn{margin-top:10px}
+@keyframes rpop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+.rpanel .bl.ferme{opacity:.5}
 #rchatin .vite{background:#45386A;color:#F7EFDF;border:0;border-radius:12px;padding:7px 10px;font:inherit;font-size:14px;cursor:pointer}
 `;
 document.head.appendChild(css);
@@ -55,10 +67,12 @@ const mk = (html, id, cls) => { const e = document.createElement('div'); if (id)
 const rhud = mk('', 'rhud');
 const rjour = mk('', 'rjour', 'chip');
 const robj = mk('', 'robj', 'chip');
-const rbar = mk('<button class="btn" id="rcons">🔨 Construire</button><button class="btn sec" id="rvil">👥 Villageois</button><button class="btn sec" id="rdrap" aria-label="Drapeau">🚩</button><button class="btn sec" id="rmsg" aria-label="Discuter">💬</button>', 'rbar');
+const rbar = mk('<button class="btn" id="rcons">🔨 Construire</button><button class="btn sec" id="rvil">👥 Villageois</button><button class="btn sec ico" id="rdrap" aria-label="Drapeau"><img src="a/ico/drapeau.webp" alt=""></button><button class="btn sec" id="rmsg" aria-label="Discuter">💬</button>', 'rbar');
+const rcarte = mk('', 'rcarte');
 const rchat = mk('', 'rchat'), rchatin = mk('', 'rchatin');
 const panel = mk('', null, 'rpanel');
 const rplace = mk('', 'rplace');
+const rtemps = mk('', 'rtemps', 'chip');
 
 function coutHtml(c, res) {
   if (!c) return '';
@@ -71,15 +85,56 @@ function mesRes() { return (D.S && D.S.res[D.vous]) || { bois: 0, pierre: 0, or:
 
 const charge = n => { if (IMG[n]) return; const i = new Image(); i.onload = () => { IMG[n] = i; toiles.clear(); }; i.src = 'a/' + n + '.webp'; IMG[n] = { width: 0 }; };
 ['duel/pieu', 'duel/porte-face', 'duel/poteau-torche', 'duel/battants', 'duel/porte-ouverte-g', 'duel/porte-ouverte-d', 'prince2', 'prince3'].forEach(charge);
-['maison', 'atelier', 'carriere', 'donjon', 'tour'].forEach(t => [1, 2, 3].forEach(n => charge('bat/' + t + '-' + n)));
-['bleu', 'vert', 'rouge', 'violet'].forEach(t => { SHEETS['duel/troupe-archer-' + t] = 7; });
+['maison', 'atelier', 'carriere', 'donjon', 'tour', 'caserne'].forEach(t => [1, 2, 3].forEach(n => charge('bat/' + t + '-' + n)));
+['moulin-vent', 'moulin-eau', 'scierie', 'atelier-siege', 'lanterne', 'catapulte', 'ch-fondation', 'ch-echafaudage', 'ch-avance', 'ch-brule', 'ch-ruine-pierre', 'camp-tente', 'camp-chaudron', 'camp-butin'].forEach(n => charge('bat/' + n));
+['herbe-seche', 'touffe', 'fleurs', 'coquelicots', 'dalles', 'mare', 'roseaux', 'chemin'].forEach(n => charge('sol/' + n));
+['bleu', 'vert', 'rouge', 'violet'].forEach(t => { for (const u of ['archer', 'lancier', 'cavalier']) SHEETS['duel/troupe-' + u + '-' + t] = 7; SHEETS['duel/troupe-archer-att-' + t] = 4; SHEETS['duel/troupe-lancier-att-' + t] = 4; });
+['gourdin', 'archer', 'chef'].forEach(k => { SHEETS['duel/pillard-' + k + '-a'] = 7; SHEETS['duel/pillard-' + k + '-att'] = 3; });
+['chasseresse', 'chevalier', 'duchesse'].forEach(h => [2, 3].forEach(n => { SHEETS['duel/heros-' + h + '-' + n + '-a'] = 7; SHEETS['duel/heros-' + h + '-' + n + '-b'] = 7; }));
+// l'apparence des troupes : course, attaque (et la ligne « touché »), échelle de dessin
+const SPR = {
+  lancier: { a: c => 'duel/troupe-lancier-' + c, att: c => 'duel/troupe-lancier-att-' + c, r: [0, 1, 2], k: .71 },
+  archer: { a: c => 'duel/troupe-archer-' + c, att: c => 'duel/troupe-archer-att-' + c, r: [0, 1, 2], k: .71 },
+  cavalier: { a: c => 'duel/troupe-cavalier-' + c, k: .8 },
+  pillard: { a: () => 'duel/pillard-gourdin-a', att: () => 'duel/pillard-gourdin-att', r: [0, 1], k: .71 },
+  pillardArcher: { a: () => 'duel/pillard-archer-a', att: () => 'duel/pillard-archer-att', r: [0, 1], k: .71 },
+  chefPillard: { a: () => 'duel/pillard-chef-a', att: () => 'duel/pillard-chef-att', r: [0, 1], k: .9 },
+  corvin: { a: () => 'corvin', k: 1.0 },
+};
+// une carte pour expliquer chaque mécanisme la première fois (principe Mala Luna)
+const CARTES = {
+  impot: ['a/ico/coffre.webp', 'L\'impôt de l\'aube', 'À chaque lever du soleil, ton donjon et tes maisons paient de l\'or. Plus de maisons, plus d\'or : c\'est lui qui paie villageois et soldats.'],
+  nuit: ['a/bat/lanterne.webp', 'La nuit tombe', 'On y voit moins loin. Les feux, les maisons et les lanternes éclairent ton royaume. Certaines nuits, des pillards rôdent.'],
+  raid: ['a/ico/defense.webp', 'Des pillards !', 'Ils volent tes réserves et brûlent tes chantiers. Ton héros et ton donjon tirent seuls ; une tour d\'archers et quelques soldats les arrêtent mieux.'],
+  caserne: ['a/ico/caserne.webp', 'Ta première caserne', 'Touche-la pour former des soldats. Ton armée suit ton héros partout. Les lanciers arrêtent les cavaliers, les cavaliers fondent sur les archers, les archers usent les lanciers.'],
+  soldat: ['a/ico/drapeau.webp', 'Le drapeau', 'Touche le drapeau, puis un endroit de la carte : ton armée y marche et attaque tout ce qu\'elle trouve. Touche-le encore pour la rappeler.'],
+  ordre: ['a/ico/objectifs.webp', 'Donner un ordre', 'Touche une de tes recrues, puis un lieu : un arbre ou un rocher, elle y récolte ; un chantier, elle le bâtit ; une tour, un archer s\'y poste ; ailleurs, elle garde l\'endroit.'],
+  cor: ['a/ico/combat.webp', 'Le cor de guerre', 'Dix minutes ont passé : l\'impôt et les formations vont deux fois plus vite. C\'est le moment de frapper.'],
+  subite: ['a/ico/combat.webp', 'Mort subite', 'Quinze minutes : les donjons s\'effritent. Le plus abîmé tombera le premier. Attaque, ou répare… en tenant bon !'],
+  siege: ['a/bat/catapulte.webp', 'L\'atelier de siège', 'Il construit des catapultes : lentes et fragiles, mais elles abattent murs et donjons de loin. Garde-les derrière tes soldats.'],
+  moulin: ['a/bat/moulin-eau.webp', 'Le moulin', 'Il rapporte de l\'or à chaque aube. Bâti au bord de la rivière, c\'est un moulin à eau qui rapporte moitié plus.'],
+  riviere: ['a/bat/pont.webp', 'La rivière', 'On ne la passe qu\'aux ponts. Au-delà, des filons d\'or gardés par des pillards : abats leur camp pour le butin.'],
+};
+function carte(k) {
+  if (!CARTES[k] || !D.actif) return;
+  let vu = false; try { vu = localStorage.getItem('exr-carte-' + k) === '1'; } catch (e) {}
+  if (vu) return;
+  if (!rcarte.classList.contains('hidden')) { (D.cartesAttente || (D.cartesAttente = [])).includes(k) || D.cartesAttente.push(k); return; }
+  try { localStorage.setItem('exr-carte-' + k, '1'); } catch (e) {}
+  const [img, t, txt] = CARTES[k];
+  rcarte.innerHTML = `<div class="c"><img src="${img}" alt=""><h3>${t}</h3><p>${txt}</p><button class="btn">Compris</button></div>`;
+  rcarte.classList.remove('hidden'); if (typeof snd === 'function') snd('carte', .5);
+  rcarte.querySelector('.btn').onclick = () => { rcarte.classList.add('hidden'); const n = D.cartesAttente && D.cartesAttente.shift(); if (n) setTimeout(() => carte(n), 400); };
+}
+export { carte as montrerCarte };
 export function initRoyaume(etat, envoi) {
   D = etat; envoyer = envoi;
   document.getElementById('rmsg').onclick = () => (rchatin.classList.contains('hidden') ? ouvrirChat() : fermerChat());
   document.getElementById('rdrap').onclick = () => {
     const me = D.h[D.vous];
     if (me && me.drapeau) { envoyer({ t: 'drapeau', rappel: true }); toast('Ton armée revient vers toi', 2); return; }
-    D.drapeauMode = !D.drapeauMode; toast(D.drapeauMode ? 'Touche la carte : ton armée y marchera et attaquera tout ce qu\'elle trouve' : 'Drapeau annulé', 2.6);
+    D.drapeauMode = !D.drapeauMode; D.choix = null; document.getElementById('rdrap').classList.toggle('on', D.drapeauMode);
+    toast(D.drapeauMode ? 'Touche la carte : ton armée y marchera et attaquera tout ce qu\'elle trouve' : 'Drapeau annulé', 2.6);
   };
   // tracé des palissades au doigt
   cv0().addEventListener('pointerdown', e => { if (!D.trace) return; const w = ecranVersMonde(e.clientX, e.clientY); D.trace.doigt = true; traceVers(w, true); });
@@ -100,20 +155,22 @@ export function initRoyaume(etat, envoi) {
 
 export function montrerUI(on) {
   [rhud, rjour, robj, rbar, rchat].forEach(e => e.classList.toggle('hidden', !on));
-  if (on) { D.objI = null; let vu = false; try { vu = localStorage.getItem('exr-duel-but') === '1'; } catch (e) {} if (!vu) setTimeout(() => { if (D.actif) aideBut(); }, 900); }
+  if (!on) rcarte.classList.add('hidden');
+  document.getElementById('rmsg').style.display = D.mode === 'campagne' ? 'none' : '';
+  if (on && D.mode !== 'campagne') { D.objI = null; let vu = false; try { vu = localStorage.getItem('exr-duel-but') === '1'; } catch (e) {} if (!vu) setTimeout(() => { if (D.actif) aideBut(); }, 900); }
   if (!on) { fermerPanel(); finPlacement(); finTrace(); fermerChat(); }
 }
 
 // ---------------------------------------------------------------- messages du serveur
 function applique(S, eco) {
-  S.res = eco.res; S.rep = eco.rep; S.form = eco.form; S.coffres = eco.coffres || S.coffres;
+  S.res = eco.res; S.rep = eco.rep; S.form = eco.form; S.coffres = eco.coffres || S.coffres; S.camps = eco.camps || S.camps; S.formU = eco.formU || S.formU;
   const avant = S.bat ? S.bat.length : -1;
   S.bat = eco.bat;
   if (S.bat.length !== avant) D.grille = grilleAvecBat(S, D.carte);
   S.murs = mursDepuis(eco.murs); indexMurs(S);
 }
 export function recevoirInit(m) {
-  const S = D.S = { noeuds: { a: D.carte.arbres.map(() => STOCK.bois), r: D.carte.rochers.map(() => STOCK.pierre), f: D.carte.filons.map(() => STOCK.or) } };
+  const S = D.S = { noeuds: { a: D.carte.arbres.map(() => STOCK.bois), r: D.carte.rochers.map(() => STOCK.pierre), f: D.carte.filons.map(() => STOCK.or) }, eau: D.carte.eau || [] };
   applique(S, m.eco);
   noeuds(m.n || []);
   D.vil = new Map(); villageois(m.v || [], true);
@@ -127,23 +184,32 @@ function unites(L) {
     vus.add(id); let u = D.uni.get(id);
     if (!u) { u = { id, j, type: TYPES_U[ty], x, y, animT: Math.random() * 2 }; D.uni.set(id, u); }
     const dts = u.t0 ? (now - u.t0) / 1000 : 0; if (dts > .03 && dts < .6 && u.sx != null) { u.vx = (x - u.sx) / dts; u.vy = (y - u.sy) / dts; }
+    if (u.pv != null && pv < u.pv) u.touche = .18; // éclat blanc quand il est touché
     u.t0 = now; u.sx = x; u.sy = y; u.dir = dir; u.pv = pv; u.etat = etat;
   }
-  for (const id of [...D.uni.keys()]) if (!vus.has(id)) D.uni.delete(id);
+  for (const id of [...D.uni.keys()]) if (!vus.has(id)) { const u = D.uni.get(id); if (u.pv <= 30) (D.morts || (D.morts = [])).push({ ...u, t: 0 }); D.uni.delete(id); if (D.choix && D.choix.id === id) D.choix = null; }
 }
 export function recevoirEvt(m) {
   const mien = m.j === D.vous;
-  if (m.t === 'impot' && mien) { toast('L\'aube se lève : +' + m.n + ' or d\'impôt', 2.6); if (typeof snd === 'function') snd('bourse', .6); }
+  if (m.t === 'impot' && mien) { toast('L\'aube se lève : +' + m.n + ' or d\'impôt', 2.6); if (typeof snd === 'function') snd('bourse', .6); setTimeout(() => carte('impot'), 1200); }
+  if (m.t === 'fini' && mien && m.type === 'caserne' && m.niv === 1) setTimeout(() => carte('caserne'), 800);
+  if (m.t === 'fini' && mien && m.type === 'siege') setTimeout(() => carte('siege'), 800);
+  if (m.t === 'fini' && mien && m.type === 'moulin' && m.niv === 1) setTimeout(() => carte('moulin'), 800);
+  if (m.t === 'cor') { toast('📯 Le cor de guerre ! Impôt et formations doublés', 3.5); if (typeof snd === 'function') snd('cor', .8); carte('cor'); }
+  if (m.t === 'subite') { toast('⚔️ Mort subite : les donjons s\'effritent !', 3.5); if (typeof snd === 'function') snd('cor', .9); carte('subite'); }
+  if (m.t === 'pille' && mien && !(D.pilleT > 0)) { D.pilleT = 4; toast('Les pillards volent tes réserves !', 2); }
+  if (m.t === 'camp') { toast(mien ? 'Camp de pillards abattu : +' + m.n + ' or de butin' : 'Ton adversaire a pillé un camp de pillards', 2.6); if (mien && typeof snd === 'function') snd('bourse', .7); if (D.S && D.S.camps) D.S.camps[m.f] = 0; }
+  if (m.t === 'boulet') { (D.boulets || (D.boulets = [])).push({ a: m.a, b: m.b, t: 0 }); if (typeof snd === 'function') snd('palissade', .35, m.a[0], m.a[1]); return; }
   if (m.t === 'fini' && mien && typeof snd === 'function') snd('construit', .6);
   if (m.t === 'fini' && mien) toast(BAT[m.type].nom + (m.niv > 1 ? ' niveau ' + m.niv : '') + ' terminé' + (BAT[m.type].nom.endsWith('e') && m.type !== 'atelier' ? 'e' : ''), 2.2);
   const snd2 = (k, v, x, y) => { if (typeof snd === 'function') snd(k, v, x, y); };
-  if (m.t === 'tir') { (D.fleches || (D.fleches = [])).push({ a: m.a, b: m.b, t: 0 }); snd2('arc', .25, m.a[0], m.a[1]); return; }
-  if (m.t === 'soldat' && mien) { toast(UNITES[m.type].nom + ' prêt : il suit ton héros', 1.8); snd2('epee', .4); }
+  if (m.t === 'tir') { (D.fleches || (D.fleches = [])).push({ a: m.a, b: m.b, t: 0 }); snd2('arc', .25, m.a[0], m.a[1]); D.h.forEach(H => { if (H && Math.hypot(H.sx - m.a[0], H.sy - 60 - m.a[1]) < 40) H.atkT = .45; }); return; }
+  if (m.t === 'soldat' && mien) { toast(UNITES[m.type].nom + ' prêt : il suit ton héros', 1.8); snd2('epee', .4); D.nbSoldats = (D.nbSoldats || 0) + 1; if (D.nbSoldats === 2) setTimeout(() => carte('soldat'), 600); if (D.nbSoldats === 4) setTimeout(() => carte('ordre'), 600); }
   if (m.t === 'herosTombe') { toast(mien ? 'Ton héros est tombé ! Il se relève au donjon dans 10 s' : 'Le héros adverse est tombé !', 2.6); snd2('mort', .6); }
   if (m.t === 'herosRevient' && mien) toast('Ton héros se relève', 1.6);
-  if (m.t === 'batTombe') toast(mien ? 'Un de tes bâtiments est détruit !' : 'Bâtiment ennemi détruit !', 2);
+  if (m.t === 'batTombe') { toast(mien ? 'Un de tes bâtiments est détruit !' : 'Bâtiment ennemi détruit !', 2); if (m.x != null) { (D.ruines || (D.ruines = [])).push({ x: m.x, y: m.y, t: 0 }); secousse(mien ? 10 : 6); } snd2('palissade', .7, m.x, m.y); }
   if (m.t === 'murTombe') { snd2('palissade', .5, m.x, m.y); if (mien) toast('Une brèche dans ta palissade !', 2); }
-  if (m.t === 'raid' && mien) { toast('Des pillards approchent de ton royaume !', 3); snd2('cor-ennemi', .7); }
+  if (m.t === 'raid' && mien) { toast('Des pillards approchent de ton royaume !', 3); snd2('cor-ennemi', .7); setTimeout(() => carte('raid'), 1500); }
   if (m.t === 'butin' && mien) snd2('piece', .4, m.x, m.y);
   if (m.t === 'coffre' && D.S) { (D.S.coffres || (D.S.coffres = []))[m.i] = m.j + 1; if (mien) { toast('Coffre trouvé : +' + m.n + ' or', 2.2); if (typeof snd === 'function') snd('bourse', .7); } }
   if (m.t === 'vil' && mien) { toast('Un nouveau villageois rejoint ton royaume', 2.2); if (typeof snd === 'function') snd('niveau', .35); }
@@ -236,8 +302,16 @@ export function majHud() {
   if (rhud.innerHTML !== html) rhud.innerHTML = html;
 }
 function majJour() {
+  let tps = '';
+  if (D.mode !== 'campagne') { const t = D.tt || 0; if (t > COR - 60 && t < COR - 58 && !D.avCor) { D.avCor = 1; toast('Le cor de guerre sonnera dans une minute', 2.6); } if (t > SUBITE - 60 && t < SUBITE - 58 && !D.avSub) { D.avSub = 1; toast('Mort subite dans une minute !', 2.6); } }
+  if (D.mode !== 'campagne') {
+    const t = D.tt || 0, f = x => Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart(2, '0');
+    tps = t < COR ? ' · ⏱ ' + f(t) : t < SUBITE ? ' · 📯 ' + f(t) : ' · ⚔️ mort subite';
+    const cor = t >= COR; if (rjour.classList.contains('cor') !== cor) rjour.classList.toggle('cor', cor);
+  }
+  if (phaseDuJour(D.tt || 0).nuit && !D.nuitVue) { D.nuitVue = true; setTimeout(() => carte('nuit'), 500); }
   const p = phaseDuJour(D.tt || 0);
-  const s = Math.ceil(p.reste), txt = (p.nuit ? '🌙 Nuit · aube dans ' : '☀️ Jour · nuit dans ') + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  const s = Math.ceil(p.reste), txt = (p.nuit ? '🌙 aube dans ' : '☀️ nuit dans ') + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + tps;
   if (rjour.textContent !== txt) rjour.textContent = txt;
 }
 
@@ -273,13 +347,14 @@ function menuConstruire() {
   const r = mesRes(), dj = donjonDe(D.S, D.vous);
   let h = '<h3>Construire</h3><p>Choisis un bâtiment, puis touche la carte pour le placer.</p>';
   for (const t of CONSTRUCTIBLES) {
-    const B = BAT[t], c = coutPour(t, 0, monHeros());
-    h += `<button class="bl" data-t="${t}"><img src="a/${B.img[0]}.webp" alt=""><span><b>${B.nom}</b><small>${B.texte} · ${B.forme.length} hexagone${B.forme.length > 1 ? 's' : ''}</small><br>${coutHtml(c, r)}</span></button>`;
+    if (D.permis && !D.permis.includes(t)) continue;
+    const B = BAT[t], c = coutPour(t, 0, monHeros()), ferme = B.min && (!dj || dj.niv < B.min);
+    h += `<button class="bl${ferme ? ' ferme' : ''}" data-t="${t}"><img src="a/${B.img[0]}.webp" alt=""><span><b>${B.nom}${ferme ? ' 🔒' : ''}</b><small>${ferme ? 'Donjon niveau ' + B.min + ' requis. ' : ''}${B.texte} · ${B.forme.length} hexagone${B.forme.length > 1 ? 's' : ''}</small><br>${coutHtml(c, r)}</span></button>`;
   }
   h = h.replace('<p>Choisis', `<button class="bl" data-t="mur"><img src="a/duel/pieu.webp" alt="" style="object-fit:contain"><span><b>Palissade</b><small>Glisse le doigt de coin en coin. Une porte est posée automatiquement tous les quelques côtés.</small><br>${coutHtml(MUR.cout, r)} par côté · porte ${coutHtml(MUR.porte, r)}</span></button><p>Choisis`);
   h += `<p style="opacity:.7">Ton donjon est niveau ${dj ? dj.niv : 1} : il fixe le niveau maximum des autres bâtiments.</p>`;
   ouvrirPanel(h, 'cons');
-  panel.querySelectorAll('.bl').forEach(b => { b.onclick = () => (b.dataset.t === 'mur' ? debutTrace() : debutPlacement(b.dataset.t)); });
+  panel.querySelectorAll('.bl').forEach(b => { b.onclick = () => { if (b.classList.contains('ferme')) { toast('Améliore d\'abord ton donjon au niveau ' + BAT[b.dataset.t].min, 2.4); return; } if (b.dataset.t === 'mur') debutTrace(); else debutPlacement(b.dataset.t); }; });
 }
 
 function menuVillageois() {
@@ -314,8 +389,10 @@ function menuBatiment(id) {
   const n = B.niveaux[Math.max(0, b.niv - 1)];
   const eff = [];
   if (b.type === 'maison' && b.niv) eff.push(`impôt ${Math.round(n.impot * (monHeros() === 'duchesse' ? 1.2 : 1))} or à l'aube`, `loge ${n.loge}`);
+  if (b.type === 'moulin' && b.niv) eff.push(`${Math.round(n.or * (imgBat(b, D.carte) === 'bat/moulin-eau' ? 1.5 : 1))} or à l'aube${imgBat(b, D.carte) === 'bat/moulin-eau' ? ' (moulin à eau)' : ''}`);
+  if (b.type === 'scierie' && b.niv) eff.push(`+${Math.round(n.bonus * 100)} % sur le bois déposé`);
   if (n.charge && b.niv) eff.push(`chaque villageois porte ${n.charge}`);
-  if (b.type === 'donjon') eff.push(`loge ${n.loge}`, `impôt total ${impotDe(D.S, D.vous, monHeros())} or à l'aube`);
+  if (b.type === 'donjon') eff.push(`loge ${n.loge}`, `impôt total ${impotDe(D.S, D.vous, monHeros(), D.carte)} or à l'aube`, `ses archers tirent sur les ennemis proches`);
   if (b.type === 'tour' && b.niv) eff.push(`vue ${vueBat(b)}`, b.niv >= 2 ? `archers ${b.arch || 1}/2` : 'pas encore d\'archer');
   if (eff.length) h += `<p>${eff.join(' · ')}</p>`;
   if (b.ch != null) {
@@ -330,11 +407,14 @@ function menuBatiment(id) {
     if (bloque) h += '<p>Améliore d\'abord ton donjon pour aller plus haut.</p>';
   } else h += '<p>Niveau maximum.</p>';
   if (b.type === 'donjon') h += `<div class="act"><button class="btn sec" id="rbvil">👥 Villageois</button></div>`;
-  if (b.type === 'caserne' && b.niv >= 1) {
-    const max = armeeMax(D.S, D.vous);
-    h += `<p>Armée : ${[...(D.uni || new Map()).values()].filter(u => u.j === D.vous).length} soldats (maximum ${max}, plus avec le donjon).</p><div class="act">`;
-    for (const t of ['lancier', 'archer']) { const U = UNITES[t], c = coutU(t), ok = !U.niv || b.niv >= U.niv; h += `<button class="btn" data-u="${t}" ${ok && peutPayer(r, c) ? '' : 'disabled'}>${U.nom} ${coutHtml(c, r)}</button>`; }
-    h += '</div>' + (b.niv < 2 ? '<p>Archers : caserne niveau 2.</p>' : '') + '<p>Ton armée suit ton héros. Avec 🚩, plante un drapeau : elle y marche et attaque. Touche 🚩 encore pour la rappeler.</p>';
+  if ((b.type === 'caserne' || b.type === 'siege') && b.niv >= 1) {
+    const max = armeeMax(D.S, D.vous), nb = [...(D.uni || new Map()).values()].filter(u => u.j === D.vous).length;
+    const file = ((D.S.formU || [])[D.vous] || []);
+    h += `<p>Armée : ${nb} soldat${nb > 1 ? 's' : ''} (maximum ${max}, plus avec le donjon)${file.length ? ' · en formation : ' + file.map(f => UNITES[f[0]].nom.toLowerCase()).join(', ') : ''}.</p><div class="act">`;
+    for (const t of b.type === 'siege' ? ['catapulte'] : RECRUES) { const U = UNITES[t], c = coutU(t), ok = !U.niv || b.niv >= U.niv; h += `<button class="btn" data-u="${t}" ${ok && peutPayer(r, c) && nb < max ? '' : 'disabled'}>${ok ? '' : '🔒 '}${U.nom} ${coutHtml(c, r)}</button>`; }
+    h += '</div>';
+    if (b.type === 'caserne') h += (b.niv < 3 ? `<p>${b.niv < 2 ? 'Archers : caserne niveau 2. ' : ''}Cavaliers : caserne niveau 3.</p>` : '') + '<p>Les lanciers arrêtent les cavaliers, les cavaliers fondent sur les archers, les archers usent les lanciers. Ton armée suit ton héros ; avec le drapeau, elle marche seule.</p>';
+    else h += '<p>' + UNITES.catapulte.texte + '</p>';
   }
   if (b.type === 'tour' && b.niv >= 2 && (b.arch || 1) < 2) h += `<div class="act"><button class="btn sec" id="rrenf" ${peutPayer(r, RENFORT) ? '' : 'disabled'}>🏹 Poster un 2e archer en renfort ${coutHtml(RENFORT, r)}</button></div>`;
   ouvrirPanel(h, 'bat');
@@ -412,8 +492,26 @@ function ecranVersMonde(sx, sy) { const z = ZOOM * .92; return { x: cam.x + (sx 
 function toucher(sx, sy) {
   const w = ecranVersMonde(sx, sy);
   if (D.trace) return;
+  if (D.choix) {
+    const c = D.choix; D.choix = null;
+    if (Math.hypot(w.x - c.x, w.y - c.y) > 50) { envoyer({ t: 'ordre', ids: c.ids, x: Math.round(w.x), y: Math.round(w.y) }); D.ordreFx = { x: w.x, y: w.y, t: 0 }; if (typeof snd === 'function') snd('touche', .4); toast(c.vil ? 'En route !' : 'À vos ordres !', 1.4); }
+    return;
+  }
   if (D.drapeauMode) { D.drapeauMode = false; envoyer({ t: 'drapeau', x: Math.round(w.x), y: Math.round(w.y) }); toast('Drapeau planté : ton armée y marche', 2); if (typeof snd === 'function') snd('c-cor', .5); return; }
   if (D.place) { const h = mondeVersHex(w.x, w.y); D.place.q = h.q; D.place.r = h.r; majPlacement(); return; }
+  // une de mes recrues sous le doigt ? (villageois ou soldat, au plus près)
+  let rec = null, bd = 46;
+  for (const v of D.vil.values()) if (v.j === D.vous) { const d = Math.hypot(v.x - w.x, v.y - 45 - w.y); if (d < bd) { bd = d; rec = { id: v.id, x: v.x, y: v.y, vil: true }; } }
+  for (const u of (D.uni || new Map()).values()) if (u.j === D.vous) { const d = Math.hypot(u.x - w.x, u.y - 45 - w.y); if (d < bd) { bd = d; rec = { id: u.id, x: u.x, y: u.y, vil: false }; } }
+  if (rec) {
+    // les soldats voisins viennent avec (même groupe)
+    rec.ids = [rec.id];
+    if (!rec.vil) for (const u of D.uni.values()) if (u.j === D.vous && u.id !== rec.id && UNITES[u.type].siege === UNITES[D.uni.get(rec.id).type].siege && Math.hypot(u.x - rec.x, u.y - rec.y) < 170) rec.ids.push(u.id);
+    D.choix = rec; fermerPanel();
+    toast(rec.vil ? 'Touche un lieu : arbre, rocher, chantier… (ou ton donjon pour la rendre au panneau)' : (rec.ids.length > 1 ? rec.ids.length + ' soldats' : 'Soldat') + ' : touche un lieu à garder, ou une tour pour y poster un archer', 3.2);
+    if (typeof snd === 'function') snd('touche', .4); carte('ordre');
+    return;
+  }
   // un bâtiment sous le doigt ?
   const h = mondeVersHex(w.x, w.y + 40);
   for (const b of D.S.bat) {
@@ -461,6 +559,13 @@ export function avancer(dt) {
     const k = Math.min(1, dt * 12); u.x += (tx - u.x) * k; u.y += (ty - u.y) * k; u.animT += dt;
   }
   if (D.fleches) { D.fleches.forEach(f => f.t += dt / .35); D.fleches = D.fleches.filter(f => f.t < 1); }
+  if (D.boulets) { D.boulets.forEach(f => { f.t += dt / .9; if (f.t >= 1 && !f.fin) { f.fin = 1; eclats(f.b[0], f.b[1] + 40, 'pierre'); secousse(4); } }); D.boulets = D.boulets.filter(f => f.t < 1.05); }
+  if (D.morts) { D.morts.forEach(m => m.t += dt); D.morts = D.morts.filter(m => m.t < .8); }
+  if (D.ruines) { D.ruines.forEach(m => m.t += dt); D.ruines = D.ruines.filter(m => m.t < 25); }
+  if (D.uni) for (const u of D.uni.values()) if (u.touche > 0) u.touche -= dt;
+  if (D.ordreFx) { D.ordreFx.t += dt; if (D.ordreFx.t > .8) D.ordreFx = null; }
+  if (D.sec > 0) D.sec = Math.max(0, D.sec - dt * 30);
+  if (D.pilleT > 0) D.pilleT -= dt;
   for (const o of D.arbres) if (o.shake > 0) o.shake -= dt;
   for (const o of D.rochers) if (o.shake > 0) o.shake -= dt;
   for (const o of D.filons) if (o.shake > 0) o.shake -= dt;
@@ -469,8 +574,14 @@ export function avancer(dt) {
 }
 
 const PORTE_ICO = [null, 'buche', 'pierre', 'piece'];
+export function secousse(n) { D.sec = Math.max(D.sec || 0, n); }
+function eclats(x, y, k) {
+  for (let i = 0; i < 9; i++) { const a = Math.random() * 6.28, v = 80 + Math.random() * 160; G.fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .6 - 60, t: 0, d: .5 + Math.random() * .3, r: 6 + Math.random() * 6, c: k === 'pierre' ? '#B9AFA5' : '#9A6A3A' }); }
+}
+function anneauChoix(x, y, r) { ctx.save(); ctx.strokeStyle = '#FFE2A8'; ctx.lineWidth = 4; ctx.setLineDash([10, 7]); ctx.lineDashOffset = -G.t * 30; ctx.beginPath(); ctx.ellipse(x, y + 2, r, r * .4, 0, 0, 7); ctx.stroke(); ctx.restore(); }
 function dessinerVil(v, col) {
   shadow(v.x, v.y, 40);
+  if (D.choix && D.choix.ids.includes(v.id)) anneauChoix(v.x, v.y, 30);
   ctx.save(); ctx.globalAlpha = .5; ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(v.x, v.y + 2, 22, 8, 0, 0, 7); ctx.stroke(); ctx.restore();
   const o = { skin: v.skin, dir: v.dir };
   if (v.etat === 2) { const side = [0, 1, 1, 1, 0, -1, -1, -1][v.dir || 0] || 1; drawVil(o, 'repos', 0, v.x, v.y, .73, Math.max(0, Math.sin(v.animT * 8.6)) * .2 * side - .04 * side); }
@@ -482,15 +593,24 @@ function dessinerVil(v, col) {
 function dessinerBat(b, col) {
   const B = BAT[b.type], c = centreBat(b);
   const lvl = Math.max(0, b.niv - 1), w = B.w[lvl];
+  if (B.petit) { // la lanterne : un poteau, sans socle
+    shadow(c.x, c.y, 30); drawStatic(B.img[0], c.x, c.y + 10, b.niv ? w : w * .8, { a: b.niv ? 1 : .5 });
+    if (b.niv && nuitForce() > .2) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .35 * nuitForce(); const g = ctx.createRadialGradient(c.x + 18, c.y - 150, 0, c.x + 18, c.y - 150, 70); g.addColorStop(0, '#FFD27A'); g.addColorStop(1, 'rgba(255,180,80,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c.x + 18, c.y - 150, 70, 0, 7); ctx.fill(); ctx.restore(); }
+    return;
+  }
   ctx.save(); ctx.globalAlpha = .3; ctx.fillStyle = col;
   for (const [q, r] of cases(b.type, b.q, b.r, b.rot)) { const k = coinsHex(q, r); ctx.beginPath(); k.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.fill(); }
   ctx.restore();
   if (b.type === 'donjon') return; // le donjon est dessiné avec le camp
-  if (!B.socle || b.niv === 0) shadow(c.x, c.y, w * .7);
-  if (b.niv === 0) drawStatic('chantier', c.x, c.y + 20, Math.min(240, w * .9), { a: .95 });
-  else if (B.socle) drawStatic(B.img[lvl], c.x, c.y + 100, w, { foot: .985 });
+  if (!B.socle && b.niv > 0) shadow(c.x, c.y, w * .7);
+  // un chantier qui monte : fondations, échafaudage, puis presque fini
+  if (b.niv === 0) { const p = b.chT ? 1 - b.ch / b.chT : 0, im = p < .34 ? 'bat/ch-fondation' : p < .67 ? 'bat/ch-echafaudage' : 'bat/ch-avance'; const ww = B.forme.length > 1 ? 330 : B.forme.length > 2 ? 380 : 300; drawStatic(IMG[im] && IMG[im].width ? im : 'chantier', c.x, c.y + 100, ww, { foot: .985 }); }
+  else if (B.socle) drawStatic(imgBat(b, D.carte), c.x, c.y + 100, w, { foot: .985 });
   else drawStatic(B.img[lvl], c.x, c.y + 30, w);
   if (b.ch != null && b.niv > 0) drawStatic('chantier', c.x + w * .28, c.y + 30, 110);
+  // un bâtiment abîmé fume
+  if (b.niv > 0 && b.pv < BAT[b.type].pv[lvl] * .5) { const t = G.t * 1.5 + b.id; for (let k = 0; k < 3; k++) { const f = (t + k / 3) % 1; ctx.fillStyle = `rgba(70,60,60,${.35 * (1 - f)})`; ctx.beginPath(); ctx.arc(c.x - 20 + Math.sin(t + k) * 12, c.y - w * .55 - f * 90, 14 + f * 22, 0, 7); ctx.fill(); } }
+  if (b.niv > 0 && b.pv < BAT[b.type].pv[lvl]) bar(c.x, c.y - w * .8, 80, b.pv / BAT[b.type].pv[lvl], b.j === D.vous ? '#7BC86C' : '#E8573E');
   if (b.ch != null && b.chT) bar(c.x, c.y - (b.niv ? w * .75 : 170), 70, 1 - b.ch / b.chT, '#F0A25A');
   if (b.type === 'tour' && b.niv >= 2) {
     const p = D.joueurs[b.j], sh = 'duel/troupe-archer-' + (p ? HEROS[p.heros].teinte : 'bleu'), top = c.y + 30 - w * (b.niv === 2 ? .93 : 1.0);
@@ -567,18 +687,36 @@ export function dessinerTrace() {
   ctx.restore();
 }
 
-function dessinerUnite(u) {
-  const p = D.joueurs[u.j], teinte = p ? HEROS[p.heros].teinte : null;
-  const sh = u.type === 'pillard' ? 'sergent' : 'duel/troupe-' + u.type + '-' + (teinte || 'rouge');
-  if (!IMG[sh]) charge(sh);
-  shadow(u.x, u.y, 36);
-  if (u.j >= 0) { ctx.save(); ctx.globalAlpha = .5; ctx.strokeStyle = HEROS[p.heros].couleur; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(u.x, u.y + 2, 20, 8, 0, 0, 7); ctx.stroke(); ctx.restore(); }
-  const fr = u.etat === 1 ? [1, 2, 3, 4, 5, 6][Math.floor(u.animT * 12) % 6] : 0, lunge = u.etat === 2 ? Math.max(0, Math.sin(u.animT * 9)) * 6 : 0;
-  drawCell(sh, u.dir || 0, fr, u.x, u.y - lunge, u.type === 'pillard' ? .77 : .71);
-  if (u.pv < 100) bar(u.x, u.y - 80, 40, u.pv / 100, u.j === D.vous ? '#7BC86C' : '#E8573E');
+function dessinerUnite(u, mort) {
+  const p = D.joueurs[u.j], teinte = p ? HEROS[p.heros].teinte : 'rouge';
+  if (D.choix && D.choix.ids.includes(u.id)) anneauChoix(u.x, u.y, 30);
+  if (u.type === 'catapulte') {
+    shadow(u.x, u.y, 110);
+    const tir = u.etat === 2 ? Math.max(0, Math.sin(u.animT * 1.5)) : 0;
+    ctx.save(); if (mort) ctx.globalAlpha = 1 - mort; drawStatic('bat/catapulte', u.x, u.y + 30, 150, { s: 1 + tir * .04, flip: (u.dir || 0) >= 5 }); ctx.restore();
+    if (u.j >= 0) { ctx.fillStyle = HEROS[p.heros].couleur; ctx.fillRect(u.x - 40, u.y - 6, 80, 5); }
+    if (u.pv < 100 && !mort) bar(u.x, u.y - 110, 50, u.pv / 100, u.j === D.vous ? '#7BC86C' : '#E8573E');
+    return;
+  }
+  const S = SPR[u.type] || SPR.lancier, sh = S.a(teinte), at = S.att && S.att(teinte);
+  if (!IMG[sh]) charge(sh); if (at && !IMG[at]) charge(at);
+  shadow(u.x, u.y, u.type === 'cavalier' ? 60 : 36);
+  if (u.j >= 0) { ctx.save(); ctx.globalAlpha = .5; ctx.strokeStyle = HEROS[p.heros].couleur; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(u.x, u.y + 2, u.type === 'cavalier' ? 32 : 20, 8, 0, 0, 7); ctx.stroke(); ctx.restore(); }
+  ctx.save();
+  if (mort) { ctx.globalAlpha = Math.max(0, 1 - mort * 1.3); }
+  const touche = u.touche > 0 || mort;
+  if (mort && at && IMG[at] && IMG[at].width) drawCell(at, u.dir || 0, SHEETS[at] - 1, u.x, u.y + mort * 20, S.k);
+  else if (u.etat === 2 && at && IMG[at] && IMG[at].width) drawCell(at, u.dir || 0, S.r[Math.floor(u.animT * 7) % S.r.length], u.x, u.y, S.k);
+  else { const fr = u.etat === 1 ? [1, 2, 3, 4, 5, 6][Math.floor(u.animT * (u.type === 'cavalier' ? 14 : 12)) % 6] : 0, lunge = u.etat === 2 ? Math.max(0, Math.sin(u.animT * 9)) * 6 : 0; drawCell(sh, u.dir || 0, fr, u.x, u.y - lunge, S.k); }
+  if (touche && !mort) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .55 * (u.touche / .18); ctx.fillStyle = '#FFF'; ctx.beginPath(); ctx.ellipse(u.x, u.y - 50, 22, 40, 0, 0, 7); ctx.fill(); }
+  ctx.restore();
+  if (u.pv < 100 && !mort) bar(u.x, u.y - (u.type === 'cavalier' ? 110 : u.type === 'chefPillard' ? 112 : 88), 40, u.pv / 100, u.j === D.vous ? '#7BC86C' : '#E8573E');
 }
 export function dessinerFleches() {
-  if (!D || !D.fleches) return;
+  if (!D) return;
+  for (const f of D.boulets || []) { const t = Math.min(1, f.t), x = f.a[0] + (f.b[0] - f.a[0]) * t, y = f.a[1] + (f.b[1] - f.a[1]) * t - Math.sin(t * Math.PI) * 260; ctx.fillStyle = '#5A5048'; ctx.beginPath(); ctx.arc(x, y, 11, 0, 7); ctx.fill(); ctx.fillStyle = '#8A8078'; ctx.beginPath(); ctx.arc(x - 3, y - 3, 5, 0, 7); ctx.fill(); }
+  if (D.ordreFx) { const f = D.ordreFx, k = f.t / .8; ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#FFE2A8'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(f.x, f.y, 20 + k * 50, (20 + k * 50) * .4, 0, 0, 7); ctx.stroke(); ctx.restore(); }
+  if (!D.fleches) return;
   ctx.save(); ctx.strokeStyle = '#3A2A1A'; ctx.lineWidth = 3; ctx.lineCap = 'round';
   for (const f of D.fleches) {
     const t = f.t, x = f.a[0] + (f.b[0] - f.a[0]) * t, y = f.a[1] + (f.b[1] - f.a[1]) * t - Math.sin(t * Math.PI) * 60;
@@ -591,6 +729,10 @@ export function dessinerFleches() {
 export function listeDessin(L, vis, voit) {
   if (!D.S) return;
   if (D.uni) for (const u of D.uni.values()) { if (!vis(u.x, u.y)) continue; if (u.j !== D.vous && !voit(u.x, u.y)) continue; L.push([u.y, () => dessinerUnite(u)]); }
+  for (const m of D.morts || []) if (vis(m.x, m.y) && (m.j === D.vous || voit(m.x, m.y))) L.push([m.y, () => dessinerUnite(m, m.t / .8)]);
+  for (const r of D.ruines || []) if (vis(r.x, r.y)) L.push([r.y - 1, () => drawStatic('bat/ch-brule', r.x, r.y + 100, 300, { foot: .985, a: Math.min(1, (25 - r.t) / 4) })]);
+  // les camps de pillards près des filons (tente, chaudron, butin) tant qu'ils sont gardés
+  (D.carte.filons || []).forEach((f, i) => { if (!D.S.camps || !D.S.camps[i] || !vis(f.x, f.y) || !voit(f.x, f.y)) return; L.push([f.y - 120, () => { drawStatic('bat/camp-tente', f.x - 160, f.y - 30, 200, { foot: .9 }); }]); L.push([f.y + 150, () => { drawStatic('bat/camp-chaudron', f.x + 150, f.y + 140, 170, { foot: .9 }); drawStatic('bat/camp-butin', f.x - 10, f.y + 200, 150, { foot: .9 }); }]); });
   const me = D.h[D.vous]; if (me && me.drapeau && vis(me.drapeau.x, me.drapeau.y)) { const f = me.drapeau, n = 'duel/banniere-' + D.joueurs[D.vous].heros; L.push([f.y, () => { shadow(f.x, f.y, 30); if (IMG[n] && IMG[n].width) drawStatic(n, f.x, f.y + 4, 70); }]); }
   for (const w of D.S.murs || []) {
     const mx = (w.a.x + w.b.x) / 2, my = (w.a.y + w.b.y) / 2; if (!vis(mx, my)) continue;
@@ -658,7 +800,7 @@ export function dessinerNuit() {
   const trou = (x, y, r) => { const sx = ((x - cam.x) * z + VW / 2) * s, sy = ((y - cam.y) * z + VH / 2) * s, rr = r * z * s; const g = n.createRadialGradient(sx, sy, 0, sx, sy, rr); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(.55, 'rgba(0,0,0,.75)'); g.addColorStop(1, 'rgba(0,0,0,0)'); n.fillStyle = g; n.beginPath(); n.arc(sx, sy, rr, 0, 7); n.fill(); };
   const me = D.h[D.vous]; if (me) trou(me.x, me.y - 40, 420);
   D.carte.camps.forEach(c => trou(c.x + 150, c.y + 100, 380));
-  for (const b of D.S.bat) if (b.niv > 0 && b.type !== 'donjon' && (b.j === D.vous || voitBat(b))) { const c = centreBat(b); trou(c.x, c.y, 260); }
+  for (const b of D.S.bat) if (b.niv > 0 && b.type !== 'donjon' && (b.j === D.vous || voitBat(b))) { const c = centreBat(b); trou(c.x, c.y - (b.type === 'lanterne' ? 120 : 0), b.type === 'lanterne' ? 520 : 260); }
   ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.drawImage(nuitC, 0, 0, VW, VH); ctx.restore();
 }
 

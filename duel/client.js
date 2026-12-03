@@ -3,7 +3,7 @@
 import { HEROS, ORDRE_HEROS, TAILLES, VERSION, genCarte, grilleCollisions, pasHeros, codeValide, nouveauCode } from './monde.js';
 import { BAT, capHeros } from './regles.js';
 import { socketLocal } from './local.js';
-import { initRoyaume, montrerUI, recevoirInit, recevoirEco, recevoirEtat, recevoirEvt, recevoirChat, avancer, listeDessin, dessinerGrille, dessinerFantome, dessinerTrace, dessinerFleches, dessinerNuit, sourcesVue, nuitForce, miniCarte, niveauDonjon, traceActif } from './royaume.js';
+import { montrerCarte, initRoyaume, montrerUI, recevoirInit, recevoirEco, recevoirEtat, recevoirEvt, recevoirChat, avancer, listeDessin, dessinerGrille, dessinerFantome, dessinerTrace, dessinerFleches, dessinerNuit, sourcesVue, nuitForce, miniCarte, niveauDonjon, traceActif } from './royaume.js';
 import { repousseMurs } from './regles.js';
 
 const Q = new URLSearchParams(location.search);
@@ -29,10 +29,17 @@ function chargeHeros(h) {
     return chargees[n] = new Promise(r => { const i = new Image(); i.onload = () => { IMG[n] = i; r(); }; i.onerror = r; i.src = 'a/' + n + '.webp'; });
   }));
 }
-const feuille = (h, j) => {
-  if (h === 'prince' && j != null) { const nv = niveauDonjon(j); const s = nv >= 3 ? 'prince3' : nv >= 2 ? 'prince2' : null; if (s && IMG[s] && IMG[s].width) return s; }
-  const n = 'duel/heros-' + h + '-a'; return IMG[n] && IMG[n].width ? n : 'seigneur';
+// la planche du héros selon le niveau de son donjon (3 stades), course (a) ou actions (b)
+const charge1 = n => { if (IMG[n]) return; IMG[n] = { width: 0 }; const i = new Image(); i.onload = () => { IMG[n] = i; }; i.src = 'a/' + n + '.webp'; };
+const feuille = (h, j, b) => {
+  const nv = j != null ? niveauDonjon(j) : 1;
+  const L = h === 'prince' ? ['prince' + nv + (b ? 'b' : ''), 'prince1' + (b ? 'b' : ''), 'duel/heros-prince-' + (b ? 'b' : 'a')]
+    : h === 'corvin' ? ['corvin'] : [nv >= 2 ? `duel/heros-${h}-${nv}-${b ? 'b' : 'a'}` : null, 'duel/heros-' + h + '-' + (b ? 'b' : 'a')];
+  for (const n of L) { if (!n) continue; if (!IMG[n]) charge1(n); if (IMG[n] && IMG[n].width) return n; }
+  return b ? null : 'seigneur';
 };
+// lignes d'actions : les planches du pack (stades 2-3 et prince) ont l'arc en 0-1, l'épée en 2-3, la hache en 4-5 ; les premières l'arc en 0-2, la hache en 3-5
+const ACTIONS = n => /^prince\db$|-[23]-b$/.test(n) ? { tir: [0, 1], frappe: [2, 3], hache: [4, 5, 5, 4] } : { tir: [0, 1, 2], frappe: [0, 1, 2], hache: [3, 4, 4, 5] };
 const blason = (h, t = 20) => `<img src="a/duel/blason-${h}.webp" alt="" style="width:${t}px;height:${t}px;vertical-align:middle;margin-right:5px">`;
 
 // ---------------------------------------------------------------- salon
@@ -79,7 +86,7 @@ document.body.appendChild(hud);
 const mini = document.createElement('canvas'); mini.id = 'dmini'; mini.width = 340; mini.height = 220; mini.className = 'hidden';
 document.body.appendChild(mini);
 
-const choix = { nom: memo.get('nom', ''), heros: memo.get('heros', 'prince'), taille: 'moyenne', brouillard: true, pillards: true };
+const choix = { nom: memo.get('nom', ''), heros: memo.get('heros', 'prince'), taille: 'moyenne', brouillard: true, pillards: true, riviere: true };
 
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
@@ -90,7 +97,7 @@ function grilleHeros(pris = []) {
     const H = HEROS[h];
     const b = document.createElement('button'); b.className = 'h' + (choix.heros === h ? ' choisi' : ''); b.style.setProperty('--c', H.couleur);
     b.disabled = pris.includes(h);
-    b.innerHTML = `<img src="a/duel/carte-${h}.webp" alt=""><span><b style="color:${H.couleur}">${H.nom}</b><small>${pris.includes(h) ? 'Déjà pris' : H.atout}</small></span>`;
+    b.innerHTML = `<img src="a/duel/carte-${H.carte || h}.webp" alt=""><span><b style="color:${H.couleur}">${H.nom}</b><small>${pris.includes(h) ? 'Déjà pris' : H.atout}</small></span>`;
     b.onclick = () => { choix.heros = h; g.querySelectorAll('.h').forEach(x => x.classList.remove('choisi')); b.classList.add('choisi'); };
     g.appendChild(b);
   });
@@ -146,6 +153,7 @@ function ecranCreer() {
   box.appendChild(pills('Taille de la carte', Object.entries(TAILLES).map(([k, v]) => [k, v.nom]), 'taille'));
   box.appendChild(pills('Brouillard de guerre', [[true, 'Oui'], [false, 'Non']], 'brouillard'));
   box.appendChild(pills('Pillards (gardent les filons, raids certaines nuits)', [[false, 'Non'], [true, 'Oui']], 'pillards'));
+  box.appendChild(pills('Rivière (on la passe aux ponts)', [[true, 'Oui'], [false, 'Non']], 'riviere'));
   const err = document.createElement('div'); err.className = 'err'; box.appendChild(err);
   box.appendChild(bouton(LOCAL ? 'Lancer contre le bot' : 'Créer la partie', () => { connecter(nouveauCode(), { creer: true }); }));
   box.appendChild(document.createElement('br'));
@@ -213,14 +221,14 @@ function majJoueurs() {
 }
 
 // ---------------------------------------------------------------- réseau
-const D = { actif: false, ws: null, code: null, carte: null, grille: null, joueurs: [], vous: 0, phase: 'attente', h: [], volontaire: false, essais: 0, dernierEnvoi: 0, envoye: { x: 0, y: 0 }, vu: null, fx: [] };
+const D = { mode: 'duel', actif: false, ws: null, code: null, carte: null, grille: null, joueurs: [], vous: 0, phase: 'attente', h: [], volontaire: false, essais: 0, dernierEnvoi: 0, envoye: { x: 0, y: 0 }, vu: null, fx: [] };
 
 function connecter(code, opt) {
   quitter(true);
   D.code = code; D.volontaire = false;
   memo.set('nom', choix.nom); memo.set('heros', choix.heros);
   const p = new URLSearchParams({ v: VERSION, id: MON_ID, heros: choix.heros, nom: choix.nom || '' });
-  if (opt.creer) { p.set('creer', '1'); p.set('taille', choix.taille); p.set('brouillard', choix.brouillard ? '1' : '0'); p.set('pillards', choix.pillards ? '1' : '0'); }
+  if (opt.creer) { p.set('creer', '1'); p.set('taille', choix.taille); p.set('brouillard', choix.brouillard ? '1' : '0'); p.set('pillards', choix.pillards ? '1' : '0'); p.set('riviere', choix.riviere ? '1' : '0'); }
   D.params = p;
   box.innerHTML = '<h2>Connexion…</h2><p class="sous">Partie ' + code + '</p>'; ouvrir();
   ouvrirSocket();
@@ -410,6 +418,7 @@ function image(dt) {
     me.animT += dt;
   }
   sonsDuel(dt, me);
+  if (me && D.carte.riviere && !D.rivVue && Math.abs(me.y - D.carte.riviere.pts[0].y) < 900) { D.rivVue = true; montrerCarte('riviere'); }
   const now = performance.now();
   const dv = Math.hypot(v.x - D.envoye.x, v.y - D.envoye.y);
   if (dv > 0.08 || (now - D.dernierEnvoi > 300 && (v.x || v.y))) { envoyer({ t: 'in', x: +v.x.toFixed(2), y: +v.y.toFixed(2) }); D.envoye = { x: v.x, y: v.y }; D.dernierEnvoi = now; }
@@ -438,17 +447,20 @@ function dessinerHeros(H, p, moi) {
   shadow(H.x, H.y, 44);
   if (H.mort) { ctx.save(); ctx.globalAlpha = .35; drawCell(sheet, 0, 0, H.x, H.y, .82); ctx.restore(); if (moi) { ctx.font = 'bold 22px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#231A36'; ctx.fillStyle = '#FFE2A8'; const t = 'Tu te relèves dans ' + H.mort + ' s'; ctx.strokeText(t, H.x, H.y - 150); ctx.fillText(t, H.x, H.y - 150); } return; }
   if (H.pv != null && H.pv < 100) bar(H.x, H.y - 118, 64, H.pv / 100, H.pv < 35 ? '#E8573E' : '#7BC86C');
-  const b = 'duel/heros-' + p.heros + '-b';
-  if (H.travail && !H.bouge && IMG[b] && IMG[b].width) drawCell(b, H.sdir || 0, [3, 4, 4, 5][Math.floor(H.animT * 7) % 4], H.x, H.y, .82);
+  const b = feuille(p.heros, D.joueurs.indexOf(p), true), A = b && ACTIONS(b);
+  if (A && H.atkT > 0 && !H.bouge) { H.atkT -= 1 / 60; const T = p.heros === 'chevalier' || p.heros === 'duchesse' ? A.frappe : A.tir; drawCell(b, H.sdir || 0, T[Math.min(T.length - 1, Math.floor((.45 - H.atkT) / .45 * T.length))], H.x, H.y, .82); }
+  else if (A && H.travail && !H.bouge) drawCell(b, H.sdir || 0, A.hache[Math.floor(H.animT * 7) % A.hache.length], H.x, H.y, .82);
   else drawCell(sheet, H.dir || 0, fr, H.x, H.y, .82);
   // la récolte s'empile dans ses bras, comme en solo
   const C = H.charge; const n = C ? C.bois + C.pierre + C.or : 0;
   if (n > 0) {
     let k = 0;
-    const pile = (ico, nb, w) => { for (let i = 0; i < nb && k < 14; i++, k++) drawStatic(ico, H.x - 4 + (k % 2) * 6, H.y - 112 - k * 7, w, { foot: .5 }); };
+    // une petite brassée (au plus 6), le compteur dit le reste
+    const tot = C.bois + C.pierre + C.or, vis = n => Math.ceil(n / tot * Math.min(6, tot));
+    const pile = (ico, nb, w) => { for (let i = 0; i < vis(nb) && k < 6; i++, k++) drawStatic(ico, H.x - 6 + (k % 2) * 12, H.y - 108 - Math.floor(k / 2) * 13, w, { foot: .5 }); };
     pile('buche', C.bois, 36); pile('pierre', C.pierre, 26); pile('piece', C.or, 24);
     if (moi && D.S) {
-      const cap = capHeros(D.S, D.vous), ty = H.y - 130 - Math.min(n, 14) * 7;
+      const cap = capHeros(D.S, D.vous), ty = H.y - 150;
       ctx.font = 'bold 18px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#231A36'; ctx.fillStyle = n >= cap ? '#FFB36B' : '#F7EFDF';
       ctx.strokeText(n + '/' + cap, H.x + 42, ty); ctx.fillText(n + '/' + cap, H.x + 42, ty);
     }
@@ -512,7 +524,7 @@ function finDuel(f) {
   D.fin = f; const gagne = f.gagnant === D.vous, adv = D.joueurs[1 - D.vous];
   const o = document.createElement('div'); o.id = 'dfin';
   o.style.cssText = 'position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(20,14,34,.72)';
-  o.innerHTML = `<div style="background:#2E2448;border-radius:22px;padding:24px 22px;max-width:340px;text-align:center;color:#F7EFDF;box-shadow:0 12px 40px rgba(0,0,0,.6)"><h2 style="margin:0 0 8px;font-size:30px;color:${gagne ? '#FFE2A8' : '#FF9C8A'}">${gagne ? 'Victoire !' : 'Défaite…'}</h2><p style="margin:0 0 16px;font-size:16px">${gagne ? 'Le donjon de ' + (adv ? adv.nom : 'ton adversaire') + ' est tombé. La vallée est à toi.' : 'Ton donjon est tombé. ' + (adv ? adv.nom : 'Ton adversaire') + ' règne sur la vallée.'}</p><button class="btn" id="dfinok">Retour à l'accueil</button></div>`;
+  o.innerHTML = `<div style="background:#2E2448;border-radius:22px;padding:24px 22px;max-width:340px;text-align:center;color:#F7EFDF;box-shadow:0 12px 40px rgba(0,0,0,.6)"><h2 style="margin:0 0 8px;font-size:30px;color:${gagne ? '#FFE2A8' : '#FF9C8A'}">${gagne ? 'Victoire !' : 'Défaite…'}</h2><p style="margin:0 0 16px;font-size:16px">${f.subite ? (gagne ? 'Mort subite : le donjon d\'en face s\'est effondré le premier. ' : 'Mort subite : ton donjon s\'est effondré le premier. ') : ''}${gagne ? 'Le donjon de ' + (adv ? adv.nom : 'ton adversaire') + ' est tombé. La vallée est à toi.' : 'Ton donjon est tombé. ' + (adv ? adv.nom : 'Ton adversaire') + ' règne sur la vallée.'}</p><button class="btn" id="dfinok">Retour à l'accueil</button></div>`;
   document.body.appendChild(o);
   document.getElementById('dfinok').onclick = () => { o.remove(); location.href = location.pathname + (LOCAL ? '?bot' : '?duel'); };
   if (typeof musicNow === 'function') musicNow(gagne ? 'victoire' : 'defaite');
@@ -521,17 +533,21 @@ function finDuel(f) {
 function dessiner() {
   const me = D.h[D.vous];
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = '#1b4d48'; ctx.fillRect(0, 0, VW, VH);
-  const z = ZOOM * .92;
-  ctx.setTransform(DPR * z, 0, 0, DPR * z, DPR * (VW / 2 - cam.x * z), DPR * (VH / 2 - cam.y * z));
+  const z = ZOOM * .92, sx = D.sec ? (Math.random() - .5) * D.sec : 0, sy = D.sec ? (Math.random() - .5) * D.sec : 0;
+  ctx.setTransform(DPR * z, 0, 0, DPR * z, DPR * (VW / 2 - cam.x * z + sx), DPR * (VH / 2 - cam.y * z + sy));
   const vx0 = cam.x - VW / 2 / z - 50, vx1 = cam.x + VW / 2 / z + 50, vy0 = cam.y - VH / 2 / z - 50, vy1 = cam.y + VH / 2 / z + 300;
   if (!D.pat && IMG.herbe && IMG.herbe.width) D.pat = ctx.createPattern(IMG.herbe, 'repeat');
   ctx.fillStyle = D.pat || '#7fa64f'; ctx.fillRect(Math.max(0, vx0), Math.max(0, vy0), Math.min(D.carte.w, vx1) - Math.max(0, vx0), Math.min(D.carte.h, vy1) - Math.max(0, vy0));
   for (const p of D.carte.taches) { if (p.x + p.rx < vx0 || p.x - p.rx > vx1 || p.y + p.ry < vy0 || p.y - p.ry > vy1) continue; ctx.fillStyle = ['rgba(34,80,28,.16)', 'rgba(205,235,130,.13)', 'rgba(196,170,88,.12)', 'rgba(150,200,90,.14)'][p.c || 0]; ctx.beginPath(); ctx.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, 7); ctx.fill(); }
   const vis = (x, y) => x > vx0 - 200 && x < vx1 + 200 && y > vy0 && y < vy1 + 100;
+  for (const o of D.carte.sol || []) if (!o.haut && o.x + o.w > vx0 && o.x - o.w < vx1 && o.y + o.w > vy0 && o.y - o.w < vy1) drawStatic('sol/' + o.k, o.x, o.y, o.w, { foot: .5, a: .92 });
+  if (D.carte.riviere) dessinerRiviere(D.carte.riviere, vx0, vy0, vx1, vy1);
   dessinerGrille(vx0, vy0, vx1, vy1);
   const L = [];
   listeDessin(L, vis, voit);
   for (const f of D.carte.flore) if (vis(f.x, f.y)) L.push([f.y - 40, () => drawStatic(f.k, f.x, f.y, f.w)]);
+  for (const o of D.carte.sol || []) if (o.haut && vis(o.x, o.y)) L.push([o.y, () => drawStatic('sol/' + o.k, o.x, o.y, o.w)]);
+  if (D.carte.riviere) for (const p of D.carte.riviere.ponts) if (vis(p.x, p.y)) L.push([p.y - D.carte.riviere.larg / 2 - 40, () => dessinerPont(p, D.carte.riviere)]);
   for (const t of D.arbres) if (vis(t.x, t.y)) L.push([t.y, () => drawTree(t)]);
   for (const r of D.rochers) if (vis(r.x, r.y)) L.push([r.y, () => drawRock(r)]);
   for (const r of D.filons) if (vis(r.x, r.y)) L.push([r.y, () => drawRock(r)]);
@@ -572,12 +588,40 @@ function dessiner() {
   }
 }
 
+// ---------------------------------------------------------------- la rivière et ses ponts
+function dessinerRiviere(rv, vx0, vy0, vx1, vy1) {
+  const P = rv.pts.filter((p, i, A) => (A[i + 1] ? A[i + 1].x : p.x) > vx0 - 300 && (A[i - 1] ? A[i - 1].x : p.x) < vx1 + 300);
+  if (!P.length || Math.min(...P.map(p => p.y)) > vy1 + 200 || Math.max(...P.map(p => p.y)) < vy0 - 200) return;
+  const trace = () => { ctx.beginPath(); P.forEach((p, i) => { if (!i) ctx.moveTo(p.x, p.y); else { const q = P[i - 1]; ctx.quadraticCurveTo(q.x, q.y, (q.x + p.x) / 2, (q.y + p.y) / 2); } }); const l = P[P.length - 1]; ctx.lineTo(l.x, l.y); };
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  trace(); ctx.strokeStyle = 'rgba(120,98,60,.55)'; ctx.lineWidth = rv.larg + 70; ctx.stroke();
+  trace(); ctx.strokeStyle = '#B89E6A'; ctx.lineWidth = rv.larg + 34; ctx.stroke();
+  trace(); ctx.strokeStyle = '#2F6F8F'; ctx.lineWidth = rv.larg; ctx.stroke();
+  trace(); ctx.strokeStyle = '#3E8DAE'; ctx.lineWidth = rv.larg * .72; ctx.stroke();
+  trace(); ctx.strokeStyle = 'rgba(110,190,215,.55)'; ctx.lineWidth = rv.larg * .3; ctx.stroke();
+  ctx.setLineDash([26, 60]); ctx.lineDashOffset = -G.t * 55;
+  trace(); ctx.strokeStyle = 'rgba(235,250,255,.45)'; ctx.lineWidth = 3; ctx.translate(0, -rv.larg * .18); ctx.stroke(); ctx.translate(0, rv.larg * .34); ctx.lineDashOffset = -G.t * 45 + 30; ctx.stroke();
+  ctx.restore();
+}
+function dessinerPont(p, rv) {
+  const L = rv.larg + 80, W = 120, y0 = p.y - L / 2;
+  ctx.save();
+  ctx.fillStyle = 'rgba(30,40,30,.3)'; ctx.fillRect(p.x - W / 2 + 8, y0 + 10, W, L);
+  ctx.fillStyle = '#7A5230'; ctx.fillRect(p.x - W / 2, y0, W, L);
+  for (let y = y0 + 4; y < y0 + L - 4; y += 16) { ctx.fillStyle = (Math.round(y) / 16) % 2 ? '#9A6A3E' : '#8E6036'; ctx.fillRect(p.x - W / 2 + 4, y, W - 8, 13); }
+  ctx.fillStyle = '#5A3A20'; ctx.fillRect(p.x - W / 2 - 8, y0, 12, L); ctx.fillRect(p.x + W / 2 - 4, y0, 12, L);
+  for (let k = 0; k <= 4; k++) { const y = y0 + k * L / 4; for (const sx of [-1, 1]) { ctx.fillStyle = '#4A2E18'; ctx.fillRect(p.x + sx * (W / 2 + 2) - 6, y - 26, 12, 30); ctx.fillStyle = '#B7864F'; ctx.fillRect(p.x + sx * (W / 2 + 2) - 6, y - 26, 12, 4); } }
+  ctx.strokeStyle = '#6E4626'; ctx.lineWidth = 6; for (const sx of [-1, 1]) { ctx.beginPath(); ctx.moveTo(p.x + sx * (W / 2 + 2), y0 - 20); ctx.lineTo(p.x + sx * (W / 2 + 2), y0 + L - 20); ctx.stroke(); }
+  ctx.restore();
+}
+
 function dessinerMini() {
   const m = mini.getContext('2d'), W = mini.width, H = mini.height;
   const sc = Math.min(W / D.carte.w, H / D.carte.h);
   const ox = (W - D.carte.w * sc) / 2, oy = (H - D.carte.h * sc) / 2;
   m.clearRect(0, 0, W, H); m.fillStyle = 'rgba(35,26,54,.85)'; m.fillRect(0, 0, W, H);
   m.fillStyle = '#6E9A48'; m.fillRect(ox, oy, D.carte.w * sc, D.carte.h * sc);
+  if (D.carte.riviere) { const rv = D.carte.riviere; m.strokeStyle = '#3E8DAE'; m.lineWidth = Math.max(2, rv.larg * sc); m.beginPath(); rv.pts.forEach((p, i) => i ? m.lineTo(ox + p.x * sc, oy + p.y * sc) : m.moveTo(ox + p.x * sc, oy + p.y * sc)); m.stroke(); m.fillStyle = '#C8A06A'; for (const p of rv.ponts) m.fillRect(ox + p.x * sc - 2, oy + p.y * sc - 4, 4, 8); }
   m.fillStyle = 'rgba(30,70,30,.8)'; for (const t of D.arbres) m.fillRect(ox + t.x * sc - 1, oy + t.y * sc - 1, 2.4, 2.4);
   m.fillStyle = '#B8B0A8'; for (const r of D.rochers) m.fillRect(ox + r.x * sc - 1.5, oy + r.y * sc - 1.5, 3, 3);
   m.fillStyle = '#F2C14E'; for (const f of D.filons) { m.beginPath(); m.arc(ox + f.x * sc, oy + f.y * sc, 3.5, 0, 7); m.fill(); }

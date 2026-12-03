@@ -1,6 +1,6 @@
 // Ex Ruinis — duel, étape 2 : grille d'hexagones, bâtiments, villageois, impôt, jour et nuit.
 // Partagé par le serveur (qui fait foi) et le navigateur (aperçus, coûts, couleurs vert/rouge).
-import { HEROS, dirCol, collisions, grilleCollisions, ajouteObstacle } from './monde.js';
+import { HEROS, dirCol, collisions, grilleCollisions, ajouteObstacle, distRiviere } from './monde.js';
 
 // ---------------------------------------------------------------- hexagones (pointe à droite, aplatis par la perspective)
 export const HEX_R = 156, HEX_SY = 0.62;
@@ -24,14 +24,14 @@ const tourne = ([q, r], k) => { let x = q, z = r, y = -q - r; for (let i = 0; i 
 // ---------------------------------------------------------------- bâtiments
 export const BAT = {
   donjon: {
-    nom: 'Donjon', forme: [[0, 0], ...DIRS], fixe: true, pv: [600, 900, 1400], vue: 1250,
+    nom: 'Donjon', forme: [[0, 0], ...DIRS], fixe: true, pv: [500, 750, 1050], vue: 1250,
     img: ['bat/donjon-1', 'bat/donjon-2', 'bat/donjon-3'], w: [375, 400, 500],
-    niveaux: [{ loge: 3, charge: 5 }, { cout: { bois: 120, pierre: 80, or: 25 }, t: 45, loge: 5, charge: 6 }, { cout: { bois: 220, pierre: 180, or: 70 }, t: 70, loge: 7, charge: 7 }],
+    niveaux: [{ loge: 3, charge: 5, impot: 10 }, { cout: { bois: 100, pierre: 60, or: 20 }, t: 35, loge: 5, charge: 6, impot: 18 }, { cout: { bois: 180, pierre: 130, or: 45 }, t: 50, loge: 7, charge: 7, impot: 26 }],
     texte: 'Cœur du royaume. Son niveau fixe le niveau maximum des autres bâtiments.',
   },
   maison: {
     nom: 'Maison', forme: [[0, 0]], pv: [120, 180, 260], vue: 450, img: ['bat/maison-1', 'bat/maison-2', 'bat/maison-3'], w: [312, 312, 312], socle: true,
-    niveaux: [{ cout: { bois: 30 }, t: 12, impot: 6, loge: 2 }, { cout: { bois: 40, pierre: 20 }, t: 20, impot: 10, loge: 3 }, { cout: { bois: 60, pierre: 40, or: 20 }, t: 30, impot: 15, loge: 4 }],
+    niveaux: [{ cout: { bois: 30 }, t: 10, impot: 8, loge: 2 }, { cout: { bois: 40, pierre: 20 }, t: 16, impot: 13, loge: 3 }, { cout: { bois: 60, pierre: 40, or: 15 }, t: 24, impot: 19, loge: 4 }],
     texte: 'Paie l\'impôt à chaque aube et loge des villageois.',
   },
   atelier: {
@@ -51,20 +51,46 @@ export const BAT = {
     texte: 'Voit loin dans le brouillard. Au niveau 2, un archer s\'y poste et tire (un second en renfort).',
   },
   caserne: {
-    nom: 'Caserne', forme: [[0, 0]], pv: [260, 380, 520], vue: 550, img: ['caserne', 'caserne', 'caserne'], w: [288, 306, 325],
-    niveaux: [{ cout: { bois: 60, pierre: 20 }, t: 15 }, { cout: { bois: 60, pierre: 40, or: 20 }, t: 22 }, { cout: { bois: 80, pierre: 80, or: 40 }, t: 30 }],
-    texte: 'Forme les soldats : des lanciers, puis des archers au niveau 2. Ton armée suit ton héros, ou marche vers ton drapeau.',
+    nom: 'Caserne', forme: [[0, 0]], pv: [260, 380, 520], vue: 550, img: ['bat/caserne-1', 'bat/caserne-2', 'bat/caserne-3'], w: [330, 330, 340], socle: true,
+    niveaux: [{ cout: { bois: 50, pierre: 15 }, t: 12 }, { cout: { bois: 50, pierre: 35, or: 15 }, t: 18 }, { cout: { bois: 70, pierre: 60, or: 30 }, t: 24 }],
+    texte: 'Forme les soldats : lanciers, archers au niveau 2, cavaliers au niveau 3. Ton armée suit ton héros, ou marche vers ton drapeau.',
+  },
+  moulin: {
+    nom: 'Moulin', forme: [[0, 0]], pv: [140, 200, 280], vue: 450, img: ['bat/moulin-vent', 'bat/moulin-vent', 'bat/moulin-vent'], w: [270, 290, 310], socle: true, min: 2,
+    niveaux: [{ cout: { bois: 40, pierre: 25 }, t: 16, or: 6 }, { cout: { bois: 40, pierre: 40, or: 10 }, t: 20, or: 9 }, { cout: { bois: 60, pierre: 60, or: 20 }, t: 26, or: 13 }],
+    texte: 'Moud le grain : de l\'or à chaque aube. Au bord de la rivière, c\'est un moulin à eau qui rapporte moitié plus.',
+  },
+  scierie: {
+    nom: 'Scierie', forme: [[0, 0], [1, 0]], depot: ['bois'], pv: [180, 260, 340], vue: 500, img: ['bat/scierie', 'bat/scierie', 'bat/scierie'], w: [380, 380, 380], socle: true, min: 2,
+    niveaux: [{ cout: { bois: 50, pierre: 30 }, t: 18, charge: 8, bonus: .25 }, { cout: { bois: 60, pierre: 40, or: 10 }, t: 22, charge: 10, bonus: .35 }, { cout: { bois: 80, pierre: 60, or: 20 }, t: 28, charge: 12, bonus: .5 }],
+    texte: 'Dépôt de bois qui débite les grumes en planches : chaque bois déposé ici rapporte un quart de plus.',
+  },
+  siege: {
+    nom: 'Atelier de siège', forme: [[0, 0], [1, 0]], pv: [220, 320, 420], vue: 500, img: ['bat/atelier-siege', 'bat/atelier-siege', 'bat/atelier-siege'], w: [380, 380, 380], socle: true, min: 2,
+    niveaux: [{ cout: { bois: 80, pierre: 30, or: 20 }, t: 20 }, { cout: { bois: 60, pierre: 50, or: 20 }, t: 24 }, { cout: { bois: 80, pierre: 80, or: 30 }, t: 30 }],
+    texte: 'Construit des catapultes : lentes et fragiles, mais elles abattent murs et donjons de loin.',
+  },
+  lanterne: {
+    nom: 'Lanterne', forme: [[0, 0]], pv: [40, 40, 40], vue: 700, img: ['bat/lanterne', 'bat/lanterne', 'bat/lanterne'], w: [62, 62, 62], petit: true,
+    niveaux: [{ cout: { bois: 6 }, t: 4 }],
+    texte: 'Éclaire la nuit et repousse le brouillard autour d\'elle.',
   },
 };
-export const CONSTRUCTIBLES = ['maison', 'atelier', 'carriere', 'tour', 'caserne'];
+export const CONSTRUCTIBLES = ['maison', 'atelier', 'carriere', 'tour', 'caserne', 'moulin', 'scierie', 'siege', 'lanterne'];
+// le moulin au bord de l'eau devient un moulin à eau
+export const pres_eau = (carte, b) => { if (!carte || !carte.riviere) return false; const c = centreBat(b); return distRiviere(carte.riviere, c.x, c.y) < carte.riviere.larg / 2 + 260; };
+export const imgBat = (b, carte) => b.type === 'moulin' && pres_eau(carte, b) ? 'bat/moulin-eau' : BAT[b.type].img[Math.max(0, b.niv - 1)];
 export const vueBat = b => { const v = BAT[b.type].vue; return Array.isArray(v) ? v[Math.max(0, b.niv - 1)] : v; };
 export const nomBat = b => (BAT[b.type].noms && b.niv ? BAT[b.type].noms[b.niv - 1] : BAT[b.type].nom);
 export const RENFORT = { or: 8 };
 
-export const JOUR = 150, NUIT = 60, CYCLE = JOUR + NUIT;
-export const VIL_COUT = { or: 10 }, VIL_T = 12, VIL_VITESSE = 140;
-export const RECOLTE = { bois: 1.4, pierre: 2.0, or: 2.6 }; // secondes par unité
-export const STOCK = { bois: 8, pierre: 15, or: 60 };      // par arbre / rocher / filon
+export const JOUR = 95, NUIT = 40, CYCLE = JOUR + NUIT;
+export const VIL_COUT = { or: 8 }, VIL_T = 9, VIL_VITESSE = 150;
+export const RECOLTE = { bois: 1.0, pierre: 1.5, or: 2.0 }; // secondes par unité
+// le temps du duel : à 10 min le cor de guerre (impôt et formations doublés), à 15 min la mort subite
+export const COR = 600, SUBITE = 900;
+export const tempo = S => (S.mode === 'duel' && S.t >= COR ? 2 : 1);
+export const STOCK = { bois: 12, pierre: 18, or: 60 };      // par arbre / rocher / filon
 
 export function coutPour(type, niv, heros) {
   const n = BAT[type].niveaux[niv]; if (!n || !n.cout) return null;
@@ -87,7 +113,8 @@ export function centreBat(b) {
 // si la ligne entre leurs centres ne traverse pas un pan qui bloque (les portes de son camp ne bloquent pas).
 export const SEG = 110;
 export const MUR = { cout: { bois: 4 }, porte: { bois: 10 }, pv: 90, pvPorte: 140, t: 1.6, tPorte: 3.5, max: 60 };
-export const bloque = (w, j) => w.niv >= 1 && !(w.porte && w.j === j);
+export const bloque = (w, j) => w.eau || (w.niv >= 1 && !(w.porte && w.j === j));
+export const cassable = (w, j) => !w.eau && bloque(w, j);
 function inter(ax, ay, bx, by, cx, cy, dx, dy) {
   const d = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx); if (Math.abs(d) < 1e-9) return false;
   const u = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / d, v = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / d;
@@ -97,7 +124,7 @@ function inter(ax, ay, bx, by, cx, cy, dx, dy) {
 const CASE = 240;
 export function indexMurs(S) {
   S.murGrid = new Map();
-  for (const w of S.murs || []) {
+  for (const w of [...(S.murs || []), ...(S.eau || [])]) {
     const x0 = Math.floor(Math.min(w.a.x, w.b.x) / CASE), x1 = Math.floor(Math.max(w.a.x, w.b.x) / CASE), y0 = Math.floor(Math.min(w.a.y, w.b.y) / CASE), y1 = Math.floor(Math.max(w.a.y, w.b.y) / CASE);
     for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const k = x + ',' + y; let l = S.murGrid.get(k); if (!l) S.murGrid.set(k, l = []); l.push(w); }
   }
@@ -110,7 +137,7 @@ function pres(S, x0, y0, x1, y1, pad = 0) {
   return out;
 }
 export function coupeMur(S, x0, y0, x1, y1, j, filtre) {
-  if (!S.murs || !S.murs.length) return null;
+  if ((!S.murs || !S.murs.length) && !(S.eau && S.eau.length)) return null;
   for (const w of pres(S, x0, y0, x1, y1)) if ((filtre ? filtre(w) : bloque(w, j)) && inter(x0, y0, x1, y1, w.a.x, w.a.y, w.b.x, w.b.y)) return w;
   return null;
 }
@@ -118,7 +145,7 @@ export function coupeMur(S, x0, y0, x1, y1, j, filtre) {
 export function repousseMurs(S, u, j, r = 24) {
   if (!S.murs || !S.murs.length) return;
   for (const w of pres(S, u.x, u.y, u.x, u.y, r + 10)) {
-    if (!bloque(w, j)) continue;
+    if (w.eau || !bloque(w, j)) continue;
     const ax = w.a.x, ay = w.a.y, vx = w.b.x - ax, vy = w.b.y - ay, L = vx * vx + vy * vy || 1;
     let t = ((u.x - ax) * vx + (u.y - ay) * vy) / L; t = t < 0 ? 0 : t > 1 ? 1 : t;
     const px = ax + vx * t, py = ay + vy * t, dx = u.x - px, dy = (u.y - py) * 1.5, d = Math.hypot(dx, dy);
@@ -133,9 +160,11 @@ export function panLibre(S, carte, j, a, b) {
   for (let i = 0; i < carte.arbres.length; i++) if (S.noeuds.a[i] > 0 && distSeg(carte.arbres[i], a, b) < 46) return false;
   for (let i = 0; i < carte.rochers.length; i++) if (S.noeuds.r[i] > 0 && distSeg(carte.rochers[i], a, b) < 66) return false;
   for (const f of carte.filons) if (distSeg(f, a, b) < 76) return false;
+  if (carte.riviere && (distRiviere(carte.riviere, a.x, a.y) < carte.riviere.larg / 2 + 30 || distRiviere(carte.riviere, b.x, b.y) < carte.riviere.larg / 2 + 30 || distRiviere(carte.riviere, m.x, m.y) < carte.riviere.larg / 2 + 30)) return false;
   for (const bt of S.bat) for (const [q, r] of cases(bt.type, bt.q, bt.r, bt.rot || 0)) { const c = hexVersMonde(q, r); if (distSeg(c, a, b) < HEX_R * .62) return false; }
   // pas en travers d'un pan existant (le toucher par un bout, oui)
   for (const w of pres(S, a.x, a.y, b.x, b.y, 4)) {
+    if (w.eau) continue;
     const bout = q => Math.hypot(q.x - w.a.x, q.y - w.a.y) < 6 || Math.hypot(q.x - w.b.x, q.y - w.b.y) < 6;
     if (bout(a) || bout(b)) continue;
     if (inter(a.x, a.y, b.x, b.y, w.a.x, w.a.y, w.b.x, w.b.y)) return false;
@@ -174,7 +203,8 @@ function bfs(S, de, vers, j) {
   if (!trouve) return null;
   const pts = []; let k = k1;
   while (k) { const [q, r] = k.split(',').map(Number); pts.unshift(hexVersMonde(q, r)); k = prev.get(k); }
-  pts.shift(); pts[pts.length - 1] = { x: vers.x, y: vers.y };
+  pts.shift(); if (!pts.length) return [{ x: vers.x, y: vers.y }];
+  pts[pts.length - 1] = { x: vers.x, y: vers.y };
   return pts;
 }
 // Une enceinte doit toujours avoir des portes : si un bâtiment du camp se retrouve enfermé, on ouvre
@@ -187,7 +217,7 @@ function enferme(S, h0, j) {
     const c1 = hexVersMonde(q, r);
     for (let c = 0; c < 6; c++) {
       const q2 = q + DIRS[c][0], r2 = r + DIRS[c][1], k = q2 + ',' + r2; if (vus.has(k)) continue;
-      const c2 = hexVersMonde(q2, r2), w = coupeMur(S, c1.x, c1.y, c2.x, c2.y, j, x => x.j === j);
+      const c2 = hexVersMonde(q2, r2), w = coupeMur(S, c1.x, c1.y, c2.x, c2.y, j, x => x.j === j && !x.eau);
       if (w) { bord.add(w); continue; }
       vus.add(k); file.push([q2, r2]);
     }
@@ -214,7 +244,7 @@ export function assurePortes(S, carte, j) {
 }
 // prochain point à viser pour aller de u vers p sans buter contre un mur
 export function cheminVers(S, u, p, j) {
-  if (!S.murs || !S.murs.length || !coupeMur(S, u.x, u.y, p.x, p.y, j)) { u.chemin = null; return p; }
+  if (!coupeMur(S, u.x, u.y, p.x, p.y, j)) { u.chemin = null; return p; }
   const cle = Math.round(p.x / 40) + ',' + Math.round(p.y / 40), t = S.t || 0;
   if (!u.chemin || u.chemin.k !== cle || t - u.chemin.t > 4 || t < u.chemin.t) u.chemin = { k: cle, t, pts: bfs(S, u, p, j), i: 0 };
   const C = u.chemin; if (!C.pts) return p;
@@ -225,12 +255,13 @@ export function cheminVers(S, u, p, j) {
 
 // ---------------------------------------------------------------- état initial de l'économie
 export function initEco(S, carte) {
-  S.res = [{ bois: 30, pierre: 0, or: 30 }, { bois: 30, pierre: 0, or: 30 }];
+  S.res = [{ bois: 40, pierre: 0, or: 40 }, { bois: 40, pierre: 0, or: 40 }];
   S.coffres = (carte.coffres || []).map(() => 0);
   S.rep = [{ bois: 1, pierre: 1, or: 0 }, { bois: 1, pierre: 1, or: 0 }];
   S.form = [[], []];
   S.noeuds = { a: carte.arbres.map(() => STOCK.bois), r: carte.rochers.map(() => STOCK.pierre), f: carte.filons.map(() => STOCK.or) };
-  S.bat = []; S.vil = []; S.murs = []; S.murGrid = new Map(); S.nid = 1; S.cycle = 0;
+  S.bat = []; S.vil = []; S.murs = []; S.murGrid = null; S.nid = 1; S.cycle = 0; S.eau = carte.eau || [];
+  S.mode = S.mode || 'duel';
   carte.camps.forEach((c, j) => {
     const h = mondeVersHex(c.x, c.y);
     S.bat.push({ id: S.nid++, type: 'donjon', j, q: h.q, r: h.r, rot: 0, niv: 1, pv: BAT.donjon.pv[0] });
@@ -250,10 +281,11 @@ export function capacite(S, j) {
   return c;
 }
 export function population(S, j) { return S.vil.filter(v => v.j === j).length; }
-export function impotDe(S, j, heros) {
+export function impotDe(S, j, heros, carte) {
   let n = 0;
-  for (const b of S.bat) if (b.j === j && b.type === 'maison' && b.niv > 0) n += BAT.maison.niveaux[b.niv - 1].impot;
-  return Math.round(n * (heros === 'duchesse' ? 1.2 : 1));
+  for (const b of S.bat) if (b.j === j && (b.type === 'maison' || b.type === 'donjon') && b.niv > 0) n += BAT[b.type].niveaux[b.niv - 1].impot;
+  for (const b of S.bat) if (b.j === j && b.type === 'moulin' && b.niv > 0) n += BAT.moulin.niveaux[b.niv - 1].or * (pres_eau(carte, b) ? 1.5 : 1);
+  return Math.round(n * (heros === 'duchesse' ? 1.2 : 1) * tempo(S));
 }
 export function chargeMax(S, v) {
   const d = depotLePlusProche(S, v, v.porte || 'bois');
@@ -281,6 +313,7 @@ export function caseLibre(S, carte, q, r) {
   for (let i = 0; i < carte.arbres.length; i++) if (S.noeuds.a[i] > 0 && proche(carte.arbres[i])) return false;
   for (let i = 0; i < carte.rochers.length; i++) if (S.noeuds.r[i] > 0 && proche(carte.rochers[i])) return false;
   for (const f of carte.filons) if (proche(f)) return false;
+  if (carte.riviere && distRiviere(carte.riviere, c.x, c.y) < carte.riviere.larg / 2 + 75) return false;
   for (const cp of carte.camps) if (proche({ x: cp.x + 150, y: cp.y + 110 })) return false;
   for (const b of S.bat) for (const [bq, br] of cases(b.type, b.q, b.r, b.rot || 0)) if (bq === q && br === r) return false;
   return true;
@@ -306,10 +339,12 @@ export function commande(S, carte, j, heros, m) {
   if (m.t === 'cons') {
     const type = m.type; if (!CONSTRUCTIBLES.includes(type)) return 'Bâtiment inconnu';
     const q = m.q | 0, r = m.r | 0, rot = ((m.rot | 0) % 6 + 6) % 6;
+    if (BAT[type].min && donjonDe(S, j).niv < BAT[type].min) return 'Il faut un donjon niveau ' + BAT[type].min;
     if (!placementOk(S, carte, j, type, q, r, rot).every(Boolean)) return 'Emplacement occupé ou hors de ton territoire';
     const c = coutPour(type, 0, heros); if (!peutPayer(res, c)) return 'Pas assez de ressources';
     payer(res, c);
     S.bat.push({ id: S.nid++, type, j, q, r, rot, niv: 0, pv: Math.round(BAT[type].pv[0] * .3), ch: BAT[type].niveaux[0].t, chT: BAT[type].niveaux[0].t });
+    S.batChange = true;
     return null;
   }
   if (m.t === 'amel') {
@@ -325,7 +360,7 @@ export function commande(S, carte, j, heros, m) {
   }
   if (m.t === 'form') {
     if (population(S, j) + S.form[j].length >= capacite(S, j)) return 'Plus de place : construis une maison';
-    if (S.form[j].length >= 3) return 'File de formation pleine';
+    if (S.form[j].length >= 4) return 'File de formation pleine';
     const c = { ...VIL_COUT }; if (!peutPayer(res, c)) return 'Pas assez d\'or';
     payer(res, c); S.form[j].push(VIL_T);
     return null;
@@ -363,6 +398,17 @@ export function commande(S, carte, j, heros, m) {
     payer(res, RENFORT); b.arch = 2;
     return null;
   }
+  if (m.t === 'ordre') {
+    // une recrue reçoit un lieu : elle y fait ce que l'endroit appelle (récolter, bâtir, garder)
+    const x = +m.x, y = +m.y; if (!isFinite(x) || !isFinite(y)) return 'Lieu invalide';
+    const ids = (Array.isArray(m.ids) ? m.ids : [m.id]).slice(0, 40);
+    let n = 0;
+    for (const id of ids) {
+      const v = S.vil.find(o => o.id === id && o.j === j); if (!v) continue;
+      n++; ordreVillageois(S, carte, v, x, y);
+    }
+    return n ? null : 'Recrue introuvable';
+  }
   if (m.t === 'rep') {
     const n = population(S, j);
     let b = Math.max(0, m.bois | 0), p = Math.max(0, m.pierre | 0), o = Math.max(0, m.or | 0);
@@ -373,11 +419,33 @@ export function commande(S, carte, j, heros, m) {
   return null;
 }
 
-// ---------------------------------------------------------------- simulation
+// ---------------------------------------------------------------- ordres
 const proie = { bois: 'a', pierre: 'r', or: 'f' };
+export function ordreVillageois(S, carte, v, x, y) {
+  // touché son donjon : la recrue retourne au panneau de répartition
+  const dj = donjonDe(S, v.j);
+  if (dj && Math.hypot(centreBat(dj).x - x, (centreBat(dj).y - y) * 1.3) < 260) { v.ordre = null; v.cible = null; if (v.chantier) libereChantier(S, v); return; }
+  // une ressource sous le doigt ?
+  let best = null, bd = 150;
+  for (const [res, k] of Object.entries(proie)) {
+    const L = k === 'a' ? carte.arbres : k === 'r' ? carte.rochers : carte.filons;
+    for (let i = 0; i < L.length; i++) if (S.noeuds[k][i] > 0) { const d = Math.hypot(L[i].x - x, (L[i].y - y) * 1.3); if (d < bd) { bd = d; best = { k, i, res }; } }
+  }
+  if (v.chantier) libereChantier(S, v);
+  if (best) { v.ordre = { res: best.res, x, y }; v.cible = best; v.evite = null; v.tache = best.res; return; }
+  // un chantier ?
+  const h = mondeVersHex(x, y + 40);
+  const b = S.bat.find(o => o.j === v.j && o.ch != null && cases(o.type, o.q, o.r, o.rot || 0).some(([q, r]) => Math.abs(q - h.q) + Math.abs(r - h.r) + Math.abs(q - h.q + r - h.r) <= 2));
+  if (b) { if (b.ouvrier) { const o = S.vil.find(z => z.id === b.ouvrier); if (o) { o.chantier = null; } } b.ouvrier = v.id; v.chantier = b.id; v.ordre = { bat: b.id, x, y }; return; }
+  v.ordre = { garde: true, x, y };
+}
+function libereChantier(S, v) { const b = S.bat.find(o => o.id === v.chantier); if (b && b.ouvrier === v.id) b.ouvrier = null; v.chantier = null; }
+
+// ---------------------------------------------------------------- simulation
 function noeudPos(carte, k, i) { return k === 'a' ? carte.arbres[i] : k === 'r' ? carte.rochers[i] : carte.filons[i]; }
 
 function cherche(S, carte, v, res) {
+  if (v.ordre && v.ordre.res === res) { const p = { x: v.ordre.x, y: v.ordre.y, j: v.j, evite: v.evite }; v = p; }
   const k = proie[res], L = k === 'a' ? carte.arbres : k === 'r' ? carte.rochers : carte.filons, st = S.noeuds[k];
   let best = -1, bd = 1e9;
   for (let i = 0; i < L.length; i++) { if (st[i] <= 0 || (v.evite && v.evite.includes(k + i))) continue; const d = Math.hypot(L[i].x - v.x, L[i].y - v.y); if (d < bd) { bd = d; best = i; } }
@@ -386,15 +454,21 @@ function cherche(S, carte, v, res) {
 
 function marche(v, p, arret, dt, grille, carte, S) {
   const D0 = Math.hypot(p.x - v.x, p.y - v.y);
-  if (D0 <= arret) { v.bouge = false; return true; }
+  // arrivé, ou presque arrivé mais coincé (arbre au cœur d'une forêt, dépôt derrière un angle) : on fait avec
+  if (D0 <= arret || (D0 < arret + 110 && (v.stkTot || 0) > 1.5)) { v.bouge = false; v.stkTot = 0; v.prog = null; return true; }
+  // filet de sécurité : si la distance au but ne baisse plus pendant 7 s, on abandonne la cible ou on passe en force
+  const kp = Math.round(p.x / 60) + ',' + Math.round(p.y / 60);
+  if (!v.prog || v.prog.k !== kp) v.prog = { k: kp, best: D0, t: 0 };
+  else if (D0 < v.prog.best - 40) { v.prog.best = D0; v.prog.t = 0; }
+  else if ((v.prog.t += dt) > 7) { v.prog.t = 0; v.prog.best = D0; if (v.cible) { (v.evite || (v.evite = [])).push(v.cible.k + v.cible.i); v.cible = null; } v.fant = 1.5; v.chemin = null; }
   if (v.detT > 0) { v.detT -= dt; p = v.det; } else if (S) p = cheminVers(S, v, p, v.j);
   const dx = p.x - v.x, dy = p.y - v.y, d = Math.hypot(dx, dy) || 1;
   const x0 = v.x, y0 = v.y;
   const s = Math.min(d - arret + 1, VIL_VITESSE * dt);
   v.x += dx / d * s; v.y += dy / d * s; v.dir = dirCol(dx, dy); v.bouge = true;
   const ox = v.x, oy = v.y;
-  collisions(v, grille, carte);
-  if (S) repousseMurs(S, v, v.j, 20);
+  if (v.fant > 0) v.fant -= dt; // en dernier recours, quelques pas sans buter (forêt trop dense, coin de bâtiments)
+  else { collisions(v, grille, carte); if (S) repousseMurs(S, v, v.j, 20); }
   // coincé contre un obstacle : on glisse sur le côté
   if (Math.hypot(v.x - ox, v.y - oy) > s * .6) { v.x += -dy / d * s * .7; v.y += dx / d * s * .7; }
   // vraiment bloqué : un détour franc sur le côté (alterné), et au bout d'un moment on abandonne cette cible
@@ -406,6 +480,7 @@ function marche(v, p, arret, dt, grille, carte, S) {
       v.stk = (v.stk || 0) + dt; v.stkTot = (v.stkTot || 0) + dt;
       if (v.stk > .7) { v.lent = false; v.stk = 0; v.cote = -(v.cote || 1); const tx = dx / d, ty = dy / d; v.det = { x: v.x - ty * v.cote * 190 - tx * 60, y: v.y + tx * v.cote * 190 - ty * 60 }; v.detT = 1.1; }
       if (v.stkTot > 6 && v.cible) { (v.evite || (v.evite = [])).push(v.cible.k + v.cible.i); v.cible = null; v.stkTot = 0; }
+      else if (v.stkTot > 9) { v.fant = 1.4; v.chemin = null; v.stkTot = 0; }
     } else { v.stk = 0; v.stkTot = Math.max(0, (v.stkTot || 0) - dt * .5); }
   }
   return false;
@@ -417,12 +492,12 @@ export function pasEco(S, carte, grille, dt, heros, evts) {
   const cyc = Math.floor(S.t / CYCLE);
   if (cyc > S.cycle) {
     S.cycle = cyc;
-    for (let j = 0; j < S.res.length; j++) { const n = impotDe(S, j, heros[j]); if (n) { S.res[j].or += n; evts.push({ t: 'impot', j, n }); } }
+    for (let j = 0; j < S.res.length; j++) { const n = impotDe(S, j, heros[j], carte); if (n) { S.res[j].or += n; evts.push({ t: 'impot', j, n }); } }
   }
   // formation des villageois
   for (let j = 0; j < S.form.length; j++) {
     const f = S.form[j]; if (!f.length) continue;
-    f[0] -= dt;
+    f[0] -= dt * tempo(S);
     if (f[0] <= 0) { f.shift(); const dj = donjonDe(S, j), c = centreBat(dj); ajouterVillageois(S, j, c.x + (Math.random() - .5) * 120, c.y + 170); evts.push({ t: 'vil', j }); }
   }
   // remparts : chaque camp monte ses côtés un par un, dans l'ordre du tracé
@@ -442,16 +517,17 @@ export function pasEco(S, carte, grille, dt, heros, evts) {
   }
   // répartition des villageois
   for (let j = 0; j < S.res.length; j++) {
-    const L = S.vil.filter(v => v.j === j && !v.chantier), R = S.rep[j];
+    const L = S.vil.filter(v => v.j === j && !v.chantier && !v.ordre), R = S.rep[j];
     let i = 0;
     for (const res of ['bois', 'pierre', 'or']) for (let k = 0; k < R[res] && i < L.length; k++) L[i++].tache = res;
     for (; i < L.length; i++) L[i].tache = null;
+    for (const v of S.vil) if (v.j === j && v.ordre && !v.chantier) v.tache = v.ordre.res || null;
   }
   for (const v of S.vil) {
     v.t += dt;
     if (v.chantier) {
       const b = S.bat.find(x => x.id === v.chantier);
-      if (!b || b.ch == null) { v.chantier = null; continue; }
+      if (!b || b.ch == null) { v.chantier = null; if (v.ordre && v.ordre.bat) v.ordre = null; continue; }
       const c = centreBat(b);
       if (marche(v, { x: c.x, y: c.y + 70 }, 95, dt, grille, carte, S)) {
         v.etat = 'travail'; b.ch -= dt;
@@ -469,10 +545,11 @@ export function pasEco(S, carte, grille, dt, heros, evts) {
       const d = depotLePlusProche(S, v, v.porte);
       if (!d) { v.charge = 0; continue; }
       const c = centreBat(d);
-      if (marche(v, c, d.type === 'donjon' ? 150 : 150, dt, grille, carte, S)) { S.res[v.j][v.porte] += v.charge; v.charge = 0; v.porte = null; }
+      if (marche(v, c, d.type === 'donjon' ? 150 : 150, dt, grille, carte, S)) { S.res[v.j][v.porte] += v.charge + bonusDepot(S, d, v.porte, v.charge); v.charge = 0; v.porte = null; }
       v.etat = 'marche';
       continue;
     }
+    if (!T && v.ordre && v.ordre.garde) { v.etat = marche(v, v.ordre, 30, dt, grille, carte, S) ? 'repos' : 'marche'; continue; }
     if (!T) {
       const dj = donjonDe(S, v.j), c = centreBat(dj);
       v.etat = marche(v, { x: c.x + ((v.id % 5) - 2) * 60, y: c.y + 200 }, 30, dt, grille, carte, S) ? 'repos' : 'marche';
@@ -497,6 +574,11 @@ export function pasEco(S, carte, grille, dt, heros, evts) {
 const PORTEE = { a: 80, r: 98, f: 104 }, TYPE = { a: 'bois', r: 'pierre', f: 'or' };
 export function capHeros(S, j) { const d = donjonDe(S, j); return 20 + 5 * ((d ? d.niv : 1) - 1); }
 export function chargeHeros(J) { const c = J.charge || {}; return (c.bois || 0) + (c.pierre || 0) + (c.or || 0); }
+// la scierie débite les grumes : un bonus sur le bois qu'on y dépose (gardé en fraction d'un dépôt à l'autre)
+function bonusDepot(S, d, res, n) {
+  if (!d || d.type !== 'scierie' || res !== 'bois' || d.niv < 1) return 0;
+  d.reste = (d.reste || 0) + n * BAT.scierie.niveaux[d.niv - 1].bonus; const k = Math.floor(d.reste); d.reste -= k; return k;
+}
 function recolteHeros(S, carte, dt, evts) {
   S.joueurs.forEach((J, j) => {
     if (carte.coffres) { if (!S.coffres) S.coffres = carte.coffres.map(() => 0); carte.coffres.forEach((c, i) => { if (!S.coffres[i] && Math.hypot(c.x - J.x, (c.y - J.y) * 1.3) < 80) { S.coffres[i] = j + 1; S.res[j].or += c.or; evts.push({ t: 'coffre', j, i, n: c.or }); } }); }
@@ -504,19 +586,19 @@ function recolteHeros(S, carte, dt, evts) {
     // dépôt : au donjon, ou au dépôt qui accepte ce qu'il porte
     if (chargeHeros(J) > 0) {
       const k = C.bois ? 'bois' : C.pierre ? 'pierre' : 'or';
-      let ici = false;
+      let ici = false, ou = null;
       const h = mondeVersHex(J.x, J.y);
       for (const b of S.bat) {
         if (b.j !== j || b.niv < 1) continue;
         if (b.type !== 'donjon' && !(BAT[b.type].depot || []).includes(k)) continue;
         const L = cases(b.type, b.q, b.r, b.rot || 0);
         // dès qu'on touche la zone colorée du bâtiment (ses hexagones et leurs voisins), on vide ses bras
-        if (L.some(([q, r]) => (Math.abs(h.q - q) + Math.abs(h.r - r) + Math.abs(h.q - q + h.r - r)) / 2 <= 1)) { ici = true; break; }
+        if (L.some(([q, r]) => (Math.abs(h.q - q) + Math.abs(h.r - r) + Math.abs(h.q - q + h.r - r)) / 2 <= 1)) { ici = true; ou = b; break; }
       }
       if (ici) {
         J.depT = (J.depT || 0) - dt;
         if (J.depT <= 0) {
-          J.depT = .025; C[k]--; S.res[j][k]++; J.dep = J.dep || { bois: 0, pierre: 0, or: 0 }; J.dep[k]++;
+          J.depT = .025; C[k]--; const n = 1 + bonusDepot(S, ou, k, 1); S.res[j][k] += n; J.dep = J.dep || { bois: 0, pierre: 0, or: 0 }; J.dep[k] += n;
           if (!chargeHeros(J)) { evts.push({ t: 'depot', j, ...J.dep }); J.dep = null; }
         }
       }
@@ -547,17 +629,17 @@ function recolteHeros(S, carte, dt, evts) {
 
 // vue compacte des villageois pour le réseau
 const ETATS = { repos: 0, marche: 1, travail: 2 }, PORTE = { bois: 1, pierre: 2, or: 3 };
-export function vilCompact(S) { return S.vil.map(v => [v.id, v.j, Math.round(v.x), Math.round(v.y), v.dir | 0, ETATS[v.etat] || 0, v.charge ? PORTE[v.porte] : 0]); }
+export function vilCompact(S) { return S.vil.map(v => [v.id, v.j, Math.round(v.x), Math.round(v.y), v.dir | 0, ETATS[v.etat] || 0, v.charge ? PORTE[v.porte] : 0, v.ordre ? 1 : 0]); }
 export function ecoCompact(S) {
   return { res: S.res, rep: S.rep, form: S.form.map(f => f.map(x => Math.round(x * 10) / 10)), bat: S.bat.map(b => ({ id: b.id, type: b.type, j: b.j, q: b.q, r: b.r, rot: b.rot || 0, niv: b.niv, pv: b.pv, ch: b.ch == null ? null : Math.round(b.ch * 10) / 10, chT: b.chT || null, arch: b.arch || 0 })),
-    coffres: S.coffres || [],
+    coffres: S.coffres || [], camps: S.camps || [], formU: (S.formU || []).map(F => F.map(f => [f.type, Math.round(f.t * 10) / 10])),
     murs: (S.murs || []).map(w => [w.id, w.j, w.a.x, w.a.y, w.b.x, w.b.y, w.porte ? 1 : 0, w.niv, Math.round(w.pv), w.ch == null ? -1 : Math.round(w.ch * 10) / 10]) };
 }
 export function mursDepuis(L) { return (L || []).map(([id, j, ax, ay, bx, by, porte, niv, pv, ch]) => ({ id, j, a: { x: ax, y: ay }, b: { x: bx, y: by }, porte: !!porte, niv, pv, ch: ch < 0 ? null : ch })); }
 // grille de collisions : décor + bâtiments
 export function grilleAvecBat(S, carte) {
   const g = grilleCollisions(carte);
-  for (const b of S.bat) { if (b.type === 'donjon') continue; for (const [q, r] of cases(b.type, b.q, b.r, b.rot || 0)) { const c = hexVersMonde(q, r); ajouteObstacle(g, c.x, c.y, 60); } }
+  for (const b of S.bat) { if (b.type === 'donjon') continue; for (const [q, r] of cases(b.type, b.q, b.r, b.rot || 0)) { const c = hexVersMonde(q, r); ajouteObstacle(g, c.x, c.y, BAT[b.type].petit ? 18 : 60); } }
   return g;
 }
 export { HEROS };

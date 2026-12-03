@@ -1,11 +1,11 @@
 // Ex Ruinis — duel : règles et carte partagées entre le serveur (Cloudflare) et le navigateur.
 // Tout ce qui est ici doit donner exactement le même résultat des deux côtés : pas de Math.random.
 
-export const VERSION = 7;
+export const VERSION = 8;
 
 export const HEROS = {
   prince:      { nom: 'Le Prince',              couleur: '#3D6FD8', teinte: 'bleu',   atout: 'Bâtisseur : constructions moins chères' },
-  chasseresse: { nom: 'La Chasseresse',         couleur: '#3FA34D', teinte: 'vert',   atout: 'Ses archers tirent plus loin' },
+  chasseresse: { nom: 'L\'Archère des Lisières', couleur: '#3FA34D', teinte: 'vert',   atout: 'Ses archers tirent plus loin', carte: 'archere' },
   chevalier:   { nom: 'Le Chevalier des Marches', couleur: '#D0453A', teinte: 'rouge',  atout: 'Ses lanciers sont plus robustes' },
   duchesse:    { nom: 'La Duchesse',            couleur: '#9B5FD0', teinte: 'violet', atout: 'Impôt +20 %' },
 };
@@ -17,13 +17,14 @@ export const TAILLES = {
   grande:  { w: 12400, h: 7600, nom: 'Grande' },
 };
 
-export const REGLAGES_DEFAUT = { taille: 'moyenne', brouillard: true, pillards: true };
+export const REGLAGES_DEFAUT = { taille: 'moyenne', brouillard: true, pillards: true, riviere: true };
 
 export function reglagesPropres(r = {}) {
   return {
     taille: TAILLES[r.taille] ? r.taille : REGLAGES_DEFAUT.taille,
     brouillard: r.brouillard === undefined ? REGLAGES_DEFAUT.brouillard : !!r.brouillard && r.brouillard !== '0',
     pillards: !!r.pillards && r.pillards !== '0',
+    riviere: r.riviere === undefined ? true : !!r.riviere && r.riviere !== '0',
   };
 }
 
@@ -52,9 +53,11 @@ export function genCarte(graine, reglages) {
     { x: Math.round(w * (0.15 + R() * 0.04)), y: Math.round(h * (0.36 + R() * 0.28)) },
     { x: Math.round(w * (0.81 + R() * 0.04)), y: Math.round(h * (0.36 + R() * 0.28)) },
   ];
-  const arbres = [], rochers = [], filons = [], flore = [], taches = [];
+  const arbres = [], rochers = [], filons = [], flore = [], taches = [], sol = [];
+  // la rivière : elle traverse la carte d'ouest en est, côté nord ou sud, entre les camps et une partie des filons
+  const riviere = reglages.riviere === false ? null : genRiviere(R, w, h);
   const libre = (x, y, marge) => x > 140 && x < w - 140 && y > 140 && y < h - 140 &&
-    camps.every(c => Math.hypot(x - c.x, (y - c.y) * 1.3) > marge);
+    camps.every(c => Math.hypot(x - c.x, (y - c.y) * 1.3) > marge) && (!riviere || distRiviere(riviere, x, y) > riviere.larg / 2 + 70);
   const loin = (x, y, liste, d) => liste.every(o => Math.hypot(o.x - x, o.y - y) > d);
 
   // forêts : des massifs de taille variable
@@ -89,7 +92,10 @@ export function genCarte(graine, reglages) {
   const nFilons = 4 + Math.floor(R() * 3) + (reglages.taille === 'grande' ? 2 : 0);
   for (let essai = 0; filons.length < nFilons && essai < 400; essai++) {
     const bord = R() < 0.5;
-    const x = w * (0.25 + R() * 0.5), y = bord ? h * (0.05 + R() * 0.16) : h * (0.79 + R() * 0.16);
+    const x = w * (0.25 + R() * 0.5);
+    let y = bord ? h * (0.05 + R() * 0.16) : h * (0.79 + R() * 0.16);
+    // du côté de la rivière, les filons sont sur l'autre rive : il faut passer un pont
+    if (riviere && bord === riviere.nord) { const yr = yRiviere(riviere, x); y = bord ? h * 0.05 + R() * Math.max(10, yr - riviere.larg - 330 - h * 0.05) : yr + riviere.larg + 330 + R() * Math.max(10, h * 0.95 - yr - riviere.larg - 330); }
     if (!libre(x, y, w * 0.28) || !loin(x, y, filons, 900)) continue;
     filons.push({ x: Math.round(x), y: Math.round(y) });
   }
@@ -102,6 +108,13 @@ export function genCarte(graine, reglages) {
     const x = R() * w, y = R() * h;
     if (libre(x, y, 300)) flore.push({ k: R() < 0.5 ? 'fougere' : 'buisson-fleurs', x: Math.round(x), y: Math.round(y), w: Math.round(80 + R() * 50) });
   }
+  // décor de sol (herbes sèches, fleurs, dalles, mares) et roseaux au bord de l'eau
+  const SOL = ['herbe-seche', 'touffe', 'fleurs', 'coquelicots', 'herbe-seche', 'touffe', 'dalles', 'mare'];
+  for (let i = 0; i < Math.round(w * h / 2.2e5); i++) {
+    const x = R() * w, y = R() * h, k = SOL[Math.floor(R() * SOL.length)];
+    if (libre(x, y, 420) && loin(x, y, rochersOk, 120)) sol.push({ k, x: Math.round(x), y: Math.round(y), w: Math.round((k === 'mare' ? 210 : k === 'dalles' ? 170 : 150) * (0.75 + R() * 0.5)) });
+  }
+  if (riviere) for (let x = 120; x < w; x += 170 + R() * 260) { const s = R() < 0.5 ? -1 : 1, y = yRiviere(riviere, x) + s * (riviere.larg / 2 + 18); if (riviere.ponts.every(p => Math.abs(p.x - x) > 200)) sol.push({ k: 'roseaux', x: Math.round(x), y: Math.round(y), w: Math.round(95 + R() * 50), haut: 1 }); }
   // l'herbe : taches sombres, claires, sèches et fleuries pour casser l'uniformité
   for (let i = 0; i < Math.round(w * h / 0.7e5); i++) {
     const rx = 120 + R() * 460, t = R();
@@ -115,7 +128,44 @@ export function genCarte(graine, reglages) {
     if (!libre(x, y, 160) || coffres.some(c => Math.hypot(c.x - x, c.y - y) < 900)) continue;
     coffres.push({ x: Math.round(x), y: Math.round(y), or: 15 + Math.floor(R() * 4) * 5 });
   }
-  return { w, h, camps, arbres: arbresOk, rochers: rochersOk, filons, flore, taches, coffres };
+  return { w, h, camps, arbres: arbresOk, rochers: rochersOk, filons, flore, taches, coffres, sol, riviere, eau: riviere ? segmentsEau(riviere) : [] };
+}
+
+// ---------------------------------------------------------------- rivière
+function genRiviere(R, w, h) {
+  const nord = R() < 0.5, y0 = h * (nord ? 0.2 : 0.8), a = R() * 6.283, b = R() * 6.283, n = Math.ceil(w / 260), pts = [];
+  for (let i = 0; i <= n; i++) pts.push({ x: Math.round(-160 + i * (w + 320) / n), y: Math.round(y0 + Math.sin(i * 0.5 + a) * h * 0.025 + Math.sin(i * 1.27 + b) * h * 0.01) });
+  const rv = { nord, pts, larg: 170, ponts: [] };
+  const nP = w > 11000 ? 4 : 3;
+  for (let k = 0; k < nP; k++) { const x = Math.round(w * (k + 0.5 + (R() - 0.5) * 0.35) / nP); rv.ponts.push({ x, y: Math.round(yRiviere(rv, x)) }); }
+  return rv;
+}
+export function yRiviere(rv, x) {
+  const P = rv.pts; for (let i = 0; i + 1 < P.length; i++) if (x >= P[i].x && x <= P[i + 1].x) { const t = (x - P[i].x) / (P[i + 1].x - P[i].x); return P[i].y + (P[i + 1].y - P[i].y) * t; }
+  return P[x < P[0].x ? 0 : P.length - 1].y;
+}
+export function distRiviere(rv, x, y) {
+  let d = 1e9; const P = rv.pts;
+  for (let i = 0; i + 1 < P.length; i++) {
+    const a = P[i], b = P[i + 1]; if (x < a.x - 400 || x > b.x + 400) continue;
+    const vx = b.x - a.x, vy = b.y - a.y, L = vx * vx + vy * vy; let t = ((x - a.x) * vx + (y - a.y) * vy) / L; t = Math.max(0, Math.min(1, t));
+    d = Math.min(d, Math.hypot(x - a.x - vx * t, y - a.y - vy * t));
+  }
+  return d;
+}
+export const surPont = (rv, x, y) => !!rv && rv.ponts.some(p => Math.abs(p.x - x) < 115 && Math.abs(p.y - y) < rv.larg);
+// les morceaux de rivière qui bloquent le passage (partout sauf aux ponts), pour le calcul des chemins
+function segmentsEau(rv) {
+  const L = [], P = rv.pts;
+  for (let i = 0; i + 1 < P.length; i++) {
+    const a = P[i], b = P[i + 1], n = Math.ceil((b.x - a.x) / 90);
+    for (let k = 0; k < n; k++) {
+      const p = { x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n }, q = { x: a.x + (b.x - a.x) * (k + 1) / n, y: a.y + (b.y - a.y) * (k + 1) / n };
+      if (rv.ponts.some(pt => Math.abs(pt.x - (p.x + q.x) / 2) < 110)) continue;
+      L.push({ id: -1 - L.length, j: -2, eau: true, niv: 1, a: { x: Math.round(p.x), y: Math.round(p.y) }, b: { x: Math.round(q.x), y: Math.round(q.y) } });
+    }
+  }
+  return L;
 }
 
 // grille pour les collisions
@@ -126,6 +176,8 @@ export function grilleCollisions(carte) {
   carte.rochers.forEach(r => ajoute(r.x, r.y, 44));
   carte.filons.forEach(f => ajoute(f.x, f.y, 52));
   carte.camps.forEach(c => { ajoute(c.x, c.y - 12, 92); ajoute(c.x + 150, c.y + 110, 34); });
+  // l'eau : on ne la traverse qu'aux ponts
+  if (carte.riviere) { const rv = carte.riviere; for (let x = -100; x < carte.w + 100; x += 50) { if (rv.ponts.some(p => Math.abs(p.x - x) < 120)) continue; ajoute(x, yRiviere(rv, x), rv.larg / 2 - 18); } }
   return g;
 }
 

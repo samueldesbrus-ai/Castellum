@@ -1,9 +1,10 @@
 // Ex Ruinis — serveur de duel (Cloudflare Worker + Durable Object).
 // Chaque partie est une « salle » identifiée par un code de 4 lettres. La salle fait tourner
 // la partie elle-même : si un joueur ferme l'appli, son royaume continue d'exister.
-import { genCarte, pasHeros, heroDepart, reglagesPropres, codeValide, HEROS, VERSION } from '../../duel/monde.js';
-import { initEco, pasEco, commande, grilleAvecBat, vilCompact, ecoCompact, STOCK, indexMurs, repousseMurs } from '../../duel/regles.js';
-import { initCombat, pasCombat, commandeCombat, uniCompact } from '../../duel/combat.js';
+import { genCarte, heroDepart, reglagesPropres, codeValide, HEROS, VERSION } from '../../duel/monde.js';
+import { initEco, grilleAvecBat, vilCompact, ecoCompact, STOCK, indexMurs } from '../../duel/regles.js';
+import { uniCompact } from '../../duel/combat.js';
+import { pasPartie, commandeJoueur, COMMANDES } from '../../duel/partie.js';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,OPTIONS', 'Access-Control-Allow-Headers': '*' };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -40,6 +41,7 @@ export class Salle {
   prepare() {
     this.carte = genCarte(this.s.graine, this.s.reglages);
     if (!this.s.res) initEco(this.s, this.carte);
+    this.s.eau = this.carte.eau; this.s.murGrid = null;
     this.grille = grilleAvecBat(this.s, this.carte);
   }
 
@@ -76,7 +78,7 @@ export class Salle {
     if (!this.s) {
       if (p.get('creer') !== '1') return refuse('inconnue');
       const g = new Uint32Array(1); crypto.getRandomValues(g);
-      this.s = { code, graine: g[0], reglages: reglagesPropres(Object.fromEntries(p)), joueurs: [], phase: 'attente', t: 0, cree: Date.now() };
+      this.s = { code, graine: g[0], reglages: reglagesPropres(Object.fromEntries(p)), joueurs: [], phase: 'attente', t: 0, cree: Date.now(), mode: 'duel' };
       this.prepare();
     }
     let idx = this.s.joueurs.findIndex(j => j.id === id);
@@ -112,8 +114,8 @@ export class Salle {
     } else if (m.t === 'chat') {
       const txt = String(m.txt || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 120), now = Date.now();
       if (txt && now - (J.chatT || 0) > 1200) { J.chatT = now; this.diffuse({ t: 'chat', j: idx, txt }); }
-    } else if (['cons', 'amel', 'form', 'rep', 'mur', 'renfort', 'recrue', 'drapeau'].includes(m.t)) {
-      const err = ['recrue', 'drapeau'].includes(m.t) ? commandeCombat(this.s, this.carte, idx, J.heros, m) : commande(this.s, this.carte, idx, J.heros, m);
+    } else if (COMMANDES.includes(m.t)) {
+      const err = commandeJoueur(this.s, this.carte, idx, m);
       if (err) ws.send(JSON.stringify({ t: 'msg', txt: err }));
       else {
         if (m.t === 'cons') this.grille = grilleAvecBat(this.s, this.carte);
@@ -143,13 +145,8 @@ export class Salle {
     const now = Date.now(); const dt = Math.min(0.2, (now - this.dernier) / 1000); this.dernier = now;
     const S = this.s; if (!S) return;
     if (S.phase === 'jeu') {
-      S.t += dt;
-      S.joueurs.forEach((J, i) => { pasHeros(J, dt, this.grille, this.carte); repousseMurs(S, J, i); });
-      const evts = [];
-      pasEco(S, this.carte, this.grille, dt, S.joueurs.map(J => J.heros), evts);
-      if (!S.unites) initCombat(S, this.carte, S.reglages);
-      pasCombat(S, this.carte, this.grille, dt, S.joueurs.map(J => J.heros), evts);
-      if (S.batChange) { S.batChange = false; this.grille = grilleAvecBat(S, this.carte); this.envoieEco(); }
+      const P = { s: S, carte: this.carte, grille: this.grille }, evts = pasPartie(P, dt);
+      this.grille = P.grille; if (evts.batChange) this.envoieEco();
       for (const e of evts) this.diffuse({ t: 'evt', ...e });
     }
     this.n++;
