@@ -14,6 +14,13 @@ Le dépôt et l'adresse restent « Castellum » : https://samueldesbrus-ai.githu
 3. **Le héros évolue avec le niveau du donjon**, en solo comme en duel (apparence et armes, comme le prince aujourd'hui). Planches par stade à prévoir pour les 4 héros du duel.
 4. **Prochain chantier commun : remparts et tours** (palissades, portes, tour de guet, tour d'archers), dans les modules communs, branchés dans le duel puis dans le solo.
 
+## Décisions après l'audit (3 déc., 22 h)
+- **Construire en marchant et en déposant** (esprit Kingshot), dans les deux modes : on choisit le bâtiment, on le pose sur un hexagone, puis le héros y apporte les ressources.
+- **Villageois formés au donjon** dans les deux modes (le solo s'y aligne).
+- **La Chasseresse du duel est un autre personnage** que celle du solo : à renommer.
+- Duel : écran « Le but » + 9 objectifs pour savoir quoi faire ; coffres d'or à explorer ; économie de l'or revue (départ 30, impôt 6/10/15, donjon 25 puis 70 or).
+- Images demandées à ChatGPT : bâtiments en vue de haut à 40° (style Ex Ruinis, plus de chaume Mala Luna), 3 stades du prince.
+
 ## Remparts et tours communs (décidé le 3 déc.)
 - **Tracé** : on glisse le doigt d'un coin d'hexagone à l'autre, le coût s'affiche en direct.
 - **Portes automatiques** : le jeu en place sur le tracé (au moins une par enceinte, environ une tous les 6 côtés, de préférence face au donjon et aux ressources). Les siens passent, les ennemis la cassent. Ouvriers et soldats calculent leur chemin par les portes.

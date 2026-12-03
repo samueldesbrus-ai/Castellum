@@ -87,11 +87,13 @@ class SalleLocale {
     if (!(S.murs || []).some(w => w.j === j) && res.bois > 190 && dj.niv >= 1 && a('maison').length >= 2) { const L = this.anneau(); if (L.length) commande(S, this.carte, j, h, { t: 'mur', cotes: L }); return; }
     const tr = a('tour').find(b => b.niv >= 1 && b.niv < dj.niv && b.ch == null && peutPayer(res, coutPour('tour', b.niv, h)));
     if (tr && res.bois > 80) { commande(S, this.carte, j, h, { t: 'amel', id: tr.id }); return; }
-    if (pop < cap && res.or >= 10 && S.form[j].length < 2) { commande(S, this.carte, j, h, { t: 'form' }); return; }
+    const cd = dj.ch == null && dj.niv < 3 && coutPour('donjon', dj.niv, h), epargne = cd && res.bois >= cd.bois * .7 && res.pierre >= cd.pierre * .7 ? cd.or : 0;
+    if (pop < cap && res.or >= 10 + epargne && S.form[j].length < 2) { commande(S, this.carte, j, h, { t: 'form' }); return; }
     // améliorations : le donjon d'abord quand il bloque, sinon une maison
     if (dj.ch == null && dj.niv < 3 && peutPayer(res, coutPour('donjon', dj.niv, h))) { commande(S, this.carte, j, h, { t: 'amel', id: dj.id }); return; }
     const m = a('maison').find(b => b.niv > 0 && b.ch == null && b.niv < dj.niv && peutPayer(res, coutPour('maison', b.niv, h)));
     if (m) { commande(S, this.carte, j, h, { t: 'amel', id: m.id }); return; }
+    if (cd && res.or >= cd.or) return; // il a l'or du donjon : il garde son bois et sa pierre pour l'amélioration
     if (a('maison').length < 6 && peutPayer(res, coutPour('maison', 0, h)) && res.bois > 60) essai('maison', centreBat(dj));
   }
 

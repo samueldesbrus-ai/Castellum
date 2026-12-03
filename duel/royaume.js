@@ -13,6 +13,7 @@ css.textContent = `
 #rhud .chip{font-size:16px}
 #rhud .chip img{width:24px;height:24px}
 #rjour{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 96px);z-index:5;pointer-events:none;font-size:14px}
+#robj{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 132px);z-index:5;font-size:14px;max-width:min(260px,62vw);cursor:pointer;text-align:left;line-height:1.25}
 #rbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 14px);display:flex;gap:10px;z-index:6}
 #rbar .btn{margin:0;font-size:18px;padding:10px 18px}
 #rbar .btn.sec{background:#45386A;color:#F7EFDF}
@@ -29,7 +30,7 @@ css.textContent = `
 .rpanel .pm{display:flex;align-items:center;gap:8px}.rpanel .pm button{width:40px;height:40px;border-radius:12px;border:0;background:#45386A;color:#F7EFDF;font-size:22px;font-weight:700;cursor:pointer}
 .rpanel .pm b{min-width:26px;text-align:center;font-size:20px}
 .rpanel .act{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.rpanel .act .btn{margin:0;font-size:16px;padding:9px 16px}
+.rpanel .act .btn{margin:0;font-size:16px;padding:9px 16px;white-space:normal;display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;max-width:100%;height:auto;line-height:1.3}
 .rpanel .act .btn.sec{background:#45386A;color:#F7EFDF}
 .rpanel .barre{height:8px;border-radius:4px;background:#45386A;overflow:hidden;margin:6px 0}.rpanel .barre i{display:block;height:100%;background:#F0A25A}
 #rplace{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 14px);display:flex;gap:8px;z-index:7;flex-wrap:wrap;justify-content:center;width:min(560px,96vw)}
@@ -49,6 +50,7 @@ document.head.appendChild(css);
 const mk = (html, id, cls) => { const e = document.createElement('div'); if (id) e.id = id; if (cls) e.className = cls; e.innerHTML = html; e.classList.add('hidden'); document.body.appendChild(e); return e; };
 const rhud = mk('', 'rhud');
 const rjour = mk('', 'rjour', 'chip');
+const robj = mk('', 'robj', 'chip');
 const rbar = mk('<button class="btn" id="rcons">🔨 Construire</button><button class="btn sec" id="rvil">👥 Villageois</button><button class="btn sec" id="rmsg" aria-label="Discuter">💬</button>', 'rbar');
 const rchat = mk('', 'rchat'), rchatin = mk('', 'rchatin');
 const panel = mk('', null, 'rpanel');
@@ -86,13 +88,14 @@ export function initRoyaume(etat, envoi) {
 }
 
 export function montrerUI(on) {
-  [rhud, rjour, rbar, rchat].forEach(e => e.classList.toggle('hidden', !on));
+  [rhud, rjour, robj, rbar, rchat].forEach(e => e.classList.toggle('hidden', !on));
+  if (on) { D.objI = null; let vu = false; try { vu = localStorage.getItem('exr-duel-but') === '1'; } catch (e) {} if (!vu) setTimeout(() => { if (D.actif) aideBut(); }, 900); }
   if (!on) { fermerPanel(); finPlacement(); finTrace(); fermerChat(); }
 }
 
 // ---------------------------------------------------------------- messages du serveur
 function applique(S, eco) {
-  S.res = eco.res; S.rep = eco.rep; S.form = eco.form;
+  S.res = eco.res; S.rep = eco.rep; S.form = eco.form; S.coffres = eco.coffres || S.coffres;
   const avant = S.bat ? S.bat.length : -1;
   S.bat = eco.bat;
   if (S.bat.length !== avant) D.grille = grilleAvecBat(S, D.carte);
@@ -112,6 +115,7 @@ export function recevoirEvt(m) {
   if (m.t === 'impot' && mien) { toast('L\'aube se lève : +' + m.n + ' or d\'impôt', 2.6); if (typeof snd === 'function') snd('bourse', .6); }
   if (m.t === 'fini' && mien && typeof snd === 'function') snd('construit', .6);
   if (m.t === 'fini' && mien) toast(BAT[m.type].nom + (m.niv > 1 ? ' niveau ' + m.niv : '') + ' terminé' + (BAT[m.type].nom.endsWith('e') && m.type !== 'atelier' ? 'e' : ''), 2.2);
+  if (m.t === 'coffre' && D.S) { (D.S.coffres || (D.S.coffres = []))[m.i] = m.j + 1; if (mien) { toast('Coffre trouvé : +' + m.n + ' or', 2.2); if (typeof snd === 'function') snd('bourse', .7); } }
   if (m.t === 'vil' && mien) { toast('Un nouveau villageois rejoint ton royaume', 2.2); if (typeof snd === 'function') snd('niveau', .35); }
   if (m.t === 'murs' && mien) { toast('Palissade terminée : tes gens passent par les portes', 2.4); if (typeof snd === 'function') snd('palissade', .5); }
   if (m.t === 'plein' && mien) toast('Ton héros est chargé : rapporte tout au donjon', 2.2);
@@ -131,7 +135,9 @@ function villageois(L, force) {
     vus.add(id);
     let v = D.vil.get(id);
     if (!v) { v = { id, j, x, y, dir, animT: Math.random() * 2, skin: id % 12 }; D.vil.set(id, v); }
-    v.sx = x; v.sy = y; v.dir = dir; v.etat = etat; v.porte = porte;
+    const now = performance.now(), dts = v.t0 ? (now - v.t0) / 1000 : 0;
+    if (dts > .03 && dts < .6 && v.sx != null) { v.vx = (x - v.sx) / dts; v.vy = (y - v.sy) / dts; } else if (v.sx == null) { v.vx = 0; v.vy = 0; }
+    v.t0 = now; v.sx = x; v.sy = y; v.dir = dir; v.etat = etat; v.porte = porte;
     if (force) { v.x = x; v.y = y; }
   }
   for (const id of [...D.vil.keys()]) if (!vus.has(id)) D.vil.delete(id);
@@ -160,6 +166,33 @@ export function recevoirChat(m) {
   setTimeout(() => { e.style.opacity = '0'; setTimeout(() => e.remove(), 700); }, 9000);
   if (m.j !== D.vous && typeof snd === 'function') snd('piece', .3);
 }
+
+// ---------------------------------------------------------------- le but, et des objectifs pour savoir quoi faire
+const mes = t => (D.S ? D.S.bat.filter(b => b.j === D.vous && b.type === t) : []);
+const OBJ = [
+  ['Construis une maison', 'Elle loge 2 villageois et paie l\'impôt en or à chaque aube.', () => mes('maison').some(b => b.niv >= 1)],
+  ['Construis un atelier près d\'une forêt', 'Tes bûcherons y déposent le bois sans revenir au donjon.', () => mes('atelier').some(b => b.niv >= 1)],
+  ['Forme un villageois au donjon', 'Touche « Villageois », puis « Former ». Plus de bras, plus de ressources.', () => population({ vil: [...D.vil.values()] }, D.vous) >= 4],
+  ['Construis une carrière près des rochers', 'La pierre sert aux améliorations et aux tours.', () => mes('carriere').some(b => b.niv >= 1)],
+  ['Améliore ton donjon au niveau 2', 'Touche ton donjon. Son niveau débloque celui de tous tes bâtiments.', () => { const d = donjonDe(D.S, D.vous); return d && d.niv >= 2; }],
+  ['Trouve un coffre d\'or sur la carte', 'Des coffres attendent loin de ton camp : marche dessus pour les ouvrir.', () => (D.S.coffres || []).some(x => x === D.vous + 1)],
+  ['Entoure ton village d\'une palissade', '« Construire » → « Palissade », puis glisse le doigt de coin en coin.', () => (D.S.murs || []).filter(w => w.j === D.vous && w.niv >= 1).length >= 10],
+  ['Bâtis une tour d\'archers', 'Une tour de guet voit loin ; améliorée, elle reçoit un archer.', () => mes('tour').some(b => b.niv >= 2)],
+  ['Donjon au niveau 3 : le château', 'Le royaume le plus fort sera prêt quand le combat arrivera.', () => { const d = donjonDe(D.S, D.vous); return d && d.niv >= 3; }],
+];
+function aideBut() {
+  ouvrirPanel(`<h3>Le but du duel</h3><p>Deux seigneurs, une vallée. Bâtis un royaume plus fort que celui d'en face : villageois, bâtiments, remparts, tours.</p><p><b>Bientôt</b> : lever une armée et prendre le donjon adverse. Le combat arrive dans la prochaine mise à jour.</p><p><b>En attendant</b>, suis les objectifs en haut à gauche : ils montrent quoi faire, dans l'ordre. Touche-les pour un conseil.</p><div class="act"><button class="btn" id="rbut">C'est parti</button></div>`, 'aide');
+  document.getElementById('rbut').onclick = () => { try { localStorage.setItem('exr-duel-but', '1'); } catch (e) {} fermerPanel(); };
+}
+function majObjectif() {
+  if (!D.S || !D.vil) return;
+  let i = OBJ.findIndex(o => !o[2]());
+  if (D.objI != null && i > D.objI) { toast('Objectif atteint : ' + OBJ[D.objI][0], 2.4); if (typeof snd === 'function') snd('decouverte', .5); }
+  D.objI = i;
+  const txt = i < 0 ? '🎯 Royaume prêt. Le combat arrive bientôt !' : `🎯 ${OBJ[i][0]} (${i + 1}/${OBJ.length})`;
+  if (robj.textContent !== txt) robj.textContent = txt;
+}
+robj.onclick = () => { const i = D.objI; if (i == null || i < 0) aideBut(); else toast(OBJ[i][1], 4); };
 
 // ---------------------------------------------------------------- HUD
 export function majHud() {
@@ -259,7 +292,7 @@ function menuBatiment(id) {
   } else if (b.niv < max) {
     const c = coutPour(b.type, b.niv, monHeros()), N = B.niveaux[b.niv];
     const bloque = b.type !== 'donjon' && b.niv >= dj.niv;
-    const plus = b.type === 'maison' ? `impôt ${N.impot}, loge ${N.loge}` : N.charge ? `porte ${N.charge}` : b.type === 'donjon' ? `plafond des bâtiments niveau ${b.niv + 1}, loge ${N.loge}` : b.type === 'tour' ? BAT.tour.noms[b.niv] + (N.archers ? ', livrée avec un archer' : '') : '';
+    const plus = b.type === 'maison' ? `impôt ${N.impot}, loge ${N.loge}` : b.type === 'donjon' ? `bâtiments jusqu'au niveau ${b.niv + 1}, loge ${N.loge}, villageois portent ${N.charge}` : N.charge ? `porte ${N.charge}` : b.type === 'tour' ? BAT.tour.noms[b.niv] + (N.archers ? ', livrée avec un archer' : '') : '';
     h += `<p>Niveau ${b.niv + 1} : ${plus} · ${N.t} s de chantier</p>`;
     h += `<div class="act"><button class="btn" id="ramel" ${bloque || !peutPayer(r, c) ? 'disabled' : ''}>Améliorer ${coutHtml(c, r)}</button></div>`;
     if (bloque) h += '<p>Améliore d\'abord ton donjon pour aller plus haut.</p>';
@@ -381,15 +414,16 @@ export function avancer(dt) {
   if (!D.S) return;
   D.tt += dt;
   for (const v of D.vil.values()) {
-    const k = Math.min(1, dt * 8);
-    if (Math.hypot(v.sx - v.x, v.sy - v.y) > 400) { v.x = v.sx; v.y = v.sy; }
-    v.x += (v.sx - v.x) * k; v.y += (v.sy - v.y) * k; v.animT += dt;
+    const age = Math.min(.25, (performance.now() - (v.t0 || 0)) / 1000), mv = v.etat === 1;
+    const tx = v.sx + (mv ? (v.vx || 0) * age : 0), ty = v.sy + (mv ? (v.vy || 0) * age : 0);
+    if (Math.hypot(tx - v.x, ty - v.y) > 400) { v.x = tx; v.y = ty; }
+    const k = Math.min(1, dt * 12); v.x += (tx - v.x) * k; v.y += (ty - v.y) * k; v.animT += dt;
   }
   for (const o of D.arbres) if (o.shake > 0) o.shake -= dt;
   for (const o of D.rochers) if (o.shake > 0) o.shake -= dt;
   for (const o of D.filons) if (o.shake > 0) o.shake -= dt;
   majJour();
-  if ((D.hudT = (D.hudT || 0) + dt) > .25) { D.hudT = 0; majHud(); if (D.ui === 'bat' || D.ui === 'vil') rafraichirPanel(); }
+  if ((D.hudT = (D.hudT || 0) + dt) > .25) { D.hudT = 0; majHud(); majObjectif(); if (D.ui === 'bat' || D.ui === 'vil') rafraichirPanel(); }
 }
 
 const PORTE_ICO = [null, 'buche', 'pierre', 'piece'];

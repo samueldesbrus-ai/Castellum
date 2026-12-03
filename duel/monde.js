@@ -1,7 +1,7 @@
 // Ex Ruinis — duel : règles et carte partagées entre le serveur (Cloudflare) et le navigateur.
 // Tout ce qui est ici doit donner exactement le même résultat des deux côtés : pas de Math.random.
 
-export const VERSION = 5;
+export const VERSION = 6;
 
 export const HEROS = {
   prince:      { nom: 'Le Prince',              couleur: '#3D6FD8', teinte: 'bleu',   atout: 'Bâtisseur : constructions moins chères' },
@@ -102,11 +102,20 @@ export function genCarte(graine, reglages) {
     const x = R() * w, y = R() * h;
     if (libre(x, y, 300)) flore.push({ k: R() < 0.5 ? 'fougere' : 'buisson-fleurs', x: Math.round(x), y: Math.round(y), w: Math.round(80 + R() * 50) });
   }
-  for (let i = 0; i < Math.round(w * h / 1.3e5); i++) {
-    const rx = 150 + R() * 420;
-    taches.push({ x: Math.round(R() * w), y: Math.round(R() * h), rx: Math.round(rx), ry: Math.round(rx * (0.4 + R() * 0.3)), c: R() < 0.5 ? 0 : 1 });
+  // l'herbe : taches sombres, claires, sèches et fleuries pour casser l'uniformité
+  for (let i = 0; i < Math.round(w * h / 0.7e5); i++) {
+    const rx = 120 + R() * 460, t = R();
+    taches.push({ x: Math.round(R() * w), y: Math.round(R() * h), rx: Math.round(rx), ry: Math.round(rx * (0.4 + R() * 0.3)), c: t < 0.38 ? 0 : t < 0.7 ? 1 : t < 0.88 ? 2 : 3 });
   }
-  return { w, h, camps, arbres: arbresOk, rochers: rochersOk, filons, flore, taches };
+  // coffres d'or dans la zone entre les deux camps et en bordure : une raison d'explorer
+  const coffres = [];
+  for (let k = 0; k < 400 && coffres.length < Math.round(w * h / 2.6e6); k++) {
+    const x = 300 + R() * (w - 600), y = 300 + R() * (h - 600);
+    if (camps.some(c => Math.hypot(c.x - x, c.y - y) < 1300)) continue;
+    if (!libre(x, y, 160) || coffres.some(c => Math.hypot(c.x - x, c.y - y) < 900)) continue;
+    coffres.push({ x: Math.round(x), y: Math.round(y), or: 15 + Math.floor(R() * 4) * 5 });
+  }
+  return { w, h, camps, arbres: arbresOk, rochers: rochersOk, filons, flore, taches, coffres };
 }
 
 // grille pour les collisions

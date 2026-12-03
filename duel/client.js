@@ -299,7 +299,9 @@ function appliquerEtat(j, force) {
   j.forEach((s, i) => {
     let H = D.h[i];
     if (!H) H = D.h[i] = { x: s[0], y: s[1], dir: s[2], bouge: !!s[3], animT: 0, ix: 0, iy: 0 };
-    H.sx = s[0]; H.sy = s[1]; H.sdir = s[2]; H.sbouge = s[3] === 1; H.travail = s[3] === 2; H.charge = { bois: s[4] | 0, pierre: s[5] | 0, or: s[6] | 0 };
+    const now = performance.now(), dts = H.t0 ? (now - H.t0) / 1000 : 0;
+    if (dts > .03 && dts < .6 && H.sx != null) { H.vx = (s[0] - H.sx) / dts; H.vy = (s[1] - H.sy) / dts; }
+    H.t0 = now; H.sx = s[0]; H.sy = s[1]; H.sdir = s[2]; H.sbouge = s[3] === 1; H.travail = s[3] === 2; H.charge = { bois: s[4] | 0, pierre: s[5] | 0, or: s[6] | 0 };
     if (force) { H.x = s[0]; H.y = s[1]; H.dir = s[2]; }
   });
 }
@@ -408,9 +410,9 @@ function image(dt) {
   // l'adversaire : lissé vers la dernière position reçue
   D.h.forEach((H, i) => {
     if (i === D.vous || H.sx == null) return;
-    const k = Math.min(1, dt * 10);
-    if (Math.hypot(H.sx - H.x, H.sy - H.y) > 600) { H.x = H.sx; H.y = H.sy; }
-    H.x += (H.sx - H.x) * k; H.y += (H.sy - H.y) * k; H.dir = H.sdir; H.bouge = H.sbouge; H.animT += dt;
+    const age = Math.min(.25, (now - (H.t0 || now)) / 1000), tx = H.sx + (H.sbouge ? (H.vx || 0) * age : 0), ty = H.sy + (H.sbouge ? (H.vy || 0) * age : 0);
+    if (Math.hypot(tx - H.x, ty - H.y) > 600) { H.x = tx; H.y = ty; }
+    const k = Math.min(1, dt * 12); H.x += (tx - H.x) * k; H.y += (ty - H.y) * k; H.dir = H.sdir; H.bouge = H.sbouge; H.animT += dt;
   });
   if (me) { cam.x += (me.x - cam.x) * Math.min(1, dt * 6); cam.y += (me.y - 70 - cam.y) * Math.min(1, dt * 6); G.hero.x = me.x; G.hero.y = me.y; }
   G.fx = G.fx.filter(f => (f.t += dt) < f.d); G.fx.forEach(f => { f.x += f.vx * dt; f.y += f.vy * dt; });
@@ -505,7 +507,7 @@ function dessiner() {
   const vx0 = cam.x - VW / 2 / z - 50, vx1 = cam.x + VW / 2 / z + 50, vy0 = cam.y - VH / 2 / z - 50, vy1 = cam.y + VH / 2 / z + 300;
   if (!D.pat && IMG.herbe && IMG.herbe.width) D.pat = ctx.createPattern(IMG.herbe, 'repeat');
   ctx.fillStyle = D.pat || '#7fa64f'; ctx.fillRect(Math.max(0, vx0), Math.max(0, vy0), Math.min(D.carte.w, vx1) - Math.max(0, vx0), Math.min(D.carte.h, vy1) - Math.max(0, vy0));
-  for (const p of D.carte.taches) { if (p.x + p.rx < vx0 || p.x - p.rx > vx1 || p.y + p.ry < vy0 || p.y - p.ry > vy1) continue; ctx.fillStyle = p.c ? 'rgba(220,240,150,.09)' : 'rgba(40,90,30,.10)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, 7); ctx.fill(); }
+  for (const p of D.carte.taches) { if (p.x + p.rx < vx0 || p.x - p.rx > vx1 || p.y + p.ry < vy0 || p.y - p.ry > vy1) continue; ctx.fillStyle = ['rgba(34,80,28,.16)', 'rgba(205,235,130,.13)', 'rgba(196,170,88,.12)', 'rgba(150,200,90,.14)'][p.c || 0]; ctx.beginPath(); ctx.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, 7); ctx.fill(); }
   const vis = (x, y) => x > vx0 - 200 && x < vx1 + 200 && y > vy0 && y < vy1 + 100;
   dessinerGrille(vx0, vy0, vx1, vy1);
   const L = [];
@@ -514,6 +516,7 @@ function dessiner() {
   for (const t of D.arbres) if (vis(t.x, t.y)) L.push([t.y, () => drawTree(t)]);
   for (const r of D.rochers) if (vis(r.x, r.y)) L.push([r.y, () => drawRock(r)]);
   for (const r of D.filons) if (vis(r.x, r.y)) L.push([r.y, () => drawRock(r)]);
+  (D.carte.coffres || []).forEach((c, i) => { if (!vis(c.x, c.y) || !voit(c.x, c.y)) return; const ouvert = D.S && D.S.coffres && D.S.coffres[i]; L.push([c.y, () => { shadow(c.x, c.y, 60); drawStatic(ouvert ? 'coffre-ouvert' : 'coffre', c.x, c.y, 82); }]); });
   D.carte.camps.forEach((c, i) => { if (vis(c.x, c.y)) L.push(...dessinerCamp(c, i)); });
   D.h.forEach((H, i) => {
     const p = D.joueurs[i]; if (!p) return;

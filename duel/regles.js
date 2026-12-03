@@ -26,12 +26,12 @@ export const BAT = {
   donjon: {
     nom: 'Donjon', forme: [[0, 0], ...DIRS], fixe: true, pv: [600, 900, 1400], vue: 1250,
     img: ['donjon-bois', 'donjon-pierre', 'chateau'], w: [250, 270, 380],
-    niveaux: [{ loge: 3, charge: 5 }, { cout: { bois: 120, pierre: 80, or: 40 }, t: 45, loge: 5, charge: 6 }, { cout: { bois: 220, pierre: 180, or: 100 }, t: 70, loge: 7, charge: 7 }],
+    niveaux: [{ loge: 3, charge: 5 }, { cout: { bois: 120, pierre: 80, or: 25 }, t: 45, loge: 5, charge: 6 }, { cout: { bois: 220, pierre: 180, or: 70 }, t: 70, loge: 7, charge: 7 }],
     texte: 'Cœur du royaume. Son niveau fixe le niveau maximum des autres bâtiments.',
   },
   maison: {
     nom: 'Maison', forme: [[0, 0]], pv: [120, 180, 260], vue: 450, img: ['chaumiere-a', 'chaumiere-b', 'chaumiere-c'], w: [240, 210, 250],
-    niveaux: [{ cout: { bois: 30 }, t: 12, impot: 4, loge: 2 }, { cout: { bois: 40, pierre: 20 }, t: 20, impot: 7, loge: 3 }, { cout: { bois: 60, pierre: 40, or: 20 }, t: 30, impot: 11, loge: 4 }],
+    niveaux: [{ cout: { bois: 30 }, t: 12, impot: 6, loge: 2 }, { cout: { bois: 40, pierre: 20 }, t: 20, impot: 10, loge: 3 }, { cout: { bois: 60, pierre: 40, or: 20 }, t: 30, impot: 15, loge: 4 }],
     texte: 'Paie l\'impôt à chaque aube et loge des villageois.',
   },
   atelier: {
@@ -167,7 +167,8 @@ export function cheminVers(S, u, p, j) {
 
 // ---------------------------------------------------------------- état initial de l'économie
 export function initEco(S, carte) {
-  S.res = [{ bois: 30, pierre: 0, or: 15 }, { bois: 30, pierre: 0, or: 15 }];
+  S.res = [{ bois: 30, pierre: 0, or: 30 }, { bois: 30, pierre: 0, or: 30 }];
+  S.coffres = (carte.coffres || []).map(() => 0);
   S.rep = [{ bois: 1, pierre: 1, or: 0 }, { bois: 1, pierre: 1, or: 0 }];
   S.form = [[], []];
   S.noeuds = { a: carte.arbres.map(() => STOCK.bois), r: carte.rochers.map(() => STOCK.pierre), f: carte.filons.map(() => STOCK.or) };
@@ -438,6 +439,7 @@ export function capHeros(S, j) { const d = donjonDe(S, j); return 20 + 5 * ((d ?
 export function chargeHeros(J) { const c = J.charge || {}; return (c.bois || 0) + (c.pierre || 0) + (c.or || 0); }
 function recolteHeros(S, carte, dt, evts) {
   S.joueurs.forEach((J, j) => {
+    if (carte.coffres) { if (!S.coffres) S.coffres = carte.coffres.map(() => 0); carte.coffres.forEach((c, i) => { if (!S.coffres[i] && Math.hypot(c.x - J.x, (c.y - J.y) * 1.3) < 80) { S.coffres[i] = j + 1; S.res[j].or += c.or; evts.push({ t: 'coffre', j, i, n: c.or }); } }); }
     const C = J.charge || (J.charge = { bois: 0, pierre: 0, or: 0 });
     // dépôt : au donjon, ou au dépôt qui accepte ce qu'il porte
     if (chargeHeros(J) > 0) {
@@ -488,6 +490,7 @@ const ETATS = { repos: 0, marche: 1, travail: 2 }, PORTE = { bois: 1, pierre: 2,
 export function vilCompact(S) { return S.vil.map(v => [v.id, v.j, Math.round(v.x), Math.round(v.y), v.dir | 0, ETATS[v.etat] || 0, v.charge ? PORTE[v.porte] : 0]); }
 export function ecoCompact(S) {
   return { res: S.res, rep: S.rep, form: S.form.map(f => f.map(x => Math.round(x * 10) / 10)), bat: S.bat.map(b => ({ id: b.id, type: b.type, j: b.j, q: b.q, r: b.r, rot: b.rot || 0, niv: b.niv, pv: b.pv, ch: b.ch == null ? null : Math.round(b.ch * 10) / 10, chT: b.chT || null, arch: b.arch || 0 })),
+    coffres: S.coffres || [],
     murs: (S.murs || []).map(w => [w.id, w.j, w.q, w.r, w.c, w.porte ? 1 : 0, w.niv, Math.round(w.pv), w.ch == null ? -1 : Math.round(w.ch * 10) / 10]) };
 }
 export function mursDepuis(L) { return (L || []).map(([id, j, q, r, c, porte, niv, pv, ch]) => poserBouts({ id, j, q, r, c, porte: !!porte, niv, pv, ch: ch < 0 ? null : ch })); }
