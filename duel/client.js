@@ -3,7 +3,7 @@
 import { HEROS, ORDRE_HEROS, TAILLES, VERSION, genCarte, grilleCollisions, pasHeros, codeValide, nouveauCode } from './monde.js';
 import { BAT, capHeros } from './regles.js';
 import { socketLocal } from './local.js';
-import { initRoyaume, montrerUI, recevoirInit, recevoirEco, recevoirEtat, recevoirEvt, recevoirChat, avancer, listeDessin, dessinerGrille, dessinerFantome, dessinerTrace, dessinerNuit, sourcesVue, nuitForce, miniCarte, niveauDonjon, traceActif } from './royaume.js';
+import { initRoyaume, montrerUI, recevoirInit, recevoirEco, recevoirEtat, recevoirEvt, recevoirChat, avancer, listeDessin, dessinerGrille, dessinerFantome, dessinerTrace, dessinerFleches, dessinerNuit, sourcesVue, nuitForce, miniCarte, niveauDonjon, traceActif } from './royaume.js';
 import { repousseMurs } from './regles.js';
 
 const Q = new URLSearchParams(location.search);
@@ -79,7 +79,7 @@ document.body.appendChild(hud);
 const mini = document.createElement('canvas'); mini.id = 'dmini'; mini.width = 340; mini.height = 220; mini.className = 'hidden';
 document.body.appendChild(mini);
 
-const choix = { nom: memo.get('nom', ''), heros: memo.get('heros', 'prince'), taille: 'moyenne', brouillard: true, pillards: false };
+const choix = { nom: memo.get('nom', ''), heros: memo.get('heros', 'prince'), taille: 'moyenne', brouillard: true, pillards: true };
 
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
@@ -145,7 +145,7 @@ function ecranCreer() {
   box.appendChild(grilleHeros());
   box.appendChild(pills('Taille de la carte', Object.entries(TAILLES).map(([k, v]) => [k, v.nom]), 'taille'));
   box.appendChild(pills('Brouillard de guerre', [[true, 'Oui'], [false, 'Non']], 'brouillard'));
-  box.appendChild(pills('Pillards autour des filons', [[false, 'Non'], [true, 'Oui (bientôt)']], 'pillards'));
+  box.appendChild(pills('Pillards (gardent les filons, raids certaines nuits)', [[false, 'Non'], [true, 'Oui']], 'pillards'));
   const err = document.createElement('div'); err.className = 'err'; box.appendChild(err);
   box.appendChild(bouton(LOCAL ? 'Lancer contre le bot' : 'Créer la partie', () => { connecter(nouveauCode(), { creer: true }); }));
   box.appendChild(document.createElement('br'));
@@ -290,11 +290,13 @@ function recevoir(m) {
     majJoueurs();
     return;
   }
-  if (m.t === 'e') { appliquerEtat(m.j, false); recevoirEtat(m); return; }
+  if (m.t === 'e') { appliquerEtat(m.j, false); recevoirEtat(m); if (m.fin && !D.fin) finDuel(m.fin); return; }
   if (m.t === 'eco') { recevoirEco(m); return; }
   if (m.t === 'evt') { recevoirEvt(m); return; }
   if (m.t === 'chat') { recevoirChat(m); return; }
   if (m.t === 'msg') { toast(m.txt, 2.4); return; }
+  // les événements de partie arrivent avec leur propre type ({ t: 'evt', ...e } : le type de l'événement l'emporte)
+  recevoirEvt(m);
 }
 
 function appliquerEtat(j, force) {
@@ -304,7 +306,7 @@ function appliquerEtat(j, force) {
     if (!H) H = D.h[i] = { x: s[0], y: s[1], dir: s[2], bouge: !!s[3], animT: 0, ix: 0, iy: 0 };
     const now = performance.now(), dts = H.t0 ? (now - H.t0) / 1000 : 0;
     if (dts > .03 && dts < .6 && H.sx != null) { H.vx = (s[0] - H.sx) / dts; H.vy = (s[1] - H.sy) / dts; }
-    H.t0 = now; H.sx = s[0]; H.sy = s[1]; H.sdir = s[2]; H.sbouge = s[3] === 1; H.travail = s[3] === 2; H.charge = { bois: s[4] | 0, pierre: s[5] | 0, or: s[6] | 0 };
+    H.t0 = now; H.sx = s[0]; H.sy = s[1]; H.sdir = s[2]; H.sbouge = s[3] === 1; H.travail = s[3] === 2; H.charge = { bois: s[4] | 0, pierre: s[5] | 0, or: s[6] | 0 }; H.pv = s[7] == null ? 100 : s[7]; H.mort = s[8] | 0; H.drapeau = s[9] >= 0 ? { x: s[9], y: s[10] } : null;
     if (force) { H.x = s[0]; H.y = s[1]; H.dir = s[2]; }
   });
 }
@@ -395,7 +397,8 @@ function image(dt) {
   const me = D.h[D.vous];
   // mon héros : je l'anime tout de suite (prédiction), le serveur reste l'arbitre
   const v = inputVec();
-  if (me) {
+  if (me && me.mort) { me.x = me.sx; me.y = me.sy; me.bouge = false; me.animT += dt; }
+  else if (me) {
     me.ix = v.x; me.iy = v.y;
     pasHeros(me, dt, D.grille, D.carte);
     if (D.S) repousseMurs(D.S, me, D.vous);
@@ -433,6 +436,8 @@ function dessinerHeros(H, p, moi) {
   ctx.save(); ctx.globalAlpha = .55; ctx.strokeStyle = HEROS[p.heros].couleur; ctx.lineWidth = 6;
   ctx.beginPath(); ctx.ellipse(H.x, H.y + 2, 34, 13, 0, 0, 7); ctx.stroke(); ctx.restore();
   shadow(H.x, H.y, 44);
+  if (H.mort) { ctx.save(); ctx.globalAlpha = .35; drawCell(sheet, 0, 0, H.x, H.y, 1.02); ctx.restore(); if (moi) { ctx.font = 'bold 22px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#231A36'; ctx.fillStyle = '#FFE2A8'; const t = 'Tu te relèves dans ' + H.mort + ' s'; ctx.strokeText(t, H.x, H.y - 150); ctx.fillText(t, H.x, H.y - 150); } return; }
+  if (H.pv != null && H.pv < 100) bar(H.x, H.y - 138, 64, H.pv / 100, H.pv < 35 ? '#E8573E' : '#7BC86C');
   const b = 'duel/heros-' + p.heros + '-b';
   if (H.travail && !H.bouge && IMG[b] && IMG[b].width) drawCell(b, H.sdir || 0, [3, 4, 4, 5][Math.floor(H.animT * 7) % 4], H.x, H.y, 1.02);
   else drawCell(sheet, H.dir || 0, fr, H.x, H.y, 1.02);
@@ -502,6 +507,17 @@ function sonsDuel(dt, me) {
   }
 }
 
+// ---------------------------------------------------------------- fin de partie
+function finDuel(f) {
+  D.fin = f; const gagne = f.gagnant === D.vous, adv = D.joueurs[1 - D.vous];
+  const o = document.createElement('div'); o.id = 'dfin';
+  o.style.cssText = 'position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(20,14,34,.72)';
+  o.innerHTML = `<div style="background:#2E2448;border-radius:22px;padding:24px 22px;max-width:340px;text-align:center;color:#F7EFDF;box-shadow:0 12px 40px rgba(0,0,0,.6)"><h2 style="margin:0 0 8px;font-size:30px;color:${gagne ? '#FFE2A8' : '#FF9C8A'}">${gagne ? 'Victoire !' : 'Défaite…'}</h2><p style="margin:0 0 16px;font-size:16px">${gagne ? 'Le donjon de ' + (adv ? adv.nom : 'ton adversaire') + ' est tombé. La vallée est à toi.' : 'Ton donjon est tombé. ' + (adv ? adv.nom : 'Ton adversaire') + ' règne sur la vallée.'}</p><button class="btn" id="dfinok">Retour à l'accueil</button></div>`;
+  document.body.appendChild(o);
+  document.getElementById('dfinok').onclick = () => { o.remove(); location.href = location.pathname + (LOCAL ? '?bot' : '?duel'); };
+  if (typeof musicNow === 'function') musicNow(gagne ? 'victoire' : 'defaite');
+}
+
 function dessiner() {
   const me = D.h[D.vous];
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = '#1b4d48'; ctx.fillRect(0, 0, VW, VH);
@@ -529,6 +545,7 @@ function dessiner() {
   L.sort((a, b) => a[0] - b[0]); L.forEach(f => f[1]());
   dessinerFantome();
   dessinerTrace();
+  dessinerFleches();
   G.fx.forEach(f => { ctx.save(); ctx.globalAlpha = 1 - f.t / f.d; ctx.fillStyle = f.c; ctx.translate(f.x, f.y); ctx.fillRect(-f.r / 2, -f.r / 2, f.r, f.r * .7); ctx.restore(); });
   // mon héros reste visible en transparence derrière les arbres
   if (me && D.joueurs[D.vous]) { ctx.save(); ctx.globalAlpha = .28; const s = feuille(D.joueurs[D.vous].heros, D.vous); drawCell(s, me.dir || 0, me.bouge ? [1, 2, 3, 4, 5, 6][Math.floor(me.animT * 12) % 6] : 0, me.x, me.y, 1.02); ctx.restore(); }

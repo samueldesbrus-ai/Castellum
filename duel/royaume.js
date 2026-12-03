@@ -1,5 +1,6 @@
 // Ex Ruinis — duel, étape 2 côté navigateur : ressources, villageois, construction sur hexagones, jour et nuit.
 import { HEROS } from './monde.js';
+import { UNITES, TYPES_U, armee, armeeMax, coutU } from './combat.js';
 import { BAT, CONSTRUCTIBLES, STOCK, CYCLE, JOUR, NUIT, VIL_COUT, hexVersMonde, mondeVersHex, coinsHex, cases, centreBat, placementOk, coutPour, peutPayer, capacite, population, impotDe, donjonDe, phaseDuJour, grilleAvecBat, DIRS, MUR, coteCanon, cleCote, bouts, coteLibre, portesAuto, coutMurs, mursDepuis, indexMurs, vueBat, nomBat, RENFORT } from './regles.js';
 
 let D = null, envoyer = null;
@@ -54,7 +55,7 @@ const mk = (html, id, cls) => { const e = document.createElement('div'); if (id)
 const rhud = mk('', 'rhud');
 const rjour = mk('', 'rjour', 'chip');
 const robj = mk('', 'robj', 'chip');
-const rbar = mk('<button class="btn" id="rcons">🔨 Construire</button><button class="btn sec" id="rvil">👥 Villageois</button><button class="btn sec" id="rmsg" aria-label="Discuter">💬</button>', 'rbar');
+const rbar = mk('<button class="btn" id="rcons">🔨 Construire</button><button class="btn sec" id="rvil">👥 Villageois</button><button class="btn sec" id="rdrap" aria-label="Drapeau">🚩</button><button class="btn sec" id="rmsg" aria-label="Discuter">💬</button>', 'rbar');
 const rchat = mk('', 'rchat'), rchatin = mk('', 'rchatin');
 const panel = mk('', null, 'rpanel');
 const rplace = mk('', 'rplace');
@@ -75,6 +76,11 @@ const charge = n => { if (IMG[n]) return; const i = new Image(); i.onload = () =
 export function initRoyaume(etat, envoi) {
   D = etat; envoyer = envoi;
   document.getElementById('rmsg').onclick = () => (rchatin.classList.contains('hidden') ? ouvrirChat() : fermerChat());
+  document.getElementById('rdrap').onclick = () => {
+    const me = D.h[D.vous];
+    if (me && me.drapeau) { envoyer({ t: 'drapeau', rappel: true }); toast('Ton armée revient vers toi', 2); return; }
+    D.drapeauMode = !D.drapeauMode; toast(D.drapeauMode ? 'Touche la carte : ton armée y marchera et attaquera tout ce qu\'elle trouve' : 'Drapeau annulé', 2.6);
+  };
   // tracé des palissades au doigt
   cv0().addEventListener('pointerdown', e => { if (!D.trace) return; const w = ecranVersMonde(e.clientX, e.clientY); D.trace.doigt = true; traceVers(w, true); });
   addEventListener('pointermove', e => { if (!D.trace || !D.trace.doigt) return; traceVers(ecranVersMonde(e.clientX, e.clientY), false); });
@@ -114,12 +120,31 @@ export function recevoirInit(m) {
   D.tt = m.tt || 0;
 }
 export function recevoirEco(m) { if (!D.S) return; applique(D.S, m); noeuds(m.n || []); majHud(); if (D.ui) rafraichirPanel(); }
-export function recevoirEtat(m) { if (m.v) villageois(m.v, false); if (m.tt != null) D.tt = m.tt; }
+export function recevoirEtat(m) { if (m.v) villageois(m.v, false); if (m.u) unites(m.u); if (m.tt != null) D.tt = m.tt; }
+function unites(L) {
+  D.uni = D.uni || new Map(); const vus = new Set(), now = performance.now();
+  for (const [id, j, ty, x, y, dir, pv, etat] of L) {
+    vus.add(id); let u = D.uni.get(id);
+    if (!u) { u = { id, j, type: TYPES_U[ty], x, y, animT: Math.random() * 2 }; D.uni.set(id, u); }
+    const dts = u.t0 ? (now - u.t0) / 1000 : 0; if (dts > .03 && dts < .6 && u.sx != null) { u.vx = (x - u.sx) / dts; u.vy = (y - u.sy) / dts; }
+    u.t0 = now; u.sx = x; u.sy = y; u.dir = dir; u.pv = pv; u.etat = etat;
+  }
+  for (const id of [...D.uni.keys()]) if (!vus.has(id)) D.uni.delete(id);
+}
 export function recevoirEvt(m) {
   const mien = m.j === D.vous;
   if (m.t === 'impot' && mien) { toast('L\'aube se lève : +' + m.n + ' or d\'impôt', 2.6); if (typeof snd === 'function') snd('bourse', .6); }
   if (m.t === 'fini' && mien && typeof snd === 'function') snd('construit', .6);
   if (m.t === 'fini' && mien) toast(BAT[m.type].nom + (m.niv > 1 ? ' niveau ' + m.niv : '') + ' terminé' + (BAT[m.type].nom.endsWith('e') && m.type !== 'atelier' ? 'e' : ''), 2.2);
+  const snd2 = (k, v, x, y) => { if (typeof snd === 'function') snd(k, v, x, y); };
+  if (m.t === 'tir') { (D.fleches || (D.fleches = [])).push({ a: m.a, b: m.b, t: 0 }); snd2('arc', .25, m.a[0], m.a[1]); return; }
+  if (m.t === 'soldat' && mien) { toast(UNITES[m.type].nom + ' prêt : il suit ton héros', 1.8); snd2('epee', .4); }
+  if (m.t === 'herosTombe') { toast(mien ? 'Ton héros est tombé ! Il se relève au donjon dans 10 s' : 'Le héros adverse est tombé !', 2.6); snd2('mort', .6); }
+  if (m.t === 'herosRevient' && mien) toast('Ton héros se relève', 1.6);
+  if (m.t === 'batTombe') toast(mien ? 'Un de tes bâtiments est détruit !' : 'Bâtiment ennemi détruit !', 2);
+  if (m.t === 'murTombe') { snd2('palissade', .5, m.x, m.y); if (mien) toast('Une brèche dans ta palissade !', 2); }
+  if (m.t === 'raid' && mien) { toast('Des pillards approchent de ton royaume !', 3); snd2('cor-ennemi', .7); }
+  if (m.t === 'butin' && mien) snd2('piece', .4, m.x, m.y);
   if (m.t === 'coffre' && D.S) { (D.S.coffres || (D.S.coffres = []))[m.i] = m.j + 1; if (mien) { toast('Coffre trouvé : +' + m.n + ' or', 2.2); if (typeof snd === 'function') snd('bourse', .7); } }
   if (m.t === 'vil' && mien) { toast('Un nouveau villageois rejoint ton royaume', 2.2); if (typeof snd === 'function') snd('niveau', .35); }
   if (m.t === 'murs' && mien) { toast('Palissade terminée : tes gens passent par les portes', 2.4); if (typeof snd === 'function') snd('palissade', .5); }
@@ -183,10 +208,12 @@ const OBJ = [
   ['Trouve un coffre d\'or sur la carte', 'Des coffres attendent loin de ton camp : marche dessus pour les ouvrir.', () => (D.S.coffres || []).some(x => x === D.vous + 1)],
   ['Entoure ton village d\'une palissade', '« Construire » → « Palissade », puis glisse le doigt de coin en coin.', () => (D.S.murs || []).filter(w => w.j === D.vous && w.niv >= 1).length >= 10],
   ['Bâtis une tour d\'archers', 'Une tour de guet voit loin ; améliorée, elle reçoit un archer.', () => mes('tour').some(b => b.niv >= 2)],
-  ['Donjon au niveau 3 : le château', 'Le royaume le plus fort sera prêt quand le combat arrivera.', () => { const d = donjonDe(D.S, D.vous); return d && d.niv >= 3; }],
+  ['Construis une caserne', 'Elle forme lanciers et archers. Ton armée suit ton héros.', () => mes('caserne').some(b => b.niv >= 1)],
+  ['Lève une armée de 5 soldats', 'Touche la caserne pour former des soldats. Le niveau du donjon fixe la taille de l\'armée.', () => [...(D.uni || new Map()).values()].filter(u => u.j === D.vous).length >= 5],
+  ['Prends le donjon adverse', 'Touche 🚩 puis le donjon ennemi : ton armée y marche, casse les murs et attaque. Le donjon tombé, tu as gagné.', () => false],
 ];
 function aideBut() {
-  ouvrirPanel(`<h3>Le but du duel</h3><p>Deux seigneurs, une vallée. Bâtis un royaume plus fort que celui d'en face : villageois, bâtiments, remparts, tours.</p><p><b>Bientôt</b> : lever une armée et prendre le donjon adverse. Le combat arrive dans la prochaine mise à jour.</p><p><b>En attendant</b>, suis les objectifs en haut à gauche : ils montrent quoi faire, dans l'ordre. Touche-les pour un conseil.</p><div class="act"><button class="btn" id="rbut">C'est parti</button></div>`, 'aide');
+  ouvrirPanel(`<h3>Le but du duel</h3><p>Deux seigneurs, une vallée. Bâtis un royaume plus fort que celui d'en face : villageois, bâtiments, remparts, tours.</p><p><b>Pour gagner</b> : lever une armée à la caserne et prendre le donjon adverse. Gare aux pillards qui gardent les filons et attaquent certaines nuits.</p><p><b>En attendant</b>, suis les objectifs en haut à gauche : ils montrent quoi faire, dans l'ordre. Touche-les pour un conseil.</p><div class="act"><button class="btn" id="rbut">C'est parti</button></div>`, 'aide');
   document.getElementById('rbut').onclick = () => { try { localStorage.setItem('exr-duel-but', '1'); } catch (e) {} fermerPanel(); };
 }
 function majObjectif() {
@@ -194,7 +221,7 @@ function majObjectif() {
   let i = OBJ.findIndex(o => !o[2]());
   if (D.objI != null && i > D.objI) { toast('Objectif atteint : ' + OBJ[D.objI][0], 2.4); if (typeof snd === 'function') snd('decouverte', .5); }
   D.objI = i;
-  const txt = i < 0 ? '🎯 Royaume prêt. Le combat arrive bientôt !' : `🎯 ${OBJ[i][0]} (${i + 1}/${OBJ.length})`;
+  const txt = i < 0 ? '🎯 À l\'assaut !' : `🎯 ${OBJ[i][0]} (${i + 1}/${OBJ.length})`;
   if (robj.textContent !== txt) robj.textContent = txt;
 }
 robj.onclick = () => { const i = D.objI; if (i == null || i < 0) aideBut(); else toast(OBJ[i][1], 4); };
@@ -303,11 +330,18 @@ function menuBatiment(id) {
     if (bloque) h += '<p>Améliore d\'abord ton donjon pour aller plus haut.</p>';
   } else h += '<p>Niveau maximum.</p>';
   if (b.type === 'donjon') h += `<div class="act"><button class="btn sec" id="rbvil">👥 Villageois</button></div>`;
-  if (b.type === 'tour' && b.niv >= 2 && (b.arch || 1) < 2) h += `<div class="act"><button class="btn sec" id="rrenf" ${peutPayer(r, RENFORT) ? '' : 'disabled'}>🏹 Poster un 2e archer en renfort ${coutHtml(RENFORT, r)}</button></div><p style="opacity:.7">Les archers tireront quand le combat arrivera.</p>`;
+  if (b.type === 'caserne' && b.niv >= 1) {
+    const max = armeeMax(D.S, D.vous);
+    h += `<p>Armée : ${[...(D.uni || new Map()).values()].filter(u => u.j === D.vous).length} soldats (maximum ${max}, plus avec le donjon).</p><div class="act">`;
+    for (const t of ['lancier', 'archer']) { const U = UNITES[t], c = coutU(t), ok = !U.niv || b.niv >= U.niv; h += `<button class="btn" data-u="${t}" ${ok && peutPayer(r, c) ? '' : 'disabled'}>${U.nom} ${coutHtml(c, r)}</button>`; }
+    h += '</div>' + (b.niv < 2 ? '<p>Archers : caserne niveau 2.</p>' : '') + '<p>Ton armée suit ton héros. Avec 🚩, plante un drapeau : elle y marche et attaque. Touche 🚩 encore pour la rappeler.</p>';
+  }
+  if (b.type === 'tour' && b.niv >= 2 && (b.arch || 1) < 2) h += `<div class="act"><button class="btn sec" id="rrenf" ${peutPayer(r, RENFORT) ? '' : 'disabled'}>🏹 Poster un 2e archer en renfort ${coutHtml(RENFORT, r)}</button></div>`;
   ouvrirPanel(h, 'bat');
   const a = document.getElementById('ramel'); if (a) a.onclick = () => envoyer({ t: 'amel', id: b.id });
   const v = document.getElementById('rbvil'); if (v) v.onclick = () => menuVillageois();
   const rf = document.getElementById('rrenf'); if (rf) rf.onclick = () => envoyer({ t: 'renfort', id: b.id });
+  panel.querySelectorAll('[data-u]').forEach(x => x.onclick = () => envoyer({ t: 'recrue', type: x.dataset.u }));
 }
 
 // ---------------------------------------------------------------- placement sur les hexagones
@@ -383,6 +417,7 @@ function ecranVersMonde(sx, sy) { const z = ZOOM * .92; return { x: cam.x + (sx 
 function toucher(sx, sy) {
   const w = ecranVersMonde(sx, sy);
   if (D.trace) return;
+  if (D.drapeauMode) { D.drapeauMode = false; envoyer({ t: 'drapeau', x: Math.round(w.x), y: Math.round(w.y) }); toast('Drapeau planté : ton armée y marche', 2); if (typeof snd === 'function') snd('c-cor', .5); return; }
   if (D.place) { const h = mondeVersHex(w.x, w.y); D.place.q = h.q; D.place.r = h.r; majPlacement(); return; }
   // un bâtiment sous le doigt ?
   const h = mondeVersHex(w.x, w.y + 40);
@@ -424,6 +459,13 @@ export function avancer(dt) {
     if (Math.hypot(tx - v.x, ty - v.y) > 400) { v.x = tx; v.y = ty; }
     const k = Math.min(1, dt * 12); v.x += (tx - v.x) * k; v.y += (ty - v.y) * k; v.animT += dt;
   }
+  if (D.uni) for (const u of D.uni.values()) {
+    const age = Math.min(.25, (performance.now() - (u.t0 || 0)) / 1000), mv = u.etat === 1;
+    const tx = u.sx + (mv ? (u.vx || 0) * age : 0), ty = u.sy + (mv ? (u.vy || 0) * age : 0);
+    if (Math.hypot(tx - u.x, ty - u.y) > 400) { u.x = tx; u.y = ty; }
+    const k = Math.min(1, dt * 12); u.x += (tx - u.x) * k; u.y += (ty - u.y) * k; u.animT += dt;
+  }
+  if (D.fleches) { D.fleches.forEach(f => f.t += dt / .35); D.fleches = D.fleches.filter(f => f.t < 1); }
   for (const o of D.arbres) if (o.shake > 0) o.shake -= dt;
   for (const o of D.rochers) if (o.shake > 0) o.shake -= dt;
   for (const o of D.filons) if (o.shake > 0) o.shake -= dt;
@@ -532,8 +574,31 @@ export function dessinerTrace() {
   ctx.restore();
 }
 
+function dessinerUnite(u) {
+  const p = D.joueurs[u.j], teinte = p ? HEROS[p.heros].teinte : null;
+  const sh = u.type === 'pillard' ? 'sergent' : 'duel/troupe-' + u.type + '-' + (teinte || 'rouge');
+  if (!IMG[sh]) charge(sh);
+  shadow(u.x, u.y, 36);
+  if (u.j >= 0) { ctx.save(); ctx.globalAlpha = .5; ctx.strokeStyle = HEROS[p.heros].couleur; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(u.x, u.y + 2, 20, 8, 0, 0, 7); ctx.stroke(); ctx.restore(); }
+  const fr = u.etat === 1 ? [1, 2, 3, 4, 5, 6][Math.floor(u.animT * 12) % 6] : 0, lunge = u.etat === 2 ? Math.max(0, Math.sin(u.animT * 9)) * 6 : 0;
+  drawCell(sh, u.dir || 0, fr, u.x, u.y - lunge, u.type === 'pillard' ? .78 : .74);
+  if (u.pv < 100) bar(u.x, u.y - 92, 40, u.pv / 100, u.j === D.vous ? '#7BC86C' : '#E8573E');
+}
+export function dessinerFleches() {
+  if (!D || !D.fleches) return;
+  ctx.save(); ctx.strokeStyle = '#3A2A1A'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  for (const f of D.fleches) {
+    const t = f.t, x = f.a[0] + (f.b[0] - f.a[0]) * t, y = f.a[1] + (f.b[1] - f.a[1]) * t - Math.sin(t * Math.PI) * 60;
+    const ang = Math.atan2(f.b[1] - f.a[1] - Math.cos(t * Math.PI) * 60 * Math.PI, f.b[0] - f.a[0]);
+    ctx.beginPath(); ctx.moveTo(x - Math.cos(ang) * 14, y - Math.sin(ang) * 14); ctx.lineTo(x + Math.cos(ang) * 14, y + Math.sin(ang) * 14); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function listeDessin(L, vis, voit) {
   if (!D.S) return;
+  if (D.uni) for (const u of D.uni.values()) { if (!vis(u.x, u.y)) continue; if (u.j !== D.vous && !voit(u.x, u.y)) continue; L.push([u.y, () => dessinerUnite(u)]); }
+  const me = D.h[D.vous]; if (me && me.drapeau && vis(me.drapeau.x, me.drapeau.y)) { const f = me.drapeau, n = 'duel/banniere-' + D.joueurs[D.vous].heros; L.push([f.y, () => { shadow(f.x, f.y, 30); if (IMG[n] && IMG[n].width) drawStatic(n, f.x, f.y + 4, 70); }]); }
   for (const w of D.S.murs || []) {
     const mx = (w.a.x + w.b.x) / 2, my = (w.a.y + w.b.y) / 2; if (!vis(mx, my)) continue;
     if (w.j !== D.vous && !voit(mx, my)) continue;

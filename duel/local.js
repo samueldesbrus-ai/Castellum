@@ -2,6 +2,7 @@
 // Mêmes messages que le serveur Cloudflare, pour tester tout le duel sans connexion.
 import { genCarte, pasHeros, heroDepart, reglagesPropres, HEROS, ORDRE_HEROS, VERSION } from './monde.js';
 import { initEco, pasEco, commande, grilleAvecBat, vilCompact, ecoCompact, STOCK, BAT, CONSTRUCTIBLES, coutPour, peutPayer, placementOk, mondeVersHex, hexVersMonde, centreBat, donjonDe, capacite, population, repousseMurs, coteLibre, DIRS, MUR } from './regles.js';
+import { initCombat, pasCombat, commandeCombat, uniCompact } from './combat.js';
 
 const NOMS_BOT = { prince: 'Prince Aldric', chasseresse: 'Dame Ysolde', chevalier: 'Sire Gauvain', duchesse: 'Duchesse Mahaut' };
 
@@ -23,7 +24,7 @@ class SalleLocale {
     this.boucle = setInterval(() => this.pas(), 50);
   }
   liste() { return this.s.joueurs.map(j => ({ heros: j.heros, nom: j.nom + (j.bot ? ' (bot)' : ''), enLigne: true })); }
-  etat() { return this.s.joueurs.map(J => [Math.round(J.x), Math.round(J.y), J.dir | 0, J.bouge ? 1 : J.travail ? 2 : 0, ...(J.charge ? [J.charge.bois, J.charge.pierre, J.charge.or] : [0, 0, 0])]); }
+  etat() { return this.s.joueurs.map(J => [Math.round(J.x), Math.round(J.y), J.dir | 0, J.bouge ? 1 : J.travail ? 2 : 0, ...(J.charge ? [J.charge.bois, J.charge.pierre, J.charge.or] : [0, 0, 0]), Math.round((J.pv == null ? 1 : J.pv / J.pvMax) * 100), Math.ceil(J.mort || 0), J.drapeau ? Math.round(J.drapeau.x) : -1, J.drapeau ? Math.round(J.drapeau.y) : -1]); }
   envoi(o) { const s = JSON.stringify(o); setTimeout(() => { if (this.ws.onmessage) this.ws.onmessage({ data: s }); }, 0); }
   envoieEco() { const S = this.s; this.envoi({ t: 'eco', ...ecoCompact(S), n: S.change || [] }); S.change = []; }
 
@@ -37,8 +38,8 @@ class SalleLocale {
       const R = ['Bien joué !', 'Ha ! Mes murs tiendront.', 'Tu ne passeras pas.', 'On verra à l\'aube…', 'Joli royaume.', 'Mes archers t\'attendent.'];
       setTimeout(() => this.envoi({ t: 'chat', j: 1, txt: R[Math.floor(Math.random() * R.length)] }), 1500 + Math.random() * 2500);
     }
-    else if (['cons', 'amel', 'form', 'rep', 'mur', 'renfort'].includes(m.t)) {
-      const err = commande(this.s, this.carte, 0, J.heros, m);
+    else if (['cons', 'amel', 'form', 'rep', 'mur', 'renfort', 'recrue', 'drapeau'].includes(m.t)) {
+      const err = ['recrue', 'drapeau'].includes(m.t) ? commandeCombat(this.s, this.carte, 0, J.heros, m) : commande(this.s, this.carte, 0, J.heros, m);
       if (err) this.envoi({ t: 'msg', txt: err });
       else { if (m.t === 'cons') this.grille = grilleAvecBat(this.s, this.carte); this.envoieEco(); }
     }
@@ -51,9 +52,12 @@ class SalleLocale {
     S.joueurs.forEach((J, i) => { pasHeros(J, dt, this.grille, this.carte); repousseMurs(S, J, i); });
     const evts = [];
     pasEco(S, this.carte, this.grille, dt, S.joueurs.map(J => J.heros), evts);
+    if (!S.unites) initCombat(S, this.carte, S.reglages);
+    pasCombat(S, this.carte, this.grille, dt, S.joueurs.map(J => J.heros), evts);
+    if (S.batChange) { S.batChange = false; this.grille = grilleAvecBat(S, this.carte); this.envoieEco(); }
     for (const e of evts) this.envoi({ t: 'evt', ...e });
     this.n++;
-    if (this.n % 2 === 0) this.envoi({ t: 'e', tt: Math.round(S.t * 1000) / 1000, j: this.etat(), v: vilCompact(S) });
+    if (this.n % 2 === 0) this.envoi({ t: 'e', tt: Math.round(S.t * 1000) / 1000, j: this.etat(), v: vilCompact(S), u: uniCompact(S), fin: S.fin || null });
     if (this.n % 5 === 0) this.envoieEco();
   }
 
@@ -83,6 +87,16 @@ class SalleLocale {
     if (a('atelier').length === 0 && peutPayer(res, coutPour('atelier', 0, h))) { essai('atelier', this.proche(this.carte.arbres, S.noeuds.a)); return; }
     if (pop >= cap && a('maison').filter(b => b.niv === 0).length === 0 && peutPayer(res, coutPour('maison', 0, h))) { essai('maison', centreBat(dj)); return; }
     if (a('carriere').length === 0 && n >= 3 && peutPayer(res, coutPour('carriere', 0, h))) { essai('carriere', this.proche(this.carte.rochers, S.noeuds.r)); return; }
+    // armée : une caserne, des soldats, puis l'assaut quand elle est assez nombreuse
+    const arm = (S.unites || []).filter(u => u.j === j), adv = this.carte.camps[0];
+    if (a('caserne').length === 0 && a('carriere').length && peutPayer(res, coutPour('caserne', 0, h))) { essai('caserne', centreBat(dj)); return; }
+    const cas = a('caserne').find(b => b.niv >= 1);
+    if (cas && cas.niv < 2 && cas.ch == null && dj.niv >= 2 && peutPayer(res, coutPour('caserne', 1, h))) { commande(S, this.carte, j, h, { t: 'amel', id: cas.id }); return; }
+    if (cas && S.formU && S.formU[j].length < 2 && res.or >= 22) { const t = cas.niv >= 2 && Math.random() < .45 ? 'archer' : 'lancier'; if (!commandeCombat(S, this.carte, j, h, { t: 'recrue', type: t })) return; }
+    const menace = (S.unites || []).find(u => u.j !== j && Math.hypot(u.x - centreBat(dj).x, u.y - centreBat(dj).y) < 900);
+    if (menace) commandeCombat(S, this.carte, j, h, { t: 'drapeau', x: menace.x, y: menace.y });
+    else if (arm.length >= 6 + Math.floor(S.t / 600)) commandeCombat(S, this.carte, j, h, { t: 'drapeau', x: adv.x, y: adv.y + 60 });
+    else if (arm.length <= 2 && J.drapeau) commandeCombat(S, this.carte, j, h, { t: 'drapeau', rappel: true });
     if (a('tour').length === 0 && n >= 4 && peutPayer(res, coutPour('tour', 0, h))) { const c = centreBat(dj), e = this.carte.camps[0]; essai('tour', { x: c.x + (e.x - c.x) * .18, y: c.y + (e.y - c.y) * .18 }); return; }
     if (!(S.murs || []).some(w => w.j === j) && res.bois > 190 && dj.niv >= 1 && a('maison').length >= 2) { const L = this.anneau(); if (L.length) commande(S, this.carte, j, h, { t: 'mur', cotes: L }); return; }
     const tr = a('tour').find(b => b.niv >= 1 && b.niv < dj.niv && b.ch == null && peutPayer(res, coutPour('tour', b.niv, h)));

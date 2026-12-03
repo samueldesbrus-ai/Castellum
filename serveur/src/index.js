@@ -3,6 +3,7 @@
 // la partie elle-même : si un joueur ferme l'appli, son royaume continue d'exister.
 import { genCarte, pasHeros, heroDepart, reglagesPropres, codeValide, HEROS, VERSION } from '../../duel/monde.js';
 import { initEco, pasEco, commande, grilleAvecBat, vilCompact, ecoCompact, STOCK, indexMurs, repousseMurs } from '../../duel/regles.js';
+import { initCombat, pasCombat, commandeCombat, uniCompact } from '../../duel/combat.js';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,OPTIONS', 'Access-Control-Allow-Headers': '*' };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -111,8 +112,8 @@ export class Salle {
     } else if (m.t === 'chat') {
       const txt = String(m.txt || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 120), now = Date.now();
       if (txt && now - (J.chatT || 0) > 1200) { J.chatT = now; this.diffuse({ t: 'chat', j: idx, txt }); }
-    } else if (['cons', 'amel', 'form', 'rep', 'mur', 'renfort'].includes(m.t)) {
-      const err = commande(this.s, this.carte, idx, J.heros, m);
+    } else if (['cons', 'amel', 'form', 'rep', 'mur', 'renfort', 'recrue', 'drapeau'].includes(m.t)) {
+      const err = ['recrue', 'drapeau'].includes(m.t) ? commandeCombat(this.s, this.carte, idx, J.heros, m) : commande(this.s, this.carte, idx, J.heros, m);
       if (err) ws.send(JSON.stringify({ t: 'msg', txt: err }));
       else {
         if (m.t === 'cons') this.grille = grilleAvecBat(this.s, this.carte);
@@ -146,10 +147,13 @@ export class Salle {
       S.joueurs.forEach((J, i) => { pasHeros(J, dt, this.grille, this.carte); repousseMurs(S, J, i); });
       const evts = [];
       pasEco(S, this.carte, this.grille, dt, S.joueurs.map(J => J.heros), evts);
+      if (!S.unites) initCombat(S, this.carte, S.reglages);
+      pasCombat(S, this.carte, this.grille, dt, S.joueurs.map(J => J.heros), evts);
+      if (S.batChange) { S.batChange = false; this.grille = grilleAvecBat(S, this.carte); this.envoieEco(); }
       for (const e of evts) this.diffuse({ t: 'evt', ...e });
     }
     this.n++;
-    if (this.n % DIFFUSION === 0) this.diffuse({ t: 'e', tt: Math.round(S.t * 1000) / 1000, j: this.etat(), v: vilCompact(S) });
+    if (this.n % DIFFUSION === 0) this.diffuse({ t: 'e', tt: Math.round(S.t * 1000) / 1000, j: this.etat(), v: vilCompact(S), u: uniCompact(S), fin: S.fin || null });
     if (this.n % 5 === 0) this.envoieEco();
     if (this.n % 200 === 0) this.sauve();
   }
@@ -158,7 +162,7 @@ export class Salle {
     const S = this.s; this.diffuse({ t: 'eco', ...ecoCompact(S), n: S.change || [] }); S.change = [];
   }
 
-  etat() { return this.s.joueurs.map(J => [Math.round(J.x), Math.round(J.y), J.dir | 0, J.bouge ? 1 : J.travail ? 2 : 0, ...(J.charge ? [J.charge.bois, J.charge.pierre, J.charge.or] : [0, 0, 0])]); }
+  etat() { return this.s.joueurs.map(J => [Math.round(J.x), Math.round(J.y), J.dir | 0, J.bouge ? 1 : J.travail ? 2 : 0, ...(J.charge ? [J.charge.bois, J.charge.pierre, J.charge.or] : [0, 0, 0]), Math.round((J.pv == null ? 1 : J.pv / J.pvMax) * 100), Math.ceil(J.mort || 0), J.drapeau ? Math.round(J.drapeau.x) : -1, J.drapeau ? Math.round(J.drapeau.y) : -1]); }
 
   diffuse(o) { const s = JSON.stringify(o); for (const ws of this.sockets.keys()) { try { ws.send(s); } catch (e) {} } }
 

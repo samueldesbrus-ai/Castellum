@@ -78,7 +78,7 @@ Départ en seigneur : donjon en bois, feu de camp, 2 villageois. Visuels : planc
 ### Étapes
 1. ✅ Serveur, salon, carte partagée, héros, brouillard, mini-carte.
 2. Royaumes : 2a ✅ (villageois, hexagones, chantiers, améliorations, impôt, jour/nuit, récolte du héros) ; 2b ✅ remparts (tracé au doigt, portes auto, calcul de chemin), tour guet → archers → pierre avec archer + renfort, chat, son du duel.
-3. Armées et combat : l'armée suit le héros + drapeau de ralliement ; victoire quand le donjon tombe. Réutiliser le combat du solo.
+3. ✅ Armées et combat (3 déc., 22 h 30) : caserne (lanciers, puis archers au niveau 2), armée qui suit le héros, drapeau 🚩 (elle y marche, casse les murs, attaque), héros qui se bat et se relève au donjon en 10 s, tours d'archers qui tirent, pillards qui gardent les filons et attaquent une nuit sur deux, donjon qui tombe = victoire. Taille de l'armée : 4 + 4 par niveau de donjon.
 4. Brouillard, pillards, atouts des héros.
 5. Équilibrage 45 min avec les testeurs.
 

@@ -48,10 +48,15 @@ export const BAT = {
     nom: 'Tour', forme: [[0, 0]], pv: [160, 260, 420], vue: [1150, 1300, 1450], img: ['bat/tour-1', 'bat/tour-2', 'bat/tour-3'], w: [110, 160, 150],
     noms: ['Tour de guet', 'Tour d\'archers', 'Tour de pierre'],
     niveaux: [{ cout: { bois: 30 }, t: 12 }, { cout: { bois: 40, pierre: 20 }, t: 18, archers: 1 }, { cout: { bois: 30, pierre: 60, or: 10 }, t: 26, archers: 1 }],
-    texte: 'Voit loin dans le brouillard. Au niveau 2, un archer s\'y poste (un second en renfort).',
+    texte: 'Voit loin dans le brouillard. Au niveau 2, un archer s\'y poste et tire (un second en renfort).',
+  },
+  caserne: {
+    nom: 'Caserne', forme: [[0, 0]], pv: [260, 380, 520], vue: 550, img: ['caserne', 'caserne', 'caserne'], w: [230, 245, 260],
+    niveaux: [{ cout: { bois: 60, pierre: 20 }, t: 15 }, { cout: { bois: 60, pierre: 40, or: 20 }, t: 22 }, { cout: { bois: 80, pierre: 80, or: 40 }, t: 30 }],
+    texte: 'Forme les soldats : des lanciers, puis des archers au niveau 2. Ton armée suit ton héros, ou marche vers ton drapeau.',
   },
 };
-export const CONSTRUCTIBLES = ['maison', 'atelier', 'carriere', 'tour'];
+export const CONSTRUCTIBLES = ['maison', 'atelier', 'carriere', 'tour', 'caserne'];
 export const vueBat = b => { const v = BAT[b.type].vue; return Array.isArray(v) ? v[Math.max(0, b.niv - 1)] : v; };
 export const nomBat = b => (BAT[b.type].noms && b.niv ? BAT[b.type].noms[b.niv - 1] : BAT[b.type].nom);
 export const RENFORT = { or: 8 };

@@ -1,7 +1,7 @@
 // Ex Ruinis — duel : règles et carte partagées entre le serveur (Cloudflare) et le navigateur.
 // Tout ce qui est ici doit donner exactement le même résultat des deux côtés : pas de Math.random.
 
-export const VERSION = 6;
+export const VERSION = 7;
 
 export const HEROS = {
   prince:      { nom: 'Le Prince',              couleur: '#3D6FD8', teinte: 'bleu',   atout: 'Bâtisseur : constructions moins chères' },
@@ -17,7 +17,7 @@ export const TAILLES = {
   grande:  { w: 12400, h: 7600, nom: 'Grande' },
 };
 
-export const REGLAGES_DEFAUT = { taille: 'moyenne', brouillard: true, pillards: false };
+export const REGLAGES_DEFAUT = { taille: 'moyenne', brouillard: true, pillards: true };
 
 export function reglagesPropres(r = {}) {
   return {
