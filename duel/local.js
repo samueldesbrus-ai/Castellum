@@ -23,7 +23,7 @@ class SalleLocale {
     this.boucle = setInterval(() => this.pas(), 50);
   }
   liste() { return this.s.joueurs.map(j => ({ heros: j.heros, nom: j.nom + (j.bot ? ' (bot)' : ''), enLigne: true })); }
-  etat() { return this.s.joueurs.map(J => [Math.round(J.x), Math.round(J.y), J.dir | 0, J.bouge ? 1 : 0]); }
+  etat() { return this.s.joueurs.map(J => [Math.round(J.x), Math.round(J.y), J.dir | 0, J.bouge ? 1 : J.travail ? 2 : 0]); }
   envoi(o) { const s = JSON.stringify(o); setTimeout(() => { if (this.ws.onmessage) this.ws.onmessage({ data: s }); }, 0); }
   envoieEco() { const S = this.s; this.envoi({ t: 'eco', ...ecoCompact(S), n: S.change || [] }); S.change = []; }
 

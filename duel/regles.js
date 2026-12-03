@@ -207,6 +207,7 @@ function marche(v, p, arret, dt, grille, carte) {
 }
 
 export function pasEco(S, carte, grille, dt, heros, evts) {
+  recolteHeros(S, carte, dt);
   // jour, nuit, impôt à l'aube
   const cyc = Math.floor(S.t / CYCLE);
   if (cyc > S.cycle) {
@@ -277,6 +278,33 @@ export function pasEco(S, carte, grille, dt, heros, evts) {
       }
     } else { v.etat = 'marche'; v.t = 0; }
   }
+}
+
+// le héros récolte aussi : immobile près d'un arbre, d'un rocher ou d'un filon, il coupe tout seul
+// (un peu plus vite qu'un villageois) et ce qu'il récolte va directement dans les réserves
+const PORTEE = { a: 80, r: 98, f: 104 }, TYPE = { a: 'bois', r: 'pierre', f: 'or' };
+function recolteHeros(S, carte, dt) {
+  S.joueurs.forEach((J, j) => {
+    if (J.bouge) { J.travail = null; J.recT = 0; return; }
+    let best = null, bd = 1e9;
+    for (const k of ['a', 'r', 'f']) {
+      const L = k === 'a' ? carte.arbres : k === 'r' ? carte.rochers : carte.filons, st = S.noeuds[k];
+      for (let i = 0; i < L.length; i++) {
+        if (st[i] <= 0) continue;
+        const d = Math.hypot(L[i].x - J.x, (L[i].y - J.y) * 1.4);
+        if (d < PORTEE[k] && d < bd) { bd = d; best = { k, i, o: L[i] }; }
+      }
+    }
+    if (!best) { J.travail = null; J.recT = 0; return; }
+    const T = TYPE[best.k];
+    if (J.travail !== T) { J.travail = T; J.recT = 0; }
+    J.dir = dirCol(best.o.x - J.x, best.o.y - J.y);
+    J.recT = (J.recT || 0) + dt;
+    if (J.recT >= RECOLTE[T] * .75) {
+      J.recT = 0; S.noeuds[best.k][best.i]--; S.res[j][T]++;
+      (S.change || (S.change = [])).push([best.k, best.i, S.noeuds[best.k][best.i]]);
+    }
+  });
 }
 
 // vue compacte des villageois pour le réseau

@@ -23,7 +23,7 @@ if (!MON_ID) { MON_ID = 'j' + Math.random().toString(36).slice(2, 12); memo.set(
 ORDRE_HEROS.forEach(h => { SHEETS['duel/heros-' + h + '-a'] = 7; SHEETS['duel/heros-' + h + '-b'] = 7; });
 const chargees = {};
 function chargeHeros(h) {
-  return Promise.all(['heros-' + h + '-a', 'banniere-' + h].map(b => {
+  return Promise.all(['heros-' + h + '-a', 'heros-' + h + '-b', 'banniere-' + h].map(b => {
     const n = 'duel/' + b; if (chargees[n]) return chargees[n];
     return chargees[n] = new Promise(r => { const i = new Image(); i.onload = () => { IMG[n] = i; r(); }; i.onerror = r; i.src = 'a/' + n + '.webp'; });
   }));
@@ -297,7 +297,7 @@ function appliquerEtat(j, force) {
   j.forEach((s, i) => {
     let H = D.h[i];
     if (!H) H = D.h[i] = { x: s[0], y: s[1], dir: s[2], bouge: !!s[3], animT: 0, ix: 0, iy: 0 };
-    H.sx = s[0]; H.sy = s[1]; H.sdir = s[2]; H.sbouge = !!s[3];
+    H.sx = s[0]; H.sy = s[1]; H.sdir = s[2]; H.sbouge = s[3] === 1; H.travail = s[3] === 2;
     if (force) { H.x = s[0]; H.y = s[1]; H.dir = s[2]; }
   });
 }
@@ -422,7 +422,9 @@ function dessinerHeros(H, p, moi) {
   ctx.save(); ctx.globalAlpha = .55; ctx.strokeStyle = HEROS[p.heros].couleur; ctx.lineWidth = 6;
   ctx.beginPath(); ctx.ellipse(H.x, H.y + 2, 34, 13, 0, 0, 7); ctx.stroke(); ctx.restore();
   shadow(H.x, H.y, 44);
-  drawCell(sheet, H.dir || 0, fr, H.x, H.y, 1.02);
+  const b = 'duel/heros-' + p.heros + '-b';
+  if (H.travail && !H.bouge && IMG[b] && IMG[b].width) drawCell(b, H.sdir || 0, [3, 4, 4, 5][Math.floor(H.animT * 7) % 4], H.x, H.y, 1.02);
+  else drawCell(sheet, H.dir || 0, fr, H.x, H.y, 1.02);
   ctx.font = 'bold 16px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(35,26,54,.9)'; ctx.fillStyle = HEROS[p.heros].couleur;
   const nom = (p.nom || HEROS[p.heros].nom) + (moi ? '' : p.enLigne ? '' : ' (absent)');
   ctx.strokeText(nom, H.x, H.y + 30); ctx.fillStyle = '#FFF4E0'; ctx.fillText(nom, H.x, H.y + 30);

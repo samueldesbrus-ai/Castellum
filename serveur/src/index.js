@@ -154,7 +154,7 @@ export class Salle {
     const S = this.s; this.diffuse({ t: 'eco', ...ecoCompact(S), n: S.change || [] }); S.change = [];
   }
 
-  etat() { return this.s.joueurs.map(J => [Math.round(J.x), Math.round(J.y), J.dir | 0, J.bouge ? 1 : 0]); }
+  etat() { return this.s.joueurs.map(J => [Math.round(J.x), Math.round(J.y), J.dir | 0, J.bouge ? 1 : J.travail ? 2 : 0]); }
 
   diffuse(o) { const s = JSON.stringify(o); for (const ws of this.sockets.keys()) { try { ws.send(s); } catch (e) {} } }
 
