@@ -542,7 +542,7 @@ function pushOutWalls(u,r,allowGate){
 // ---------- mise à jour ----------
 function update(dt){
   const H=G.hero;G.t+=dt;
-  if((G.fiefT=(G.fiefT||0)+dt)>3){G.fiefT=0;fiefSlots();if(!G.seen.idris&&G.workers.some(w=>w.kind==='idris'))showCard('idris');}
+  if((G.fiefT=(G.fiefT||0)+dt)>3){G.fiefT=0;fiefSlots();for(const t of G.trees){if(t.thorn||t.wood>0)continue;if(t.cutT==null)t.cutT=G.t;else if(G.t-t.cutT>43)t.gone=true;}if(G.trees.some(t=>t.gone)){G.trees=G.trees.filter(t=>!t.gone);buildGrid();}if(!G.seen.idris&&G.workers.some(w=>w.kind==='idris'))showCard('idris');}
   if(toastT>0){toastT-=dt;if(toastT<=0)toastEl.classList.remove('on');}
   // phase jour / nuit
   if(G.phase==='jour'){G.phaseT-=dt;if(G.phaseT<12&&G.enemies.some(e=>e.sally&&!e.dead))G.phaseT=12;if(G.phaseT<=8&&!G.bell){G.bell=true;toast(G.fire.lit?'Le soir tombe : prépare-toi !':'Le soir tombe…');snd('cloche',.6);}if(G.phaseT<=0){G.bell=false;startNight();}}
@@ -971,7 +971,7 @@ function drawSlot(s,layer){
 function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
 function seeThrough(o,w,h){const H=G.hero;return !H.dead&&Math.abs(o.x-H.x)<w*.55&&H.y<o.y-6&&H.y>o.y-h;}
 function drawTree(t){if(t.thorn){if(t.wood<=0){if(!t.hides)drawStatic('ronce-coupee',t.x,t.y,t.w*.6);return;}const sh=t.shake>0?Math.sin(t.shake*60)*.04:0;drawStatic(t.k,t.x,t.y,t.w,{rot:sh});return;}
-  if(t.wood<=0){drawStatic('souche-l',t.x,t.y,t.w*.55);return;}shadow(t.x,t.y,t.w*.7);const sh=t.shake>0?Math.sin(t.shake*60)*.03:0;drawStatic(t.k,t.x,t.y,t.w,{rot:sh,a:seeThrough(t,t.w,t.w*1.25)?.38:1});}
+  if(t.wood<=0){if(t.cutT==null)t.cutT=G.t;const al=1-(G.t-t.cutT-40)/3;if(al<=0){t.gone=true;return;}drawStatic('souche-l',t.x,t.y,t.w*.55,{a:Math.min(1,al)});return;}shadow(t.x,t.y,t.w*.7);const sh=t.shake>0?Math.sin(t.shake*60)*.03:0;drawStatic(t.k,t.x,t.y,t.w,{rot:sh,a:seeThrough(t,t.w,t.w*1.25)?.38:1});}
 function drawRock(r){if(r.stone<=0){drawStatic('gravats',r.x,r.y,110);return;}shadow(r.x,r.y,130);const f=r.stone/r.max;const k=r.filon?'filon':f>.67?'rocher-l':f>.34?'rocher-fissure':'rocher-casse';const sh=r.shake>0?Math.sin(r.shake*70)*3:0;drawStatic(k,r.x+sh,r.y,r.filon?150:135);}
 function drawPost(n){drawStatic(G.age?'pilier':'poteau',n.x,n.y+3,G.age?54:38);}
 const TOWERS=[['tour-bois1',140,.25],['tour-pierre',140,.27],['tour-chateau',118,.5]];
