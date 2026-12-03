@@ -515,7 +515,7 @@ function dessinerMini() {
 window.DUEL = { get actif() { return D.actif; }, image, ouvrir: ecranAccueil, etat: D };
 
 // bouton caché tant que le duel n'est pas prêt : il apparaît avec ?duel dans l'adresse
-if (Q.has('duel') || memo.get('duel-visible', false)) { memo.set('duel-visible', true); const w = document.getElementById('wduel'); if (w) w.style.display = ''; }
+if (Q.has('duel')) { const w = document.getElementById('wduel'); if (w) w.style.display = ''; }
 const bd = document.getElementById('bduel');
 if (bd) bd.onclick = () => { sndInit(); ecranAccueil(); };
 const lien = Q.get('duel');
