@@ -623,7 +623,7 @@ function update(dt){
         if(popUsed()>=popCap()){if(!e.warn){e.warn=true;toast(G.ch>=2?'Plus de place au camp : bâtis des maisons':'Le camp ne peut nourrir plus de monde pour l’instant',2);}continue;}
         if(have('or')<=0){if(!e.warn){e.warn=true;toast('Il te faut de l’or : chasse un sanglier ou abats des soldats du baron',2.2);}continue;}
         e.payCd=(e.payCd||0)-dt;if(e.payCd<=0){e.payCd=.18;take('or');e.paid++;fly('piece',H.x,H.y-80,{x:e.x,y:e.y-60},false);snd('piece',.5);updateHud();
-          if(e.paid>=e.cost){e.gone=true;G.stats.recruits++;spawnWorker('basile',e.x,e.y,e.name,false,skinOf(e));snd('recrue');puff(e.x,e.y-50,8,'#F2C14E');if(!G.seen.basile)setTimeout(()=>showCard('basile'),1800);}}}
+          if(e.paid>=e.cost){e.gone=true;if(e.fire)e.fire.outT=G.t+20;G.stats.recruits++;spawnWorker('basile',e.x,e.y,e.name,false,skinOf(e));snd('recrue');puff(e.x,e.y-50,8,'#F2C14E');if(!G.seen.basile)setTimeout(()=>showCard('basile'),1800);}}}
       else e.warn=false;}
     G.errants=G.errants.filter(e=>!e.gone);
     // les cages des prisonniers
@@ -767,7 +767,7 @@ function startChapter(n){G.ch=n;const c=CHAP[n];G.Rt=Math.max(G.Rt,c.R);showChap
   if(n===4)G.slots.forEach(x=>{if(x.type==='mur'||x.type==='porte'||x.ring){x.hidden=false;x.born=null;}});
   if(n===4)setTimeout(()=>toast('Les fondations de l’ancienne enceinte réapparaissent',3),5000);}
 function dawnErrant(){if(G.errants.length>=3)return;const fs=G.efires.filter(f=>inTerr(f.x,f.y,80)&&!G.errants.some(e=>e.fire===f)&&dist(f,G.hero)>500);if(!fs.length)return;
-  const f=fs[Math.floor(Math.random()*fs.length)];G.errants.push(mkErrant(f));setTimeout(()=>toast('Un nouvel errant s’est installé près d’un feu',2.2),3600);}
+  const f=fs[Math.floor(Math.random()*fs.length)];f.outT=null;if(f.dead){f.dead=false;f.bornT=G.t;}G.errants.push(mkErrant(f));setTimeout(()=>toast('Un nouvel errant s’est installé près d’un feu',2.2),3600);}
 function pillage(){G.keep.hp=Math.round(G.keep.max*.5);const lost={};['bois','pierre','or'].forEach(k=>{lost[k]=Math.ceil(G.res[k]*.3);G.res[k]-=lost[k];});
   G.stats.pillages=(G.stats.pillages||0)+1;
   G.enemies.forEach(e=>{if(!e.home&&!e.dead){e.gold=0;e.dead=.01;sfx('fumee',4,e.x,e.y-50,110,.5);}});G.spawnQ=[];
@@ -815,7 +815,7 @@ function render(){
   L.push([G.fire.y,()=>drawFire()]);
   L.push([G.banner.y,()=>drawStatic(G.kl>=1?'banniere':'banniere-dechiree',G.banner.x,G.banner.y,110)]);
   L.push([G.armory.y,()=>{shadow(G.armory.x,G.armory.y,230);drawStatic(G.armory.state?'armurerie':'armurerie-ruine',G.armory.x,G.armory.y,290,{s:G.armory.state&&G.armory.pop!=null?popS(G.armory.pop):1,a:seeThrough(G.armory,290,230)?.5:1});}]);
-  G.efires.forEach(f=>{if(vis(f.x,f.y))L.push([f.y,()=>drawStatic('feu-errant',f.x+30,f.y,130)]);});
+  G.efires.forEach(f=>{if(f.outT!=null&&G.t>f.outT+4){f.dead=true;f.outT=null;}if(f.dead||!vis(f.x,f.y))return;const a=efireA(f);L.push([f.y,()=>drawStatic('feu-errant',f.x+30,f.y,130,{a})]);});
   G.errants.forEach(e=>{if(vis(e.x,e.y))L.push([e.y,()=>drawErrant(e)]);});
   G.cages.forEach(c=>{if(vis(c.x,c.y))L.push([c.y,()=>drawCage(c)]);});
   G.segs.forEach(s=>{if(!s.alive&&s.ever)L.push([(s.a.y+s.b.y)/2,()=>drawStatic(G.age?'breche-pierre':'breche-bois',(s.a.x+s.b.x)/2,(s.a.y+s.b.y)/2+4,G.age?150:140)]);});
@@ -880,9 +880,12 @@ function drawGround(vx0,vy0,vx1,vy1){
       if(n>=2&&(b.x!==KEEP.x||b.y!==KEEP.y)){const mx=(b.x+hub.x)/2+(b.y-hub.y)*.15,my=(b.y+hub.y)/2-(b.x-hub.x)*.06;ctx.lineWidth=rim?78:64;ctx.beginPath();ctx.moveTo(b.x,b.y+14);
         const t=Math.min(1,(G.t-b.t)/2.4);ctx.quadraticCurveTo(b.x+(mx-b.x)*t*2,b.y+(my-b.y)*t*2,b.x+(hub.x-b.x)*t,b.y+14+(hub.y-b.y-14)*t);ctx.stroke();}}
     ctx.globalAlpha=1;
-    // un chemin de terre traverse chaque porte de l'enceinte, pour qu'on la repère de loin
+    // un chemin de terre traverse chaque porte de l'enceinte, et se fond dans l'herbe à ses bouts
     for(const g of G.segs){if(!g.gate||!g.built)continue;const m=segMid(g);const nx=m.x-CENTER.x,ny=(m.y-CENTER.y-15)*1.5,nl=Math.hypot(nx,ny)||1;
-      ctx.lineWidth=rim?92:76;ctx.beginPath();ctx.moveTo(m.x-nx/nl*150,m.y+8-ny/nl*110);ctx.lineTo(m.x+nx/nl*190,m.y+8+ny/nl*140);ctx.stroke();}
+      const x0=m.x-nx/nl*120,y0=m.y+8-ny/nl*85,x1=m.x+nx/nl*170,y1=m.y+8+ny/nl*125;
+      const gr=ctx.createLinearGradient(x0,y0,x1,y1),col=rim?'192,138,82':'221,170,102';
+      gr.addColorStop(0,`rgba(${col},0)`);gr.addColorStop(.3,`rgba(${col},1)`);gr.addColorStop(.6,`rgba(${col},1)`);gr.addColorStop(1,`rgba(${col},0)`);
+      ctx.save();ctx.strokeStyle=gr;ctx.lineCap='butt';ctx.lineWidth=rim?70:58;ctx.beginPath();ctx.moveTo(x0,y0);ctx.quadraticCurveTo(m.x+(-ny/nl)*12,m.y+8+(nx/nl)*8,x1,y1);ctx.stroke();ctx.restore();}
     if(G.plaza>.02){const rx=(220+300*G.plaza)*(rim?1.03:1),ry=rx*.6;ctx.beginPath();ctx.ellipse(KEEP.x,KEEP.y+130,rx,ry,0,0,7);ctx.fill();}};
   paint(true);paint(false);
   ctx.restore();
@@ -897,6 +900,8 @@ function drawFire(){const f=G.fire;shadow(f.x,f.y,90);drawStatic(f.lit?'feu-bois
     const fl=(dx,h,w,c,ph)=>{const k=1+Math.sin(G.t*11+ph)*.12+Math.sin(G.t*17+ph*2)*.07;const x=f.x+dx,y=f.y-14;ctx.beginPath();ctx.moveTo(x-w,y);ctx.bezierCurveTo(x-w,y-h*.45*k,x-w*.2,y-h*.7*k,x+Math.sin(G.t*6+ph)*w*.35,y-h*k);ctx.bezierCurveTo(x+w*.2,y-h*.7*k,x+w,y-h*.45*k,x+w,y);ctx.closePath();ctx.fillStyle=c;ctx.fill();};
     ctx.save();fl(-10,52,15,'rgba(232,88,30,.9)',0);fl(12,46,14,'rgba(232,88,30,.9)',2);fl(0,64,18,'rgba(250,140,40,.92)',1);ctx.globalCompositeOperation='lighter';fl(0,40,10,'rgba(255,220,120,.85)',3);ctx.restore();
     if(Math.random()<.15)G.fx.push({x:f.x+rnd(-12,12),y:f.y-50,vx:rnd(-15,15),vy:rnd(-90,-50),t:0,d:rnd(.5,.9),r:rnd(2,4),c:'#FFC36B',rot:0});}}
+// feu d'errant : s'éteint en 4 s après le délai, s'allume en 1 s
+function efireA(f){let a=1;if(f.outT!=null&&G.t>f.outT)a=Math.max(0,1-(G.t-f.outT)/4);if(f.bornT!=null&&G.t-f.bornT<1)a*=Math.max(0,G.t-f.bornT);return a;}
 function drawErrant(e){shadow(e.x,e.y,40);e.animT+=1/60;
   if(!drawVil(e,'repos',reposFrame(e.animT),e.x,e.y,.86)){if(e.near)drawCell('errant',2+Math.floor(e.animT*3)%2,7,e.x,e.y,.9);else drawCell('errant',e.dir||0,0,e.x,e.y+Math.sin(e.animT*2)*1.2,.9);}}
 function drawErrantBubble(e){const left=e.cost-e.paid;const w=150;const bx=e.x-w/2,by=e.y-178;ctx.fillStyle='rgba(35,26,54,.88)';roundRect(bx,by,w,58,14);ctx.fill();
@@ -997,7 +1002,7 @@ function drawNight(vx0,vy0,vx1,vy1){
   nctx.globalCompositeOperation='source-over';nctx.clearRect(0,0,w,h);nctx.fillStyle=`rgba(22,14,52,${.72*G.light})`;nctx.fillRect(0,0,w,h);
   nctx.globalCompositeOperation='destination-out';
   const light=(x,y,r,s=1)=>{const gx=(x-vx0)/4,gy=(y-vy0)/4,gr=r/4;const g=nctx.createRadialGradient(gx,gy,0,gx,gy,gr);g.addColorStop(0,`rgba(0,0,0,${.95*s})`);g.addColorStop(1,'rgba(0,0,0,0)');nctx.fillStyle=g;nctx.fillRect(gx-gr,gy-gr,gr*2,gr*2);};
-  if(!G.hero.dead)light(G.hero.x,G.hero.y-40,300);if(G.kl>=1)light(KEEP.x,KEEP.y-60,330);if(G.fire.lit)light(G.fire.x,G.fire.y-30,340);G.efires.forEach(f=>{if(f.x>vx0-200&&f.x<vx1+200&&f.y>vy0-200&&f.y<vy1+200)light(f.x+30,f.y-20,170,.8);});if(!G.age)G.nodes.forEach((n,i)=>{if(G.segs[i].alive||G.segs[(i+G.segs.length-1)%G.segs.length].alive)light(n.x,n.y-50,120,.7);});G.towers.forEach(t=>light(t.x,t.y-100,250));G.allies.forEach(a=>light(a.x,a.y-30,120,.6));
+  if(!G.hero.dead)light(G.hero.x,G.hero.y-40,300);if(G.kl>=1)light(KEEP.x,KEEP.y-60,330);if(G.fire.lit)light(G.fire.x,G.fire.y-30,340);G.efires.forEach(f=>{if(!f.dead&&f.x>vx0-200&&f.x<vx1+200&&f.y>vy0-200&&f.y<vy1+200)light(f.x+30,f.y-20,170,.8*efireA(f));});if(!G.age)G.nodes.forEach((n,i)=>{if(G.segs[i].alive||G.segs[(i+G.segs.length-1)%G.segs.length].alive)light(n.x,n.y-50,120,.7);});G.towers.forEach(t=>light(t.x,t.y-100,250));G.allies.forEach(a=>light(a.x,a.y-30,120,.6));
   G.segs.forEach(s=>{if(s.gate&&s.alive)light((s.a.x+s.b.x)/2,(s.a.y+s.b.y)/2-40,200,.8);});
   ctx.drawImage(nightCan,vx0,vy0,vx1-vx0,vy1-vy0);
   ctx.save();ctx.globalCompositeOperation='lighter';const glow=(x,y,r)=>{const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(255,150,60,${.22*G.light})`);g.addColorStop(1,'rgba(255,150,60,0)');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);};
