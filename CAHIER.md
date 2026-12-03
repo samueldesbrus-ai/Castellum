@@ -43,6 +43,11 @@ Le dépôt et l'adresse restent « Castellum » : https://samueldesbrus-ai.githu
 - Après la victoire : mode libre dans le fief. Idée « dynastie » (marier ses enfants) mise de côté.
 - Retours testeurs (Les politicards) : musique moins épique le jour, moins de guidage, attaques moins fréquentes ; remparts à une seule porte et ouvriers bloqués (corrigé le 3 déc.).
 
+## Idées des testeurs à placer (3 déc.)
+- Aller plus loin sur la carte : une **rivière** avec de l'eau qui permet un **moulin**, des **lumières** (lanternes, éclairage du fief la nuit), des **ateliers de siège pour construire des catapultes** (acte II du solo et duel).
+- **Chat** dans le multijoueur (lot 1).
+- Mode libre : pouvoir continuer à bâtir (corrigé provisoirement : nouvelles parcelles de maisons ; la ville sur hexagones réglera la question).
+
 ## Duel
 - Duel à 2, face à face, carte totalement aléatoire (forêts, rochers, filons d'or en périphérie). Pas de Corvin. Victoire : prendre le donjon adverse. ~45 min.
 - Serveur : Cloudflare Worker + Durable Object (`serveur/`) ; si un joueur s'absente, son royaume continue. Rejoindre par lien + code à 4 lettres.

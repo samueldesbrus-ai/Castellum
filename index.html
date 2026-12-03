@@ -425,7 +425,7 @@ function build(s){
   else if(s.type==='armurerie'){G.armory.state=1;G.armory.pop=0;s.done=true;addBuilt(G.armory.x,G.armory.y,130);toast('Armurerie restaurée : tes villageois peuvent prendre les armes',2.4);
     setTimeout(()=>{if(G)equipPrince(1,'Le prince s’équipe à l’armurerie : cuir, arc de chasse et épée courte. Plus solide, il frappe plus fort.');},2600);}
   else if(s.type==='carriere'){G.carriere={x:s.x,y:s.y};G.decor.push({k:'carriere',x:s.x,y:s.y,w:220,pop:0,r:80});s.done=true;addBuilt(s.x,s.y,110);G.slots.push({type:'recrue-p',x:s.x-170,y:s.y+70,r:46,cost:{or:12},paid:{},ch:5});toast('Carrière : recrute des carriers');}
-  else if(s.type==='recrue-p'){spawnWorker('idris',s.x,s.y);s.paid={};}
+  else if(s.type==='recrue-p'){spawnWorker('idris',s.x,s.y);s.paid={};if(!G.seen.idris)setTimeout(()=>showCard('idris'),1200);}
   else if((s.type==='lancier'||s.type==='archer')&&G.ch>=5){spawnAlly(s.type==='lancier'?'lancier':'archerA',s.x,s.y,true);const n=armyN(),cap=armyCap();
     s.cost={or:(s.type==='lancier'?6:8)+2*n};toast(`Une recrue du bourg prend les armes : ${s.type==='lancier'?'lancier':'archer'} (armée ${n}/${cap}, prochaine recrue ${s.cost.or} or)`+(n>=cap?(G.age<2?' — passe à l’âge suivant pour l’agrandir':''):''),2.2);showCard(s.type==='lancier'?'lancier':'archerA');s.paid={};}
   else if(s.type==='lancier'||s.type==='archer'){
@@ -542,6 +542,7 @@ function pushOutWalls(u,r,allowGate){
 // ---------- mise à jour ----------
 function update(dt){
   const H=G.hero;G.t+=dt;
+  if((G.fiefT=(G.fiefT||0)+dt)>3){G.fiefT=0;fiefSlots();if(!G.seen.idris&&G.workers.some(w=>w.kind==='idris'))showCard('idris');}
   if(toastT>0){toastT-=dt;if(toastT<=0)toastEl.classList.remove('on');}
   // phase jour / nuit
   if(G.phase==='jour'){G.phaseT-=dt;if(G.phaseT<12&&G.enemies.some(e=>e.sally&&!e.dead))G.phaseT=12;if(G.phaseT<=8&&!G.bell){G.bell=true;toast(G.fire.lit?'Le soir tombe : prépare-toi !':'Le soir tombe…');snd('cloche',.6);}if(G.phaseT<=0){G.bell=false;startNight();}}
@@ -1076,6 +1077,14 @@ function updatePhaseHud(){let t,f;
   if(!G.objT||G.t-G.objT>.3){G.objT=G.t;G.obj=objective();const sig=progressSig();if(sig!==G.progSig){G.progSig=sig;G.progT=G.t;}
     const goal=G.phase==='nuit'||G.ch<=2||hintOn()?null:chapterGoal();$('obj').textContent=goal?goal+'  ›':G.obj.t;$('obj').classList.toggle('hint',!!(G.ch>2&&hintOn()));}
   $('pt').textContent=t;$('pb').style.width=(f*100)+'%';$('pb').style.background=G.phase==='nuit'?'#9B7BD4':'#F0A25A';}
+// mode libre : quand il reste moins de 2 emplacements de maison libres, 4 nouveaux apparaissent autour du fief
+function fiefSlots(){if(!G.free)return;if(G.slots.filter(s=>s.fief&&!s.done).length>=2)return;let n=0;
+  for(let k=G.fiefK||0;k<400&&n<4;k++){G.fiefK=k+1;const a=k*2.39996,R=1050+k*14;if(R>G.R-220)break;const x=CENTER.x+Math.cos(a)*R,y=CENTER.y+Math.sin(a)*R*RY;
+    if(!inTerr(x,y,180)||!onLand(x,y))continue;if(G.slots.some(t=>Math.hypot(t.x-x,t.y-y)<240)||G.decor.some(d=>Math.hypot(d.x-x,d.y-y)<220)||G.towers.some(t=>Math.hypot(t.x-x,t.y-y)<200))continue;
+    if(G.efires.some(f=>Math.hypot(f.x-x,f.y-y)<220)||G.camps.some(c=>Math.hypot(c.x-x,c.y-y)<400))continue;
+    G.trees=G.trees.filter(t=>Math.hypot(t.x-x,t.y-y)>150);G.rocks=G.rocks.filter(t=>Math.hypot(t.x-x,t.y-y)>150);
+    G.slots.push({type:'maison',x,y,r:62,cost:{bois:40,pierre:10},paid:{},ch:1,fond:'fond-maison',fief:true});n++;}
+  if(n){buildGrid();toast('De nouvelles parcelles s’ouvrent autour de ton fief',2.6);}}
 function endGame(win){if(win){G.won=true;G.free=true;try{localStorage.setItem(SAVE_KEY,packG());}catch(e){}}G.over=true;if(!win)clearSave();if(win){try{localStorage.removeItem('castellum-aube');localStorage.setItem('castellum-victoire','1');}catch(e){}}
   {const di=!win&&dawnInfo();const bd=$('bdawn');bd.style.display=di?'':'none';if(di)bd.textContent=`Reprendre à l’aube du jour ${di.day}`;
    const ag=$('again');ag.textContent=(di||win)?'Nouvelle partie':'Rejouer';ag.style.cssText=(di||win)?'font-size:15px;padding:8px 16px;background:#45386A;color:#F7EFDF':'';$('bfree').style.display=win?'':'none';}musicNow(win?'victoire':'defaite');$('end').classList.remove('hidden');$('end').style.backgroundImage=`url(a/${win?'victoire':'defaite'}.jpg)`;
@@ -1364,7 +1373,7 @@ loadAll().then(()=>{$('loading').textContent='';$('play').disabled=false;newGame
 $('start').addEventListener('pointerdown',e=>{if(e.target.id==='play')return;sndInit();if(!SND.cur)musicNow('theme1');},{passive:true});
 $('phase').addEventListener('pointerdown',e=>{e.stopPropagation();if(!G||G.over)return;G.hintUntil=G.t+15;G.objT=0;snd('carte',.4);});
 $('barmy').onclick=()=>{if(!G||G.over)return;setRally(!G.rally);};
-$('bfree').onclick=()=>{$('end').classList.add('hidden');G.over=false;G.free=true;running=true;saveT=0;musicNow(null);
+$('bfree').onclick=()=>{$('end').classList.add('hidden');G.over=false;G.free=true;fiefSlots();running=true;saveT=0;musicNow(null);
   toast('La vallée est libre. Bâtis, explore, fais grandir ton fief : la suite de l’histoire arrive bientôt.',5);};
 $('bdawn2').onclick=()=>{try{const s=localStorage.getItem('castellum-aube');if(s)localStorage.setItem(SAVE_KEY,s);}catch(e){}sndInit();resume();};
 $('bdawn').onclick=()=>{try{const s=localStorage.getItem('castellum-aube');if(s)localStorage.setItem(SAVE_KEY,s);}catch(e){}$('end').classList.add('hidden');resume();};
