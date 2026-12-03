@@ -134,7 +134,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <script>
 'use strict';
 // ---------- chargement des images ----------
-const FILES=['seigneur','seigneur2','recrues','piquier','archerE','sergent','capitaine','sanglier','ours','lancier','archerA','basile-marche','idris-marche',
+const VILN=['Basile','Alma','Idris','Jeanne','Milo','Naya','Éloi','Rosa','Sacha','Inès','Abel','Maëlle'];
+const FILES=[...VILN.flatMap((_,i)=>['vil/'+String(i+1).padStart(2,'0')+'-marche','vil/'+String(i+1).padStart(2,'0')+'-repos']),'seigneur','seigneur2','recrues','piquier','archerE','sergent','capitaine','sanglier','ours','lancier','archerA','basile-marche','idris-marche',
 'donjon-bois','donjon-pierre','chateau','chantier','tour-guet','tour-archers','porte-palissade','mur-porte','avant-poste','caserne','carriere',
 'buche','pierre','piece','tas-or','fleche','rocher-fissure','rocher-casse','gravats','emplacement','coffre','coffre-ouvert','filon',
 'ico-or','ico-recrue','ico-epee','ico-bouclier','ico-couronne','ico-sablier',
@@ -144,7 +145,10 @@ const FILES=['seigneur','seigneur2','recrues','piquier','archerE','sergent','cap
 'ruine1','ruine2','feu-eteint','feu-bois','ronce-s','ronce-m','ronce-l','ronce-coupee','fond-maison','fond-atelier','fond-tour','fond-mur','banniere-dechiree','banniere','feu-errant',
 'armurerie-ruine','armurerie','cage','cage-ouverte','fort-corvin','chasseresse','forgeron','vieux-capitaine','corvin','errant'];
 const IMG={};
-function loadAll(){
+const PSTAGE=[['prince1','prince1b'],['prince2','prince2b'],['prince3','prince3b']];
+function loadOptional(){PSTAGE.flat().forEach(n=>{const i=new Image();i.onload=()=>{IMG[n]=i;};i.src='a/'+n+'.webp';});}
+function heroSheet(base){const st=(G&&G.pstage)||0;const n=PSTAGE[st][base==='seigneur'?0:1];return IMG[n]&&IMG[n].width?n:base;}
+function loadAll(){loadOptional();
   const ps=FILES.map(n=>new Promise(r=>{const i=new Image();i.onload=r;i.onerror=()=>{console.warn('image manquante',n);r()};i.src='a/'+n+'.webp';IMG[n]=i;}));
   ps.push(new Promise(res=>{const i=new Image();i.onload=res;i.onerror=res;i.src='a/herbe.jpg';IMG.herbe=i;}));
   return Promise.all(ps);
@@ -164,7 +168,7 @@ const toastEl=document.getElementById('toast');let toastT=0;
 function toast(t,d=2.6){toastEl.textContent=t;toastEl.classList.add('on');toastT=d;}
 
 // ---------- feuilles d'animation ----------
-const SHEETS={seigneur:7,seigneur2:7,recrues:6,piquier:7,archerE:7,sergent:7,capitaine:7,lancier:7,archerA:7,sanglier:6,ours:6,'basile-marche':8,'idris-marche':8,chasseresse:7,forgeron:7,'vieux-capitaine':7,corvin:7,errant:8};
+const SHEETS={seigneur:7,seigneur2:7,prince1:7,prince1b:7,prince2:7,prince2b:7,prince3:7,prince3b:7,recrues:6,piquier:7,archerE:7,sergent:7,capitaine:7,lancier:7,archerA:7,sanglier:6,ours:6,'basile-marche':8,'idris-marche':8,chasseresse:7,forgeron:7,'vieux-capitaine':7,corvin:7,errant:8};
 const SOLD={idle:[0],run:[1,2,3,4],atk:[5,6,5]};
 const ANIMS={
   hero:{idle:['seigneur',[0],1],run:['seigneur',[1,2,3,4,5,6],12],shoot:['seigneur2',[0,1,2,1],9],chop:['seigneur2',[3,4,5,4],8],hit:['seigneur2',[6],1]},
@@ -207,7 +211,7 @@ const AGE_KEEP=['donjon-bois','donjon-pierre','chateau'];
 const AGE_KEEP_W=[250,270,380];
 const AGE_HP=[220,340,500];
 
-const NAMES=['Basile','Alma','Idris','Jeanne','Mahaut','Tiago','Rose','Anselme','Lison','Gaspard','Ninon','Firmin','Adèle','Côme','Odile','Bertrand'];
+const NAMES=['Basile','Alma','Idris','Jeanne','Milo','Naya','Éloi','Rosa','Sacha','Inès','Abel','Maëlle','Mahaut','Tiago','Anselme','Lison','Gaspard','Ninon','Firmin','Adèle'];
 const CHAP=[null,
  {t:'Les cendres',d:'Seul et sans un sou, le prince atteint une ruine au milieu de nulle part.',R:1600},
  {t:'Les errants',d:'Des gens sans toit attendent près de leurs feux. Sous les ronces de la colline dorment d’anciennes fondations.',R:1750},
@@ -215,13 +219,13 @@ const CHAP=[null,
  {t:'Premiers soldats',d:'Arme tes villageois et relève l’ancienne enceinte : le baron envoie davantage d’hommes.',R:2300},
  {t:'Le bourg',d:'La vallée s’ouvre. Les camps du baron retiennent des prisonniers.',R:3000},
  {t:'Les héros',d:'Dans les cages du baron, des héros attendent qu’on les libère.',R:3700},
- {t:'La reconquête',d:'Le fort de Corvin se dresse à l’horizon. L’heure est venue de reprendre la vallée.',R:RMAX}];
+ {t:'La reconquête',d:'Corvin s’est retranché dans le château de ton père. Lève une armée : il jettera toutes ses troupes contre toi.',R:RMAX}];
 function newGame(){
   seed=11;
   G={t:0,ch:1,res:{bois:0,pierre:0,or:4},age:0,kl:0,day:1,phase:'jour',phaseT:100,phaseLen:100,night:0,
      keep:{hp:120,max:120,pop:1},trees:[],flora:[],rocks:[],decor:[],slots:[],segs:[],towers:[],enemies:[],allies:[],workers:[],animals:[],
      arrows:[],coins:[],ui:[],fx:[],sfx:[],flies:[],texts:[],chests:[],camps:[],cages:[],errants:[],efires:[],built:[],spawnQ:[],over:false,
-     stats:{kills:0,camps:0,recruits:0},R:R0,Rt:R0,plaza:0,seen:{},said:{}};
+     stats:{kills:0,camps:0,recruits:0},R:R0,Rt:R0,plaza:0,seen:{},said:{},pstage:0};
   G.hero={kind:'hero',x:KEEP.x-160,y:KEEP.y+720,dir:4,state:'idle',animT:0,hp:40,max:40,dmg:2,cap:20,carry:{bois:0,pierre:0},shootCd:0,chopCd:0,hitT:0,dead:0,still:0,flash:0};
   G.level=1;G.xp=0;G.houses=0;G.vet=false;G.raidT=60;
   G.fire={x:KEEP.x+125,y:KEEP.y+112,lit:false,t:0};
@@ -235,11 +239,11 @@ function newGame(){
   for(let i=0;i<N;i++){const a=nodes[i],b=nodes[(i+1)%N];const my=(a.y+b.y)/2;if(my>best){best=my;gateI=i;}}
   for(let i=0;i<N;i++){const a=nodes[i],b=nodes[(i+1)%N];
     const sg={i,a,b,gate:i===gateI,alive:false,hp:0,max:0,cache:null,chunks:null,hitT:0};G.segs.push(sg);
-    G.slots.push({type:i===gateI?'porte':'mur',seg:sg,x:(a.x+b.x)/2,y:(a.y+b.y)/2,r:52,cost:i===gateI?{bois:20}:{bois:8},paid:{},ch:4,hidden:true,fond:'fond-mur'});sg.slot=G.slots[G.slots.length-1];}
+    G.slots.push({type:i===gateI?'porte':'mur',seg:sg,x:(a.x+b.x)/2,y:(a.y+b.y)/2,r:52,cost:i===gateI?{bois:12}:{bois:5},paid:{},ch:4,hidden:true,fond:'fond-mur'});sg.slot=G.slots[G.slots.length-1];}
   G.nodes=nodes;
   {const gm={x:(nodes[gateI].x+nodes[(gateI+1)%N].x)/2,y:(nodes[gateI].y+nodes[(gateI+1)%N].y)/2};
    const tw=[2,7,12,17].map(i=>nodes[i]).sort((p,q)=>dist(p,gm)-dist(q,gm));
-   tw.forEach((n,k)=>G.slots.push({type:'tour',x:n.x,y:n.y+6,r:56,cost:k===0?{bois:30,or:5}:{bois:30,or:10},paid:{},ch:4,hidden:true,ring:true,fond:'fond-tour'}));}
+   tw.forEach((n,k)=>G.slots.push({type:'tour',x:n.x,y:n.y+6,r:56,cost:k===0?{bois:25,or:5}:{bois:25,or:10},paid:{},ch:4,hidden:true,ring:true,fond:'fond-tour'}));}
   // fondations cachées sous les ronces de la colline
   const K0=KEEP;
   [['maison',-430,-150,'fond-maison',2,{bois:25}],['maison',430,-160,'fond-maison',2,{bois:25}],['cabane',-700,150,'fond-atelier',2,{bois:40}],
@@ -249,7 +253,7 @@ function newGame(){
   [[-230,-260,'ronce-m'],[250,-300,'ronce-s'],[-560,-20,'ronce-m'],[560,-40,'ronce-s'],[-160,420,'ronce-s'],[200,450,'ronce-m'],[-820,-140,'ronce-s'],[860,250,'ronce-m']].forEach(([dx,dy,k])=>
     G.trees.push({x:K0.x+dx,y:K0.y+dy,k,wood:1,thorn:true,w:k==='ronce-m'?190:150,shake:0}));
   G.slots.push({type:'releve',x:KEEP.x,y:KEEP.y+100,r:56,cost:{bois:30},paid:{},ch:3});
-  G.slots.push({type:'donjon',x:KEEP.x,y:KEEP.y+100,r:56,cost:{bois:80,pierre:30,or:30},paid:{},ch:4});
+  G.slots.push({type:'donjon',x:KEEP.x,y:KEEP.y+100,r:56,cost:{bois:60,pierre:15,or:20},paid:{},ch:4});
   G.slots.push({type:'armurerie',x:G.armory.x-10,y:G.armory.y+80,r:60,cost:{bois:40,pierre:15},paid:{},ch:3});
   G.slots.push({type:'lancier',x:G.armory.x-150,y:G.armory.y+150,r:46,cost:{or:6},paid:{},ch:4});
   G.slots.push({type:'archer',x:G.armory.x+40,y:G.armory.y+190,r:46,cost:{or:8},paid:{},ch:4});
@@ -296,13 +300,19 @@ function genWorld(){
   [[1.0,700],[3.6,760],[5.9,900],[2.7,1050]].forEach(([a,d])=>G.animals.push(mkAnimal('sanglier',C.x+Math.cos(a)*d,C.y+Math.sin(a)*d*RY)));
   // cages des prisonniers près des camps du baron
   const cs=[...G.camps].sort((p,q)=>Math.hypot(p.x-C.x,p.y-C.y)-Math.hypot(q.x-C.x,q.y-C.y));
-  ['gens','chasseresse','vieux-capitaine','forgeron'].forEach((pr,i)=>{const c=cs[i];if(c)G.cages.push({x:c.x+175,y:c.y+40,camp:c,prisoner:pr,open:false});});
+  ['gens','chasseresse','vieux-capitaine','forgeron'].forEach((pr,i)=>{const c=cs[i];if(!c)return;G.cages.push({x:c.x+175,y:c.y+40,camp:c,prisoner:pr,open:false});
+    if(pr!=='gens'){c.hp=c.max=150;[['sergent',-90,150],['sergent',90,150],['capitaine',0,210]].forEach(([k,dx,dy])=>{spawnEnemy(k,{x:c.x+dx,y:c.y+dy});const e=G.enemies[G.enemies.length-1];e.x=c.x+dx;e.y=c.y+dy;e.home={x:e.x,y:e.y};e.state='idle';e.camp=c;});}});
   // le fort du baron Corvin
   const fort={kind:'camp',fort:true,x:7650,y:2250,hp:600,max:600,gold:80,dead:0,flash:0};G.camps.push(fort);G.fort=fort;
   G.trees=G.trees.filter(t=>Math.hypot(t.x-fort.x,t.y-fort.y)>420);G.rocks=G.rocks.filter(t=>Math.hypot(t.x-fort.x,t.y-fort.y)>420);G.chests=G.chests.filter(t=>Math.hypot(t.x-fort.x,t.y-fort.y)>500);
   [['corvin',0,170],['capitaine',-170,150],['capitaine',170,150],['sergent',-260,60],['sergent',260,60],['archerE',-120,250],['archerE',120,250]].forEach(([k,dx,dy])=>{spawnEnemy(k,{x:fort.x+dx,y:fort.y+dy});const e=G.enemies[G.enemies.length-1];e.x=fort.x+dx;e.y=fort.y+dy;e.home={x:e.x,y:e.y};e.state='idle';e.camp=fort;if(k==='corvin')G.corvin=e;});
 
 }
+function skinOf(o){if(o.skin==null){const i=VILN.indexOf(o.name);o.skin=i>=0?i:[...(o.name||'x')].reduce((a,c)=>a+c.charCodeAt(0),0)%VILN.length;}return o.skin;}
+function drawVil(o,anim,frame,x,y,scale,rot){const im=IMG['vil/'+String(skinOf(o)+1).padStart(2,'0')+'-'+anim];if(!im||!im.width)return false;
+  const cols=anim==='marche'?8:4,cw=im.width/cols,chh=im.height/8;ctx.save();ctx.translate(x,y);if(rot)ctx.rotate(rot);
+  ctx.drawImage(im,(frame%cols)*cw,((o.dir||0)%8)*chh,cw,chh,-cw*scale/2,-chh*.9*scale,cw*scale,chh*scale);ctx.restore();return true;}
+function reposFrame(t){const c=t%1.27;return c<.52?0:c<.64?1:c<1.16?2:3;}
 function mkErrant(f){const n=NAMES[(G.stats?G.stats.recruits:0)+G.errants.length]||NAMES[Math.floor(Math.random()*NAMES.length)];return {x:f.x-70,y:f.y+18,fire:f,name:n,animT:Math.random()*3,paid:0,cost:3+Math.floor(((G.stats&&G.stats.recruits)||0)/4),dir:0};}
 const CELL=500;
 function buildGrid(){G.grid=new Map();const add=(o,t)=>{const k=Math.floor(o.x/CELL)+','+Math.floor(o.y/CELL);let a=G.grid.get(k);if(!a){a=[];G.grid.set(k,a);}a.push([t,o]);};
@@ -359,7 +369,7 @@ function take(k){if((G.hero.carry[k]||0)>0){G.hero.carry[k]--;return true;}if(G.
 function remaining(s){const r={};for(const k in s.cost){const v=s.cost[k]-(s.paid[k]||0);if(v>0)r[k]=v;}return r;}
 function slotVisible(s){
   if(s.done||s.hidden)return false;if((s.ch||1)>G.ch)return false;
-  if(s.type==='lancier'||s.type==='archer')return G.armory.state===1&&G.workers.some(w=>!w.dead&&!w.hidden);
+  if(s.type==='lancier'||s.type==='archer')return G.armory.state===1&&(G.ch>=5?armyN()<armyCap():G.workers.some(w=>!w.dead&&!w.hidden));
   if(s.type==='recrue-p'&&popUsed()>=popCap())return false;
   if(s.type==='releve')return G.kl===0;
   if(s.type==='donjon')return G.kl===1;
@@ -373,9 +383,13 @@ function slotCostFor(type){
   if(type==='porte')return G.age>=1?{pierre:20,bois:10}:{bois:15};
   return null;
 }
-function popUsed(){return G.allies.filter(a=>!a.dead&&!a.hero).length+G.workers.filter(w=>!w.dead).length;}
+function popUsed(){return (G.ch>=5?0:G.allies.filter(a=>!a.dead&&!a.hero).length)+G.workers.filter(w=>!w.dead).length;}
+function armyN(){return G.allies.filter(a=>!a.dead&&!a.hero).length;}
+function armyCap(){return 6+6*G.age;}
 function popCap(){return 3+2*G.houses;}
 function xpNeed(){return Math.round(12*Math.pow(G.level,1.35));}
+function equipPrince(st,msg){if((G.pstage||0)>=st)return;G.pstage=st;const H=G.hero;H.max+=20;H.hp=H.max;H.dmg+=1;
+  sfx('etincelle',3,H.x,H.y-70,220,.6);puff(H.x,H.y-60,14,'#F2C14E');snd('niveau');toast(msg,3.6);updateHud();}
 function gainXp(n){G.xp+=n;while(G.xp>=xpNeed()){G.xp-=xpNeed();G.level++;const H=G.hero;H.max+=6;H.hp=H.max;H.dmg+=.5;H.cap+=4;
   sfx('etincelle',3,H.x,H.y-70,190,.5);snd('niveau');toast(`Niveau ${G.level} ! Le prince frappe plus fort et porte plus`,2.2);}updateHud();}
 function keepImg(){return G.kl===0?'ruine1':G.kl===1?'ruine2':AGE_KEEP[G.age];}
@@ -389,9 +403,12 @@ function build(s){
   else if(s.type==='cabane'){G.cabane={x:s.x,y:s.y};G.decor.push({k:'cabane-bucheron',x:s.x,y:s.y,w:250,pop:0,r:85});s.done=true;addBuilt(s.x,s.y,120);toast('Atelier de bûcheron : tes villageois portent plus et déposent ici');}
   else if(s.type==='releve'){G.kl=1;G.keep.max=180;G.keep.hp=180;G.keep.pop=0;s.done=true;addBuilt(KEEP.x,KEEP.y,150);toast('Le donjon se relève. La bannière flotte de nouveau',2.4);}
   else if(s.type==='donjon'){G.kl=2;G.keep.max=AGE_HP[0];G.keep.hp=G.keep.max;G.keep.pop=0;s.done=true;toast('Donjon de bois achevé : le camp devient un vrai fief',2.4);}
-  else if(s.type==='armurerie'){G.armory.state=1;G.armory.pop=0;s.done=true;addBuilt(G.armory.x,G.armory.y,130);toast('Armurerie restaurée : tes villageois peuvent prendre les armes',2.4);}
+  else if(s.type==='armurerie'){G.armory.state=1;G.armory.pop=0;s.done=true;addBuilt(G.armory.x,G.armory.y,130);toast('Armurerie restaurée : tes villageois peuvent prendre les armes',2.4);
+    setTimeout(()=>{if(G)equipPrince(1,'Le prince s’équipe à l’armurerie : cuir, arc de chasse et épée courte. Plus solide, il frappe plus fort.');},2600);}
   else if(s.type==='carriere'){G.carriere={x:s.x,y:s.y};G.decor.push({k:'carriere',x:s.x,y:s.y,w:220,pop:0,r:80});s.done=true;addBuilt(s.x,s.y,110);G.slots.push({type:'recrue-p',x:s.x-170,y:s.y+70,r:46,cost:{or:12},paid:{},ch:5});toast('Carrière : recrute des carriers');}
   else if(s.type==='recrue-p'){spawnWorker('idris',s.x,s.y);s.paid={};}
+  else if((s.type==='lancier'||s.type==='archer')&&G.ch>=5){spawnAlly(s.type==='lancier'?'lancier':'archerA',s.x,s.y,true);const n=armyN(),cap=armyCap();
+    toast(`Une recrue du bourg prend les armes : ${s.type==='lancier'?'lancier':'archer'} (armée ${n}/${cap})`+(n>=cap?(G.age<2?' — passe à l’âge suivant pour l’agrandir':''):''),2.2);showCard(s.type==='lancier'?'lancier':'archerA');s.paid={};}
   else if(s.type==='lancier'||s.type==='archer'){
     let w=null,bd=1e9;for(const x of G.workers){if(x.dead||x.hidden)continue;const d=dist(x,s);if(d<bd){bd=d;w=x;}}
     if(w){G.workers.splice(G.workers.indexOf(w),1);spawnAlly(s.type==='lancier'?'lancier':'archerA',s.x,s.y,true);
@@ -404,7 +421,7 @@ function build(s){
   sfx('poussiere',4,pop.x,pop.y-10,240,.6);snd('construit');
   updateHud();
 }
-function spawnWorker(kind,x,y,name,quiet){G.workers.push({kind,name:name||NAMES[Math.floor(Math.random()*NAMES.length)],x,y,dir:0,state:'idle',animT:0,carry:0,res:kind==='basile'?'bois':'pierre',target:null,workCd:0,hp:10,max:10,flash:0,dead:0,hidden:false});if(!quiet)toast(kind==='basile'?`${name||'Un errant'} rejoint le prince`:'Un carrier rejoint le village',1.8);}
+function spawnWorker(kind,x,y,name,quiet,skin){G.workers.push({kind,skin,name:name||NAMES[Math.floor(Math.random()*NAMES.length)],x,y,dir:0,state:'idle',animT:0,carry:0,res:kind==='basile'?'bois':'pierre',target:null,workCd:0,hp:10,max:10,flash:0,dead:0,hidden:false});if(!quiet)toast(kind==='basile'?`${name||'Un errant'} rejoint le prince`:'Un carrier rejoint le village',1.8);}
 const AST={lancier:{hp:18,dmg:3,range:55,cd:.9,melee:1},archerA:{hp:10,dmg:2,range:340,cd:1.2},chasseresse:{hp:34,dmg:5,range:390,cd:.75,hero:'Elia, la chasseresse'},'vieux-capitaine':{hp:60,dmg:6,range:62,cd:.8,melee:1,hero:'Aldric, le vieux capitaine'},forgeron:{hp:75,dmg:9,range:66,cd:1.15,melee:1,hero:'Brun, le forgeron'}};
 function spawnAlly(kind,x,y,quiet){const st=AST[kind];
   G.allies.push({kind,x,y,mode:'follow',post:null,dir:0,state:'idle',animT:0,hp:st.hp,max:st.hp,atkCd:0,flash:0,dead:0,range:st.range,hero:!!st.hero,name:st.hero});
@@ -412,9 +429,9 @@ function spawnAlly(kind,x,y,quiet){const st=AST[kind];
 
 // ---------- vagues ----------
 function power(){let p=G.level*3;G.allies.forEach(a=>{if(!a.dead)p+=2;});G.towers.forEach(t=>{p+=t.garrison.length?3:1;});p+=G.segs.filter(s=>s.alive).length*.4+G.age*6;return p;}
-const BF=[0,2,4,7,12,18,26,34],BC=[0,4,9,16,30,48,70,999];
+const BF=[0,2,4,7,12,18,26,28],BC=[0,4,9,16,30,48,70,80];
 function budget(n){return clamp(Math.round(2+2.2*Math.pow(n,1.45)+.25*power()),BF[G.ch],BC[G.ch]);}
-function compose(B,n){const L=[];let b=B;if(G.ch>=7){L.push('capitaine');b-=10;}if(G.ch>=7&&n%2===0){L.push('capitaine');b-=10;}
+function compose(B,n){const L=[];let b=B;if(G.ch>=7&&n%2===0){L.push('capitaine');b-=10;}
   const opts=[['piquier',1,5,1],['archerE',2,3,G.ch>=4],['sergent',4,2,G.ch>=5]];
   while(b>0){const av=opts.filter(o=>o[3]&&o[1]<=b);if(!av.length)break;let r=Math.random()*av.reduce((a,o)=>a+o[2],0);let k=0;while(r>av[k][2]){r-=av[k][2];k++;}L.push(av[k][0]);b-=av[k][1];}
   return L;}
@@ -423,12 +440,18 @@ function raid(){const H=G.hero;const tg=[H,...G.workers.filter(w=>!w.hidden&&!w.
   const a=Math.atan2((t.y-CENTER.y)/RY,t.x-CENTER.x)+rnd(-.5,.5);const sp=edgePoint(a);const L=compose(Math.max(2,Math.round(budget(G.night+1)*.22)),G.night+1);
   L.forEach((k,i)=>G.spawnQ.push({k,t:i*.6,sp,raid:true}));toast('Des éclaireurs du baron approchent !',2.2);snd('cor',.5);}
 const EST={corvin:{hp:200,spd:62,dmg:18,range:62,gold:60,scale:1.12,wall:3},piquier:{hp:6,spd:72,dmg:4,range:48,gold:1,scale:.92,wall:1},archerE:{hp:4,spd:66,dmg:3,range:290,gold:2,scale:.92,wall:.5},sergent:{hp:20,spd:46,dmg:10,range:55,gold:4,scale:1,wall:2.5},capitaine:{hp:60,spd:60,dmg:14,range:58,gold:15,scale:1.08,wall:2}};
+function sallyForth(){G.sally=G.t;const f=G.fort;const L=[];for(let i=0;i<10;i++)L.push('piquier');for(let i=0;i<7;i++)L.push('archerE');for(let i=0;i<6;i++)L.push('sergent');for(let i=0;i<3;i++)L.push('capitaine');
+  const ang=Math.atan2(G.hero.y-f.y,G.hero.x-f.x);const cx=f.x+Math.cos(ang)*300,cy=f.y+Math.sin(ang)*240;
+  L.forEach((k,i)=>{const row=Math.floor(i/7),col=i%7;const px=-Math.sin(ang),py=Math.cos(ang);const back=k==='archerE'?60:0;
+    G.spawnQ.push({k,t:row*.5+col*.06,sp:{x:cx+px*(col-3)*70-Math.cos(ang)*(row*60+back),y:cy+py*(col-3)*50-Math.sin(ang)*(row*45+back)},sally:true});});
+  const el=$('chap');el.querySelector('.n').textContent='La bataille de la vallée';el.querySelector('.t').textContent='Corvin attaque !';el.querySelector('.d').textContent='Le baron jette toute son armée contre toi. Tiens bon, et le château sera à toi.';
+  el.classList.add('on');G.chapShow=true;clearTimeout(chapTO);chapTO=setTimeout(()=>{el.classList.remove('on');if(G)G.chapShow=false;if(G&&!G.seen.corvin)showCard('corvin');},4600);snd('cor');snd('chapitre');}
 function startNight(){
   G.phase='nuit';G.night++;
   const nSides=G.night<3?1:G.night<6?2:3;const sides=[];for(let i=0;i<nSides;i++)sides.push(edgePoint(rnd(0,Math.PI*2)));
-  let t=1.5;const list=compose(budget(G.night),G.night);G.waveSize=list.length;
+  let t=1.5;const list=G.sally?[]:compose(budget(G.night),G.night);G.waveSize=list.length;
   list.forEach((k,i)=>{G.spawnQ.push({k,t:t+i*(22/Math.max(1,list.length)),sp:sides[i%nSides]});});
-  G.phaseT=0;toast(G.night===1?'La nuit tombe. Des éclaireurs du baron rôdent…':`Nuit ${G.night} : les hommes du baron arrivent !`);G.nightSides=sides;snd('cor');
+  G.phaseT=0;toast(G.sally?'Nuit calme : le baron n’a plus personne à envoyer contre toi':G.night===1?'La nuit tombe. Des éclaireurs du baron rôdent…':`Nuit ${G.night} : les hommes du baron arrivent !`);G.nightSides=sides;snd('cor');
   G.workers.forEach(w=>{w.goHome=true;});
 }
 function spawnEnemy(k,sp){const s=EST[k];G.enemies.push({kind:k,x:sp.x+rnd(-40,40),y:sp.y+rnd(-40,40),hp:s.hp,max:s.hp,spd:s.spd*rnd(.9,1.1),dmg:s.dmg,range:s.range,gold:s.gold,scale:s.scale,wallMul:s.wall,dir:0,state:'run',animT:rnd(0,1),atkCd:rnd(0,1),flash:0,dead:0,target:null});}
@@ -460,16 +483,16 @@ function update(dt){
   const H=G.hero;G.t+=dt;
   if(toastT>0){toastT-=dt;if(toastT<=0)toastEl.classList.remove('on');}
   // phase jour / nuit
-  if(G.phase==='jour'){G.phaseT-=dt;if(G.phaseT<=8&&!G.bell){G.bell=true;toast(G.fire.lit?'Le soir tombe : prépare-toi !':'Le soir tombe…');snd('cloche',.6);}if(G.phaseT<=0){G.bell=false;startNight();}}
+  if(G.phase==='jour'){G.phaseT-=dt;if(G.phaseT<12&&G.enemies.some(e=>e.sally&&!e.dead))G.phaseT=12;if(G.phaseT<=8&&!G.bell){G.bell=true;toast(G.fire.lit?'Le soir tombe : prépare-toi !':'Le soir tombe…');snd('cloche',.6);}if(G.phaseT<=0){G.bell=false;startNight();}}
   else if(G.phase==='nuit'){G.phaseT+=dt;
-    if(G.spawnQ.length===0&&G.phaseT>110){const left=G.enemies.filter(e=>!e.dead&&!e.home);if(left.length&&left.length<=4){left.forEach(e=>{e.gold=0;e.dead=.01;sfx('fumee',4,e.x,e.y-50,110,.5);});toast('Les derniers soldats du baron s’enfuient',2.2);}}
-    if(G.spawnQ.length===0&&G.enemies.every(e=>e.dead||e.home)&&G.phaseT>6){
+    if(G.spawnQ.length===0&&G.phaseT>110){const left=G.enemies.filter(e=>!e.dead&&!e.home&&!e.sally);if(left.length&&(left.length<=4||G.phaseT>150)){left.forEach(e=>{e.gold=0;e.dead=.01;sfx('fumee',4,e.x,e.y-50,110,.5);});toast('Les derniers soldats du baron s’enfuient',2.2);}}
+    if(G.spawnQ.length===0&&G.enemies.every(e=>e.dead||e.home||e.sally)&&G.phaseT>6){
       G.phase='aube';G.phaseT=3.5;toast(`Aube : nuit ${G.night} tenue !`);dawnErrant();}}
   else if(G.phase==='aube'){G.phaseT-=dt;if(G.phaseT<=0){G.day++;G.phase='jour';G.phaseLen=G.phaseT=85;G.raidT=28;G.workers.forEach(w=>{w.goHome=false;w.hidden=false;});
     H.hp=H.max;toast(`Jour ${G.day}`,1.6);if(running)saveDawn();}}
   G.R+=(G.Rt-G.R)*Math.min(1,dt*1.1);
-  G.spawnQ.forEach(q=>{q.t-=dt;if(q.t<=0&&!q.done){q.done=true;spawnEnemy(q.k,q.sp);if(q.raid)G.enemies[G.enemies.length-1].raid=true;}});G.spawnQ=G.spawnQ.filter(q=>!q.done);
-  if(G.phase==='jour'&&G.ch>=2){G.raidT-=dt;if(G.raidT<=0){if(G.phaseT>14)raid();G.raidT=rnd(38,52)-Math.min(16,G.day*2);}}
+  G.spawnQ.forEach(q=>{q.t-=dt;if(q.t<=0&&!q.done){q.done=true;spawnEnemy(q.k,q.sp);if(q.raid)G.enemies[G.enemies.length-1].raid=true;if(q.sally)G.enemies[G.enemies.length-1].sally=true;}});G.spawnQ=G.spawnQ.filter(q=>!q.done);
+  if(G.phase==='jour'&&G.ch>=2&&!G.sally){G.raidT-=dt;if(G.raidT<=0){if(G.phaseT>14)raid();G.raidT=rnd(38,52)-Math.min(16,G.day*2);}}
   G.light=G.phase==='nuit'?1:G.phase==='aube'?Math.max(0,G.phaseT/3.5):G.phase==='jour'&&G.phaseT<8?1-G.phaseT/8:0;
   // héros
   const v=inputVec();const moving=Math.hypot(v.x,v.y)>.1;
@@ -538,7 +561,7 @@ function update(dt){
         if(popUsed()>=popCap()){if(!e.warn){e.warn=true;toast(G.ch>=2?'Plus de place au camp : bâtis des maisons':'Le camp ne peut nourrir plus de monde pour l’instant',2);}continue;}
         if(have('or')<=0){if(!e.warn){e.warn=true;toast('Il te faut de l’or : chasse un sanglier ou abats des soldats du baron',2.2);}continue;}
         e.payCd=(e.payCd||0)-dt;if(e.payCd<=0){e.payCd=.18;take('or');e.paid++;fly('piece',H.x,H.y-80,{x:e.x,y:e.y-60},false);snd('piece',.5);updateHud();
-          if(e.paid>=e.cost){e.gone=true;G.stats.recruits++;spawnWorker('basile',e.x,e.y,e.name);snd('recrue');puff(e.x,e.y-50,8,'#F2C14E');if(!G.seen.basile)setTimeout(()=>showCard('basile'),1800);}}}
+          if(e.paid>=e.cost){e.gone=true;G.stats.recruits++;spawnWorker('basile',e.x,e.y,e.name,false,skinOf(e));snd('recrue');puff(e.x,e.y-50,8,'#F2C14E');if(!G.seen.basile)setTimeout(()=>showCard('basile'),1800);}}}
       else e.warn=false;}
     G.errants=G.errants.filter(e=>!e.gone);
     // les cages des prisonniers
@@ -546,7 +569,7 @@ function update(dt){
       if(d<110&&!c.camp.dead){if(!c.warn){c.warn=true;toast('La cage est gardée : détruis d’abord le camp',1.8);}}
       else if(d<110){c.open=true;snd('porte');puff(c.x,c.y-50,10,'#F7EFDF');
         if(c.prisoner==='gens'){for(let i=0;i<2;i++)spawnWorker('basile',c.x+rnd(-50,50),c.y+40,null,true);toast('Deux prisonniers libérés rejoignent le prince',2.2);}
-        else{spawnAlly(c.prisoner,c.x,c.y+50,true);const st=AST[c.prisoner];toast(`${st.hero} est libre et rejoint ta cause !`,2.6);showCard(c.prisoner);}}
+        else{spawnAlly(c.prisoner,c.x,c.y+50,true);const st=AST[c.prisoner];if(c.prisoner==='forgeron')setTimeout(()=>{if(G)equipPrince(2,'Brun a forgé pour le prince une armure aux couleurs de sa maison. Le voilà prêt pour la reconquête.');},5000);const L={chasseresse:'« Ma flèche est à toi, prince. Le baron m’a pris ma forêt. »','vieux-capitaine':'« J’ai servi ton père. Je te servirai jusqu’au bout. »',forgeron:'« Je forgerai les armes de ta reconquête. »'};toast(`${st.hero} est libre ! ${L[c.prisoner]||''}`,4.2);showCard(c.prisoner);}}
       else if(d>200)c.warn=false;}
     if(H.flash>0)H.flash-=dt;
   }
@@ -564,11 +587,11 @@ function update(dt){
       else{e.state='atk';e.dir=dirCol(tg.x-e.x,tg.y-e.y);if(e.atkCd<=0){e.atkCd=e.kind==='archerE'?1.6:1.1;if(e.kind==='archerE')shoot(e,tg,e.dmg,'enemy',55);else{hurtUnit(tg,e.dmg);snd('epee',.4,e.x,e.y);}}}
       continue;}
     // cible
-    let tgt=null,td=e.raid?420:e.kind==='archerE'?300:170;
+    let tgt=null,td=e.sally?560:e.raid?420:e.kind==='archerE'?300:170;
     const cands=[...G.allies.filter(a=>a.mode!=='tower'&&!(a.down>0)),...G.workers.filter(w=>!w.hidden),...(H.dead?[]:[H])];
     for(const a of cands){if(a.dead)continue;const d=dist(e,a);if(d<td){td=d;tgt=a;}}
     if(e.kind==='archerE'){for(const t of G.towers){const d=dist(e,t);if(d<td){td=d;tgt=t;}}}
-    let goal=tgt||KEEP;const d=dist(e,goal);
+    let goal=tgt||(e.sally&&!H.dead?H:KEEP);const d=dist(e,goal);
     let wall=null;
     if(!tgt||e.kind!=='archerE'){const dx=goal.x-e.x,dy=goal.y-e.y,m=Math.hypot(dx,dy)||1;wall=segHit(e.x,e.y,e.x+dx/m*40,e.y+dy/m*40);}
     if(wall&&!(tgt&&e.kind==='archerE')){// attaquer le mur
@@ -654,11 +677,15 @@ function update(dt){
   if(G.keep.pop<1)G.keep.pop+=dt*2.5;G.decor.forEach(d=>{if(d.pop!=null&&d.pop<1)d.pop+=dt*2.5;});
   {const k=1-Math.exp(-dt*7);cam.x+=(H.x+(H.vx||0)*.22-cam.x)*k;cam.y+=(H.y-70+(H.vy||0)*.18-cam.y)*k;}
   if(G.armory.pop!=null&&G.armory.pop<1)G.armory.pop+=dt*2.5;
+  G.regT=(G.regT||0)-dt;if(G.regT<=0){G.regT=5;for(const t of G.trees){if(t.thorn||t.wood>0)continue;if(t.cut==null){t.cut=G.t;continue;}
+      if(G.t-t.cut>240&&dist(t,H)>600&&!G.built.some(b=>Math.hypot(b.x-t.x,b.y-t.y)<b.r+60)){t.wood=5;t.cut=null;t.hits=0;t.pop=0;}}}
   G.chapT=(G.chapT||0)-dt;if(G.chapT<=0){G.chapT=.5;if(G.ch<7&&gateDone())startChapter(G.ch+1);
     if(G.ch===7&&G.fort.dead&&G.corvin&&G.corvin.dead){endGame(true);return;}
     for(const e of G.enemies){if(!e.dead&&!G.seen[e.kind]&&dist(e,H)<520&&inTerr(e.x,e.y,-200)){showCard(e.kind);break;}}
     for(const a of G.animals){if(!a.dead&&!G.seen[a.kind]&&dist(a,H)<520){showCard(a.kind);break;}}
-    if(G.ch>=7&&!G.seen.corvin&&dist(G.fort,H)<1400)showCard('corvin');}
+    if(G.ch>=7&&!G.seen.corvin&&dist(G.fort,H)<1400&&!G.sally)showCard('corvin');
+    if(G.ch>=7&&!G.sally&&G.phase==='jour'&&G.phaseT>45&&!H.dead&&G.t-(G.ch7t||(G.ch7t=G.t))>20&&(dist(G.fort,H)<1100||(armyN()>=10&&dist(G.fort,H)<1900)))sallyForth();
+    if(G.sally&&!G.sallyDone&&G.t-G.sally>8&&!G.enemies.some(e=>e.sally&&!e.dead)){G.sallyDone=true;toast('L’armée du baron est en déroute ! Il ne reste que Corvin et sa garde.',3.6);snd('chapitre');}}
   sndUpdate(dt);
   G.unlockT=(G.unlockT||0)-dt;if(G.unlockT<=0){G.unlockT=.4;const nw=[];G.slots.forEach(sl=>{if(!sl.born&&slotVisible(sl)){sl.born=G.t;if(G.t>1&&sl.type!=='mur'&&sl.type!=='porte'&&!sl.ring&&!sl.fond)nw.push(sl);}});
     if(nw.length&&!G.chapShow){const names=[...new Set(nw.map(x=>x.type==='age'?'Âge suivant':LABEL[x.type]))];toast('Nouveau : '+names.join(', '),2.4);}}
@@ -800,7 +827,7 @@ function drawFire(){const f=G.fire;shadow(f.x,f.y,90);drawStatic(f.lit?'feu-bois
     ctx.save();fl(-10,52,15,'rgba(232,88,30,.9)',0);fl(12,46,14,'rgba(232,88,30,.9)',2);fl(0,64,18,'rgba(250,140,40,.92)',1);ctx.globalCompositeOperation='lighter';fl(0,40,10,'rgba(255,220,120,.85)',3);ctx.restore();
     if(Math.random()<.15)G.fx.push({x:f.x+rnd(-12,12),y:f.y-50,vx:rnd(-15,15),vy:rnd(-90,-50),t:0,d:rnd(.5,.9),r:rnd(2,4),c:'#FFC36B',rot:0});}}
 function drawErrant(e){shadow(e.x,e.y,40);e.animT+=1/60;
-  if(e.near)drawCell('errant',2+Math.floor(e.animT*3)%2,7,e.x,e.y,.9);else drawCell('errant',e.dir||0,0,e.x,e.y+Math.sin(e.animT*2)*1.2,.9);}
+  if(!drawVil(e,'repos',reposFrame(e.animT),e.x,e.y,.86)){if(e.near)drawCell('errant',2+Math.floor(e.animT*3)%2,7,e.x,e.y,.9);else drawCell('errant',e.dir||0,0,e.x,e.y+Math.sin(e.animT*2)*1.2,.9);}}
 function drawErrantBubble(e){const left=e.cost-e.paid;const w=150;const bx=e.x-w/2,by=e.y-178;ctx.fillStyle='rgba(35,26,54,.88)';roundRect(bx,by,w,58,14);ctx.fill();
   ctx.fillStyle='#F7EFDF';ctx.font='bold 15px Trebuchet MS, sans-serif';ctx.textAlign='center';ctx.fillText(e.name+', errant',e.x,by+20);
   drawStatic('piece',e.x-16,by+45,22,{foot:.5});ctx.font='bold 17px Trebuchet MS, sans-serif';ctx.fillStyle=have('or')>0?'#F7EFDF':'#E98B7A';ctx.textAlign='left';ctx.fillText(left,e.x+2,by+51);}
@@ -877,14 +904,15 @@ function drawUnit(u,kind,scale){
   ctx.restore();
   if(!u.dead&&u.hp<u.max)bar(u.x,u.y-120*scale,44,u.hp/u.max,G.enemies.includes(u)||G.animals.includes(u)?'#D9534F':'#7BC86C');
 }
-function drawHero(H){const st=H.state;const [sheet,frames,fps]=ANIMS.hero[st]||ANIMS.hero.idle;const f=frames[Math.floor(H.animT*fps)%frames.length];
+function drawHero(H){const st=H.state;const [sheet0,frames,fps]=ANIMS.hero[st]||ANIMS.hero.idle;const sheet=heroSheet(sheet0);const f=frames[Math.floor(H.animT*fps)%frames.length];
   shadow(H.x,H.y,44);ctx.save();drawCell(sheet,H.dir,f,H.x,H.y,1.02);if(H.flash>0){ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.6;drawCell(sheet,H.dir,f,H.x,H.y,1.02);}ctx.restore();
   if(H.hp<H.max)bar(H.x,H.y-150,50,H.hp/H.max,'#7BC86C');}
 function drawWorker(w){if(w.dead&&w.dead>.6)return;const sheet=w.kind==='basile'?'basile-marche':'idris-marche';shadow(w.x,w.y,40);
   ctx.save();if(w.dead){ctx.globalAlpha=1-Math.min(1,w.dead/.5);}
-  if(w.state==='work'){const rows=w.kind==='basile'?[0,1,2,1]:[3,4,5,4];drawCell('recrues',w.dir,rows[Math.floor(w.animT*4.5)%4],w.x,w.y,.86);}
-  else if(w.state==='walk'){drawCell(sheet,w.dir,Math.floor(w.animT*10)%8,w.x,w.y,.86,true);}
-  else drawCell(sheet,w.dir,0,w.x,w.y,.86,true);
+  const side=[0,1,1,1,0,-1,-1,-1][w.dir||0]||1;
+  if(w.state==='work'){if(!drawVil(w,'repos',0,w.x,w.y,.86,Math.max(0,Math.sin(w.animT*8.6))*.2*side-.04*side)){const rows=w.kind==='basile'?[0,1,2,1]:[3,4,5,4];drawCell('recrues',w.dir,rows[Math.floor(w.animT*4.5)%4],w.x,w.y,.86);}}
+  else if(w.state==='walk'||w.state==='run'){if(!drawVil(w,'marche',Math.floor(w.animT*10),w.x,w.y,.86))drawCell(sheet,w.dir,Math.floor(w.animT*10)%8,w.x,w.y,.86,true);}
+  else if(!drawVil(w,'repos',reposFrame(w.animT),w.x,w.y,.86))drawCell(sheet,w.dir,0,w.x,w.y,.86,true);
   ctx.restore();
   if(w.carry>0)drawStatic(w.res==='bois'?'buche':'pierre',w.x+18,w.y-96,26,{foot:.5});}
 function arrowPos(a){const t=Math.min(1,a.t);const gx=a.x0+(a.x1-a.x0)*t,gy=a.y0+(a.y1-a.y0)*t;const h=a.h0*(1-t)+a.H*4*t*(1-t);
@@ -939,7 +967,11 @@ function objective(){const H=G.hero;
         return {t:'Fais entrer le hameau dans l’âge du bourg (bois, pierre, or)',target:a};}
       return {t:'Le bourg est né',target:null};}
     case 6:{const c=nearestOf(G.cages,c=>!c.open);const n=G.cages.filter(c=>c.open&&c.prisoner!=='gens').length;return {t:`Libère les héros captifs (${n}/3)`,target:c&&(c.camp.dead?c:c.camp)};}
-    default:return {t:G.corvin&&!G.corvin.dead?'Marche sur le fort de Corvin et défais le baron':'Abats le fort de Corvin',target:G.fort};
+    default:{const sal=G.enemies.filter(e=>e.sally&&!e.dead);
+      if(sal.length)return {t:`Bataille de la vallée : bats l’armée du baron (${sal.length} soldats)`,target:nearestOf(sal)};
+      if(!G.sally){const n=armyN();if(n<10){const sl=nearestSlot(['lancier','archer']);if(sl)return {t:`Lève ton armée à l’armurerie (${n}/10 soldats)`,target:sl};}
+        return {t:'Marche sur le château avec ton armée',target:G.fort};}
+      return {t:G.corvin&&!G.corvin.dead?'Prends le château et défais le baron Corvin':'Abats les murs du château',target:G.fort};}
   }}
 function updatePhaseHud(){let t,f;
   if(G.phase==='jour'){t=`Ch. ${G.ch} · Jour ${G.day} · ${Math.ceil(G.phaseT)} s`;f=1-G.phaseT/G.phaseLen;}
@@ -1127,7 +1159,7 @@ function musicTo(k){SND.cur=k;for(const m of Object.values(SND.mus)){if(m===SND.
 function sndStart(){musicTo(null);}
 function musicNow(k){if(!SND.ctx)return;SND.cur=k;for(const [n,m] of Object.entries(SND.mus)){if(n===k){m.v=m.max;m.el.volume=m.max;m.el.currentTime=0;m.el.play().catch(()=>{});}else{m.v=0;m.el.volume=0;m.el.pause();}}}
 function sndUpdate(dt){if(!SND.ctx||!G)return;
-  const want=G.phase==='nuit'?(G.ch>=7?'corvin':G.night%2?'nuit1':'nuit2'):(G.ch>=7&&dist(G.hero,G.fort)<1600?'corvin':G.ch>=6?'theme2':G.day===1?'theme1':G.day%2?'jour1':'jour2');if(SND.cur!==want&&!G.over)musicTo(want);
+  const want=G.phase==='nuit'?(G.ch>=7?'corvin':G.night%2?'nuit1':'nuit2'):(G.ch>=7&&(dist(G.hero,G.fort)<1600||G.enemies.some(e=>e.sally&&!e.dead))?'corvin':G.ch>=6?'theme2':G.day===1?'theme1':G.day%2?'jour1':'jour2');if(SND.cur!==want&&!G.over)musicTo(want);
   for(const k in SND.mus){const m=SND.mus[k];const tgt=k===SND.cur?m.max:0;m.v+=(tgt-m.v)*Math.min(1,dt*.8);if(Math.abs(m.v-tgt)<.003)m.v=tgt;m.el.volume=clamp(m.v,0,1);if(m.v===0&&!m.el.paused&&k!==SND.cur)m.el.pause();}
   const n=G.light||0;if(SND.amb['amb-jour'])SND.amb['amb-jour'].gain.value=(1-n)*.35;if(SND.amb['amb-nuit'])SND.amb['amb-nuit'].gain.value=n*.45;if(SND.amb['feu-camp'])SND.amb['feu-camp'].gain.value=G.fire.lit?clamp(1-dist(G.hero,G.fire)/650,0,1)*.55:0;}
 function sample(n,vol,x,y,rate,seg){const b=SND.buf[n],j=SND.idx;if(!b)return;const c=SND.ctx;const offs=seg?[seg]:(j&&j.effets[n])||[[0,b.duration]];const o=offs[Math.floor(Math.random()*offs.length)];
@@ -1194,6 +1226,7 @@ function migrateG(g,fresh){
   const key=s=>s.type+'|'+Math.round(s.x)+'|'+Math.round(s.y);const have=new Set(g.slots.map(key));
   fresh.slots.forEach(s=>{if(s.seg)return;if(!have.has(key(s)))g.slots.push(s);});
   g.segs.forEach(sg=>{if(sg.alive&&sg.built==null)sg.built=true;});
+  if(g.pstage==null)g.pstage=g.cages.some(c=>c.open&&c.prisoner==='forgeron')?2:(g.armory&&g.armory.state===1)?1:0;
   g.sv=SAVE_V;return g;}
 function loadGame(){let g=null;try{const s=localStorage.getItem(SAVE_KEY);if(s)g=unpackG(s);}catch(e){g=null;}if(!g)return false;
   try{newGame();g=migrateG(g,G);}catch(e){}
