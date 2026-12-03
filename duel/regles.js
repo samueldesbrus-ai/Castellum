@@ -207,7 +207,7 @@ function marche(v, p, arret, dt, grille, carte) {
 }
 
 export function pasEco(S, carte, grille, dt, heros, evts) {
-  recolteHeros(S, carte, dt);
+  recolteHeros(S, carte, dt, evts);
   // jour, nuit, impôt à l'aube
   const cyc = Math.floor(S.t / CYCLE);
   if (cyc > S.cycle) {
@@ -281,11 +281,35 @@ export function pasEco(S, carte, grille, dt, heros, evts) {
 }
 
 // le héros récolte aussi : immobile près d'un arbre, d'un rocher ou d'un filon, il coupe tout seul
-// (un peu plus vite qu'un villageois) et ce qu'il récolte va directement dans les réserves
+// (un peu plus vite qu'un villageois). Comme en solo, la récolte s'empile dans ses bras
+// et il la dépose en passant à son donjon (ou à l'atelier / la carrière qui accepte la ressource).
 const PORTEE = { a: 80, r: 98, f: 104 }, TYPE = { a: 'bois', r: 'pierre', f: 'or' };
-function recolteHeros(S, carte, dt) {
+export function capHeros(S, j) { const d = donjonDe(S, j); return 20 + 5 * ((d ? d.niv : 1) - 1); }
+export function chargeHeros(J) { const c = J.charge || {}; return (c.bois || 0) + (c.pierre || 0) + (c.or || 0); }
+function recolteHeros(S, carte, dt, evts) {
   S.joueurs.forEach((J, j) => {
+    const C = J.charge || (J.charge = { bois: 0, pierre: 0, or: 0 });
+    // dépôt : au donjon, ou au dépôt qui accepte ce qu'il porte
+    if (chargeHeros(J) > 0) {
+      const k = C.bois ? 'bois' : C.pierre ? 'pierre' : 'or';
+      let ici = false;
+      for (const b of S.bat) {
+        if (b.j !== j || b.niv < 1) continue;
+        if (b.type !== 'donjon' && !(BAT[b.type].depot || []).includes(k)) continue;
+        const c = centreBat(b), R = b.type === 'donjon' ? 230 : 170;
+        if (Math.hypot(J.x - c.x, (J.y - c.y) * 1.3) < R) { ici = true; break; }
+      }
+      if (ici) {
+        J.depT = (J.depT || 0) - dt;
+        if (J.depT <= 0) {
+          J.depT = .05; C[k]--; S.res[j][k]++; J.dep = J.dep || { bois: 0, pierre: 0, or: 0 }; J.dep[k]++;
+          if (!chargeHeros(J)) { evts.push({ t: 'depot', j, ...J.dep }); J.dep = null; }
+        }
+      }
+    }
     if (J.bouge) { J.travail = null; J.recT = 0; return; }
+    const cap = capHeros(S, j);
+    if (chargeHeros(J) >= cap) { if (J.travail) evts.push({ t: 'plein', j }); J.travail = null; return; }
     let best = null, bd = 1e9;
     for (const k of ['a', 'r', 'f']) {
       const L = k === 'a' ? carte.arbres : k === 'r' ? carte.rochers : carte.filons, st = S.noeuds[k];
@@ -301,7 +325,7 @@ function recolteHeros(S, carte, dt) {
     J.dir = dirCol(best.o.x - J.x, best.o.y - J.y);
     J.recT = (J.recT || 0) + dt;
     if (J.recT >= RECOLTE[T] * .75) {
-      J.recT = 0; S.noeuds[best.k][best.i]--; S.res[j][T]++;
+      J.recT = 0; S.noeuds[best.k][best.i]--; C[T]++;
       (S.change || (S.change = [])).push([best.k, best.i, S.noeuds[best.k][best.i]]);
     }
   });

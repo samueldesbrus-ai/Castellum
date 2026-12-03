@@ -1,7 +1,7 @@
 // Ex Ruinis — duel : salon, connexion au serveur et affichage de la partie à deux.
 // S'appuie sur les outils de dessin du jeu solo (IMG, drawStatic, drawTree, drawCell, cam, ZOOM…).
 import { HEROS, ORDRE_HEROS, TAILLES, VERSION, genCarte, grilleCollisions, pasHeros, codeValide, nouveauCode } from './monde.js';
-import { BAT } from './regles.js';
+import { BAT, capHeros } from './regles.js';
 import { socketLocal } from './local.js';
 import { initRoyaume, montrerUI, recevoirInit, recevoirEco, recevoirEtat, recevoirEvt, avancer, listeDessin, dessinerGrille, dessinerFantome, dessinerNuit, sourcesVue, nuitForce, miniCarte, niveauDonjon } from './royaume.js';
 
@@ -297,7 +297,7 @@ function appliquerEtat(j, force) {
   j.forEach((s, i) => {
     let H = D.h[i];
     if (!H) H = D.h[i] = { x: s[0], y: s[1], dir: s[2], bouge: !!s[3], animT: 0, ix: 0, iy: 0 };
-    H.sx = s[0]; H.sy = s[1]; H.sdir = s[2]; H.sbouge = s[3] === 1; H.travail = s[3] === 2;
+    H.sx = s[0]; H.sy = s[1]; H.sdir = s[2]; H.sbouge = s[3] === 1; H.travail = s[3] === 2; H.charge = { bois: s[4] | 0, pierre: s[5] | 0, or: s[6] | 0 };
     if (force) { H.x = s[0]; H.y = s[1]; H.dir = s[2]; }
   });
 }
@@ -425,6 +425,18 @@ function dessinerHeros(H, p, moi) {
   const b = 'duel/heros-' + p.heros + '-b';
   if (H.travail && !H.bouge && IMG[b] && IMG[b].width) drawCell(b, H.sdir || 0, [3, 4, 4, 5][Math.floor(H.animT * 7) % 4], H.x, H.y, 1.02);
   else drawCell(sheet, H.dir || 0, fr, H.x, H.y, 1.02);
+  // la récolte s'empile dans ses bras, comme en solo
+  const C = H.charge; const n = C ? C.bois + C.pierre + C.or : 0;
+  if (n > 0) {
+    let k = 0;
+    const pile = (ico, nb, w) => { for (let i = 0; i < nb && k < 14; i++, k++) drawStatic(ico, H.x - 4 + (k % 2) * 6, H.y - 132 - k * 7, w, { foot: .5 }); };
+    pile('buche', C.bois, 36); pile('pierre', C.pierre, 26); pile('piece', C.or, 24);
+    if (moi && D.S) {
+      const cap = capHeros(D.S, D.vous), ty = H.y - 150 - Math.min(n, 14) * 7;
+      ctx.font = 'bold 18px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#231A36'; ctx.fillStyle = n >= cap ? '#FFB36B' : '#F7EFDF';
+      ctx.strokeText(n + '/' + cap, H.x + 42, ty); ctx.fillText(n + '/' + cap, H.x + 42, ty);
+    }
+  }
   ctx.font = 'bold 16px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(35,26,54,.9)'; ctx.fillStyle = HEROS[p.heros].couleur;
   const nom = (p.nom || HEROS[p.heros].nom) + (moi ? '' : p.enLigne ? '' : ' (absent)');
   ctx.strokeText(nom, H.x, H.y + 30); ctx.fillStyle = '#FFF4E0'; ctx.fillText(nom, H.x, H.y + 30);

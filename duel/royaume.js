@@ -95,6 +95,8 @@ export function recevoirEvt(m) {
   if (m.t === 'impot' && mien) { toast('L\'aube se lève : +' + m.n + ' or d\'impôt', 2.6); if (typeof snd === 'function') snd('bourse', .6); }
   if (m.t === 'fini' && mien) toast(BAT[m.type].nom + (m.niv > 1 ? ' niveau ' + m.niv : '') + ' terminé' + (BAT[m.type].nom.endsWith('e') && m.type !== 'atelier' ? 'e' : ''), 2.2);
   if (m.t === 'vil' && mien) toast('Un nouveau villageois rejoint ton royaume', 2.2);
+  if (m.t === 'plein' && mien) toast('Ton héros est chargé : rapporte tout au donjon', 2.2);
+  if (m.t === 'depot' && mien) { const L = ['bois', 'pierre', 'or'].filter(k => m[k]).map(k => m[k] + ' ' + k); toast('Déposé : ' + L.join(', '), 1.8); if (typeof snd === 'function') snd('bourse', .4); }
 }
 function noeuds(L) {
   for (const [k, i, v] of L) {
