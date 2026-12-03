@@ -35,7 +35,11 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #phase{background:rgba(35,26,54,.82);border-radius:14px;padding:6px 12px;text-align:center;min-width:150px}
 #phase .t{font-weight:700;font-size:16px}
 #phase .bar{height:6px;border-radius:3px;background:#45386A;margin-top:5px;overflow:hidden}
-#obj{font-size:13px;margin-top:5px;color:#F7D9A8;max-width:260px}#barmy.on{background:#F0A25A}#obj.hint{color:#FFE9A8;font-weight:bold}#phase{pointer-events:auto;cursor:pointer}
+#obj{font-size:13px;margin-top:5px;color:#F7D9A8;max-width:260px}#boss{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 200px);width:min(78vw,420px);z-index:6;pointer-events:none;text-align:center}
+@media (orientation:landscape){#boss{top:auto;bottom:calc(env(safe-area-inset-bottom) + 64px)}}
+#bossn{font:16px 'Luckiest Guy',Trebuchet MS,sans-serif;color:#F7EFDF;text-shadow:0 2px 4px #000;letter-spacing:.5px}
+#bossb{height:12px;border-radius:7px;background:rgba(20,10,20,.75);border:2px solid #E8C27A;overflow:hidden;margin-top:3px}#bossb i{display:block;height:100%;width:100%;background:linear-gradient(#E0533F,#9E2A20);transition:width .2s}
+#barmy.on{background:#F0A25A}#obj.hint{color:#FFE9A8;font-weight:bold}#phase{pointer-events:auto;cursor:pointer}
 #phase .bar i{display:block;height:100%;width:0;background:var(--orange)}
 #keep{background:rgba(35,26,54,.82);border-radius:14px;padding:6px 10px;font-size:13px;min-width:110px}
 #keep .bar{height:7px;border-radius:4px;background:#45386A;margin-top:4px;overflow:hidden}
@@ -114,7 +118,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
  </div>
  <div id="phase"><div class="t" id="pt">Jour 1</div><div class="bar"><i id="pb"></i></div><div id="obj"></div></div>
  <div id="keep"><span id="kname">Camp</span><div class="bar"><i id="kb"></i></div></div>
- <div id="hb" style="position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom) + 34px);display:flex;gap:6px"><button class="hbtn" id="barmy" title="Armée" style="display:none">📯</button><button class="hbtn" id="bsnd" title="Son">🔊</button><button class="hbtn" id="bcards" title="Personnages">🃏</button></div>
+ <div id="hb" style="position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom) + 34px);display:flex;gap:6px"><div id="boss" style="display:none"><div id="bossn">Baron Corvin</div><div id="bossb"><i></i></div></div><button class="hbtn" id="barmy" title="Armée" style="display:none">📯</button><button class="hbtn" id="bsnd" title="Son">🔊</button><button class="hbtn" id="bcards" title="Personnages">🃏</button></div>
 </div>
 <div id="toast"></div>
 <div id="chap"><div class="n"></div><div class="t"></div><div class="d"></div></div>
@@ -136,7 +140,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
  </div>
 </div>
 <div id="end" class="overlay hidden">
- <div class="box"><img id="crown" alt="" style="display:none;height:220px;margin:-10px auto 4px;filter:drop-shadow(0 8px 18px rgba(0,0,0,.5))"><h1 id="et">Victoire</h1><p id="ep"></p><p id="eq" style="font-style:italic;font-family:Georgia,serif;color:#FFE2A8;display:none"></p><button class="btn" id="bdawn" style="display:none">Reprendre à l’aube</button> <button class="btn" id="again">Rejouer</button></div>
+ <div class="box"><img id="crown" alt="" style="display:none;height:220px;margin:-10px auto 4px;filter:drop-shadow(0 8px 18px rgba(0,0,0,.5))"><h1 id="et">Victoire</h1><p id="ep"></p><p id="eq" style="font-style:italic;font-family:Georgia,serif;color:#FFE2A8;display:none"></p><button class="btn" id="bfree" style="display:none">Continuer dans ton fief</button> <button class="btn" id="bdawn" style="display:none">Reprendre à l’aube</button> <button class="btn" id="again">Rejouer</button></div>
 </div>
 <script>
 'use strict';
@@ -310,7 +314,7 @@ function genWorld(){
   ['gens','chasseresse','vieux-capitaine','forgeron'].forEach((pr,i)=>{const c=cs[i];if(!c)return;G.cages.push({x:c.x+175,y:c.y+40,camp:c,prisoner:pr,open:false});
     if(pr!=='gens'){c.hp=c.max=150;[['sergent',-90,150],['sergent',90,150],['capitaine',0,210]].forEach(([k,dx,dy])=>{spawnEnemy(k,{x:c.x+dx,y:c.y+dy});const e=G.enemies[G.enemies.length-1];e.x=c.x+dx;e.y=c.y+dy;e.home={x:e.x,y:e.y};e.state='idle';e.camp=c;});}});
   // le fort du baron Corvin
-  const fort={kind:'camp',fort:true,x:7650,y:2250,hp:600,max:600,gold:80,dead:0,flash:0};G.camps.push(fort);G.fort=fort;
+  const fort={kind:'camp',fort:true,x:7650,y:2250,hp:1600,max:1600,gold:80,dead:0,flash:0};G.camps.push(fort);G.fort=fort;
   G.trees=G.trees.filter(t=>Math.hypot(t.x-fort.x,t.y-fort.y)>420);G.rocks=G.rocks.filter(t=>Math.hypot(t.x-fort.x,t.y-fort.y)>420);G.chests=G.chests.filter(t=>Math.hypot(t.x-fort.x,t.y-fort.y)>500);
   [['corvin',0,170],['capitaine',-170,150],['capitaine',170,150],['sergent',-260,60],['sergent',260,60],['archerE',-120,250],['archerE',120,250]].forEach(([k,dx,dy])=>{spawnEnemy(k,{x:fort.x+dx,y:fort.y+dy});const e=G.enemies[G.enemies.length-1];e.x=fort.x+dx;e.y=fort.y+dy;e.home={x:e.x,y:e.y};e.state='idle';e.camp=fort;if(k==='corvin')G.corvin=e;});
 
@@ -416,7 +420,7 @@ function build(s){
   else if(s.type==='carriere'){G.carriere={x:s.x,y:s.y};G.decor.push({k:'carriere',x:s.x,y:s.y,w:220,pop:0,r:80});s.done=true;addBuilt(s.x,s.y,110);G.slots.push({type:'recrue-p',x:s.x-170,y:s.y+70,r:46,cost:{or:12},paid:{},ch:5});toast('Carrière : recrute des carriers');}
   else if(s.type==='recrue-p'){spawnWorker('idris',s.x,s.y);s.paid={};}
   else if((s.type==='lancier'||s.type==='archer')&&G.ch>=5){spawnAlly(s.type==='lancier'?'lancier':'archerA',s.x,s.y,true);const n=armyN(),cap=armyCap();
-    toast(`Une recrue du bourg prend les armes : ${s.type==='lancier'?'lancier':'archer'} (armée ${n}/${cap})`+(n>=cap?(G.age<2?' — passe à l’âge suivant pour l’agrandir':''):''),2.2);showCard(s.type==='lancier'?'lancier':'archerA');s.paid={};}
+    s.cost={or:(s.type==='lancier'?6:8)+2*n};toast(`Une recrue du bourg prend les armes : ${s.type==='lancier'?'lancier':'archer'} (armée ${n}/${cap}, prochaine recrue ${s.cost.or} or)`+(n>=cap?(G.age<2?' — passe à l’âge suivant pour l’agrandir':''):''),2.2);showCard(s.type==='lancier'?'lancier':'archerA');s.paid={};}
   else if(s.type==='lancier'||s.type==='archer'){
     let w=null,bd=1e9;for(const x of G.workers){if(x.dead||x.hidden)continue;const d=dist(x,s);if(d<bd){bd=d;w=x;}}
     if(w){G.workers.splice(G.workers.indexOf(w),1);spawnAlly(s.type==='lancier'?'lancier':'archerA',s.x,s.y,true);
@@ -455,19 +459,31 @@ function edgePoint(a){const R=G.R+200;return {x:clamp(CENTER.x+Math.cos(a)*R,80,
 function raid(){const H=G.hero;const tg=[H,...G.workers.filter(w=>!w.hidden&&!w.dead)];const t=tg[Math.floor(Math.random()*tg.length)];
   const a=Math.atan2((t.y-CENTER.y)/RY,t.x-CENTER.x)+rnd(-.5,.5);const sp=edgePoint(a);const L=compose(Math.max(2,Math.round(budget(G.night+1)*.22)),G.night+1);
   L.forEach((k,i)=>G.spawnQ.push({k,t:i*.6,sp,raid:true}));toast('Des éclaireurs du baron approchent !',2.2);snd('cor',.5);}
-const EST={corvin:{hp:200,spd:62,dmg:18,range:62,gold:60,scale:1.12,wall:3},piquier:{hp:6,spd:72,dmg:4,range:48,gold:1,scale:.92,wall:1},archerE:{hp:4,spd:66,dmg:3,range:290,gold:2,scale:.92,wall:.5},sergent:{hp:20,spd:46,dmg:10,range:55,gold:4,scale:1,wall:2.5},capitaine:{hp:60,spd:60,dmg:14,range:58,gold:15,scale:1.08,wall:2}};
+const EST={corvin:{hp:700,spd:62,dmg:18,range:62,gold:60,scale:1.12,wall:3},piquier:{hp:6,spd:72,dmg:4,range:48,gold:1,scale:.92,wall:1},archerE:{hp:4,spd:66,dmg:3,range:290,gold:2,scale:.92,wall:.5},sergent:{hp:20,spd:46,dmg:10,range:55,gold:4,scale:1,wall:2.5},capitaine:{hp:60,spd:60,dmg:14,range:58,gold:15,scale:1.08,wall:2}};
 function sallyForth(){G.sally=G.t;const f=G.fort;const L=[];for(let i=0;i<10;i++)L.push('piquier');for(let i=0;i<7;i++)L.push('archerE');for(let i=0;i<6;i++)L.push('sergent');for(let i=0;i<3;i++)L.push('capitaine');
   const ang=Math.atan2(G.hero.y-f.y,G.hero.x-f.x);const cx=f.x+Math.cos(ang)*300,cy=f.y+Math.sin(ang)*240;
   L.forEach((k,i)=>{const row=Math.floor(i/7),col=i%7;const px=-Math.sin(ang),py=Math.cos(ang);const back=k==='archerE'?60:0;
     G.spawnQ.push({k,t:row*.5+col*.06,sp:{x:cx+px*(col-3)*70-Math.cos(ang)*(row*60+back),y:cy+py*(col-3)*50-Math.sin(ang)*(row*45+back)},sally:true});});
   const el=$('chap');el.querySelector('.n').textContent='La bataille de la vallée';el.querySelector('.t').textContent='Corvin attaque !';el.querySelector('.d').textContent='Le baron jette toute son armée contre toi. Tiens bon, et le château sera à toi.';
   el.classList.add('on');G.chapShow=true;clearTimeout(chapTO);chapTO=setTimeout(()=>{el.classList.remove('on');if(G)G.chapShow=false;if(G&&!G.seen.corvin)showCard('corvin');},4600);snd('cor');snd('chapitre');}
+// Corvin : sa garde accourt à 2/3 de sa vie, il entre en rage à 1/3, et il charge régulièrement.
+function corvinAI(e,dt){const H=G.hero;const f=e.hp/e.max;
+  const call=(L,msg)=>{L.forEach((k,i)=>{spawnEnemy(k,{x:e.x+Math.cos(i*2.1)*140,y:e.y+Math.sin(i*2.1)*100});const n=G.enemies[G.enemies.length-1];n.x=e.x+Math.cos(i*2.1)*140;n.y=e.y+Math.sin(i*2.1)*100;n.home={x:G.fort.x,y:G.fort.y+260};n.camp=G.fort;n.prov=12;});toast(msg,3);snd('cor');};
+  if(!e.ph1&&f<.66){e.ph1=1;call(['sergent','sergent','archerE','archerE'],'Corvin sonne l’alarme : sa garde accourt !');}
+  if(!e.ph2&&f<.33){e.ph2=1;e.spd*=1.35;e.dmg=26;call(['capitaine','capitaine'],'Corvin entre dans une rage noire !');}
+  if(e.charge>0){e.charge-=dt;e.x+=e.cdx*e.spd*3.6*dt;e.y+=e.cdy*e.spd*3.6*dt;e.state='run';
+    if(!e.chit&&!H.dead&&dist(e,H)<75){e.chit=1;hurtUnit(H,30);H.x+=e.cdx*90;H.y+=e.cdy*90;puff(H.x,H.y-40,10,'#E0C9A6');snd('epee',.8,H.x,H.y);}
+    for(const a of G.allies)if(!a.dead&&!a.down&&dist(e,a)<70)hurt(a,15);return true;}
+  e.chargeCd=(e.chargeCd==null?4:e.chargeCd)-dt;
+  if(e.chargeCd<=0&&(e.alert||e.prov>0)&&!H.dead){const d=dist(e,H);if(d>120&&d<420){e.chargeCd=f<.33?4.5:7;e.charge=.55;e.chit=0;e.cdx=(H.x-e.x)/d;e.cdy=(H.y-e.y)/d;e.dir=dirCol(e.cdx,e.cdy);
+      if(!G.said.charge){G.said.charge=1;toast('Corvin charge ! Écarte-toi de sa route',2.2);}snd('grogne',.7,e.x,e.y);return true;}}
+  return false;}
 function startNight(){
   G.phase='nuit';G.night++;
   const nSides=G.night<3?1:G.night<6?2:3;const sides=[];for(let i=0;i<nSides;i++)sides.push(edgePoint(rnd(0,Math.PI*2)));
-  let t=1.5;const list=G.sally?[]:compose(budget(G.night),G.night);G.waveSize=list.length;
+  let t=1.5;const list=(G.sally||G.free)?[]:compose(budget(G.night),G.night);G.waveSize=list.length;
   list.forEach((k,i)=>{G.spawnQ.push({k,t:t+i*(22/Math.max(1,list.length)),sp:sides[i%nSides]});});
-  G.phaseT=0;toast(G.sally?'Nuit calme : le baron n’a plus personne à envoyer contre toi':G.night===1?'La nuit tombe. Des éclaireurs du baron rôdent…':`Nuit ${G.night} : les hommes du baron arrivent !`);G.nightSides=sides;snd('cor');
+  G.phaseT=0;toast(G.free?'Nuit paisible sur la vallée libérée':G.sally?'Nuit calme : le baron n’a plus personne à envoyer contre toi':G.night===1?'La nuit tombe. Des éclaireurs du baron rôdent…':`Nuit ${G.night} : les hommes du baron arrivent !`);G.nightSides=sides;snd('cor');
   G.workers.forEach(w=>{w.goHome=true;});
 }
 function spawnEnemy(k,sp){const s=EST[k];G.enemies.push({kind:k,x:sp.x+rnd(-40,40),y:sp.y+rnd(-40,40),hp:s.hp,max:s.hp,spd:s.spd*rnd(.9,1.1),dmg:s.dmg,range:s.range,gold:s.gold,scale:s.scale,wallMul:s.wall,dir:0,state:'run',animT:rnd(0,1),atkCd:rnd(0,1),flash:0,dead:0,target:null});}
@@ -597,6 +613,7 @@ function update(dt){
   // ennemis
   for(const e of G.enemies){if(e.dead){e.dead+=dt;continue;}
     e.animT+=dt;e.atkCd-=dt;if(e.flash>0)e.flash-=dt;
+    if(e===G.corvin&&corvinAI(e,dt))continue;
     if(e.home){if(e.prov>0)e.prov-=dt;if(e.camp&&!H.dead&&dist(H,e.camp)<340&&!(e.prov>0)){e.prov=3;}let tg=null,tdd=e.prov>0?600:e.kind==='archerE'?320:240;const cs=[...G.allies.filter(a=>a.mode!=='tower'&&!(a.down>0)),...G.workers.filter(w=>!w.hidden),...(H.dead?[]:[H])];
       for(const a of cs){if(a.dead)continue;const d=dist(e,a);if(d<tdd&&Math.hypot(a.x-e.home.x,a.y-e.home.y)<(e.prov>0?800:520)){tdd=d;tg=a;}}
       e.alert=!!tg;
@@ -678,7 +695,7 @@ function update(dt){
   // flèches
   for(const a of G.arrows){if(a.stuck){a.stuck+=dt;continue;}a.t+=dt/a.dur;
     if(a.t>=1){a.t=1;const tg=a.target;if(tg&&!tg.dead&&Math.hypot((tg.x||0)-a.x1,(tg.y||0)-a.y1)<46){
-        if(a.side==='ally')hurt(tg,a.dmg);else hurtUnit(tg,a.dmg);a.done=true;sfx('etincelle',3,a.x1,a.y1-50,70,.25);snd('touche',.45,a.x1,a.y1);}else a.stuck=.01;}}
+        if(a.side==='ally'){if(tg.fort&&!G.said.pierre){G.said.pierre=1;toast('Les flèches se brisent sur les murs du château : envoie tes lanciers et tes héros au corps à corps',3.6);}hurt(tg,tg.fort?a.dmg*.25:a.dmg);}else hurtUnit(tg,a.dmg);a.done=true;sfx('etincelle',3,a.x1,a.y1-50,70,.25);snd('touche',.45,a.x1,a.y1);}else a.stuck=.01;}}
   G.arrows=G.arrows.filter(a=>!a.done&&!(a.stuck>2.2));
   // pièces
   for(const c of G.coins){c.t+=dt;if(c.z>0||c.vz>0){c.vz-=1100*dt;c.z+=c.vz*dt;c.x+=c.vx*dt;c.y+=c.vy*dt;if(c.z<=0){c.z=0;c.vz=Math.abs(c.vz)>120?-c.vz*.35:0;c.vx*=.5;c.vy*=.5;}}
@@ -698,12 +715,14 @@ function update(dt){
   if(G.armory.pop!=null&&G.armory.pop<1)G.armory.pop+=dt*2.5;
   G.regT=(G.regT||0)-dt;if(G.regT<=0){G.regT=5;for(const t of G.trees){if(t.thorn||t.wood>0)continue;if(t.cut==null){t.cut=G.t;continue;}
       if(G.t-t.cut>240&&dist(t,H)>600&&!G.built.some(b=>Math.hypot(b.x-t.x,b.y-t.y)<b.r+60)){t.wood=5;t.cut=null;t.hits=0;t.pop=0;}}}
-  G.chapT=(G.chapT||0)-dt;if(G.chapT<=0){G.chapT=.5;updateArmyBtn();if(G.ch<7&&gateDone())startChapter(G.ch+1);
-    if(G.ch===7&&G.fort.dead&&G.corvin&&G.corvin.dead){endGame(true);return;}
+  G.chapT=(G.chapT||0)-dt;if(G.chapT<=0){G.chapT=.5;updateArmyBtn();
+    {const c=G.corvin,on=c&&!c.dead&&!H.dead&&dist(c,H)<760;$('boss').style.display=on?'':'none';if(on)$('bossb').firstChild.style.width=Math.max(0,c.hp/c.max*100)+'%';}
+    if(!G.said.filon&&G.rocks.some(r=>r.filon&&r.stone>0&&dist(r,H)<320)){G.said.filon=1;toast('Filon d’or : frappe-le pour en tirer des pièces. La pierre, elle, vient des rochers gris.',4.2);}if(G.ch<7&&gateDone())startChapter(G.ch+1);
+    if(!G.won&&G.ch===7&&G.fort.dead&&G.corvin&&G.corvin.dead){endGame(true);return;}
     for(const e of G.enemies){if(!e.dead&&!G.seen[e.kind]&&dist(e,H)<520&&inTerr(e.x,e.y,-200)){showCard(e.kind);break;}}
     for(const a of G.animals){if(!a.dead&&!G.seen[a.kind]&&dist(a,H)<520){showCard(a.kind);break;}}
     if(G.ch>=7&&!G.seen.corvin&&dist(G.fort,H)<1400&&!G.sally)showCard('corvin');
-    if(G.ch>=7&&!G.sally&&G.phase==='jour'&&G.phaseT>45&&!H.dead&&G.t-(G.ch7t||(G.ch7t=G.t))>20&&(dist(G.fort,H)<1100||(armyN()>=10&&G.rally&&dist(G.fort,H)<1900)))sallyForth();
+    if(G.ch>=7&&!G.sally&&G.phase==='jour'&&G.phaseT>45&&!H.dead&&G.t-(G.ch7t||(G.ch7t=G.t))>20&&(dist(G.fort,H)<1100||(armyN()>=12&&G.rally&&dist(G.fort,H)<1900)))sallyForth();
     if(G.sally&&!G.sallyDone&&G.t-G.sally>8&&!G.enemies.some(e=>e.sally&&!e.dead)){G.sallyDone=true;toast('L’armée du baron est en déroute ! Il ne reste que Corvin et sa garde.',3.6);snd('chapitre');}}
   sndUpdate(dt);
   G.unlockT=(G.unlockT||0)-dt;if(G.unlockT<=0){G.unlockT=.4;const nw=[];G.slots.forEach(sl=>{if(!sl.born&&slotVisible(sl)){sl.born=G.t;if(G.t>1&&sl.type!=='mur'&&sl.type!=='porte'&&!sl.ring&&!sl.fond)nw.push(sl);}});
@@ -988,9 +1007,9 @@ function objective(){const H=G.hero;
         return {t:'Fais entrer le hameau dans l’âge du bourg (bois, pierre, or)',target:a};}
       return {t:'Le bourg est né',target:null};}
     case 6:{const c=nearestOf(G.cages,c=>!c.open);if(c&&!c.camp.dead&&!G.rally&&armyN())return {t:'Sonne le cor 📯 pour emmener ton armée vers le camp des héros',target:c.camp};const n=G.cages.filter(c=>c.open&&c.prisoner!=='gens').length;return {t:`Libère les héros captifs (${n}/3)`,target:c&&(c.camp.dead?c:c.camp)};}
-    default:{const sal=G.enemies.filter(e=>e.sally&&!e.dead);
+    default:{if(G.free)return {t:'La vallée est libre : bâtis, explore, fais grandir ton fief',target:null};const sal=G.enemies.filter(e=>e.sally&&!e.dead);
       if(sal.length)return {t:`Bataille de la vallée : bats l’armée du baron (${sal.length} soldats)`,target:nearestOf(sal)};
-      if(!G.sally){const n=armyN();if(n<10){const sl=nearestSlot(['lancier','archer']);if(sl)return {t:`Lève ton armée à l’armurerie (${n}/10 soldats)`,target:sl};}
+      if(!G.sally){const n=armyN();if(n<12){const sl=nearestSlot(['lancier','archer']);if(sl)return {t:`Lève ton armée à l’armurerie (${n}/12 soldats)`,target:sl};}
         return {t:G.rally?'Marche sur le château avec ton armée':'Sonne le cor 📯 pour rassembler ton armée, puis marche sur le château',target:G.fort};}
       return {t:G.corvin&&!G.corvin.dead?'Prends le château et défais le baron Corvin':'Abats les murs du château',target:G.fort};}
   }}
@@ -1002,7 +1021,7 @@ function chapterGoal(){const segs=G.segs.filter(x=>x.built||x.alive).length;
     case 4:return `Défends le hameau : soldat ${ck(G.allies.some(a=>!a.hero&&!a.dead))} · tour ${ck(G.towers.length)} · enceinte ${segs}/20 · donjon ${ck(G.kl>=2)}`;
     case 5:return `Le bourg : 1er camp ${ck(G.cages.some(c=>c.open&&c.prisoner==='gens'))} · âge du bourg ${ck(G.age>=1)}`;
     case 6:return `Libère les héros : ${G.cages.filter(c=>c.open&&c.prisoner!=='gens').length}/3`;
-    default:return `Reconquête : armée ${Math.min(armyN(),10)}/10 · bataille ${ck(G.sallyDone)} · château ${ck(G.fort.dead&&G.corvin&&G.corvin.dead)}`;}}
+    default:if(G.free)return 'La vallée est libre · fais grandir ton fief';return `Reconquête : armée ${Math.min(armyN(),12)}/12 · bataille ${ck(G.sallyDone)} · château ${ck(G.fort.dead&&G.corvin&&G.corvin.dead)}`;}}
 function progressSig(){return [G.ch,G.houses,G.kl,G.armory.state,G.segs.filter(x=>x.built||x.alive).length,G.towers.length,G.cages.filter(c=>c.open).length,G.camps.filter(c=>c.dead).length,G.age,G.stats.recruits,G.allies.length,!!G.sally,G.res.bois>>4,G.res.pierre>>3,G.res.or>>3].join();}
 function hintOn(){return G.t<(G.hintUntil||0);}
 function arrowOn(){return G.ch<=2||hintOn()||(G.phase==='jour'&&G.t-(G.progT||0)>45);}
@@ -1013,9 +1032,9 @@ function updatePhaseHud(){let t,f;
   if(!G.objT||G.t-G.objT>.3){G.objT=G.t;G.obj=objective();const sig=progressSig();if(sig!==G.progSig){G.progSig=sig;G.progT=G.t;}
     const goal=G.phase==='nuit'||G.ch<=2||hintOn()?null:chapterGoal();$('obj').textContent=goal?goal+'  ›':G.obj.t;$('obj').classList.toggle('hint',!!(G.ch>2&&hintOn()));}
   $('pt').textContent=t;$('pb').style.width=(f*100)+'%';$('pb').style.background=G.phase==='nuit'?'#9B7BD4':'#F0A25A';}
-function endGame(win){G.over=true;clearSave();if(win){try{localStorage.removeItem('castellum-aube');localStorage.setItem('castellum-victoire','1');}catch(e){}}
+function endGame(win){if(win){G.won=true;G.free=true;try{localStorage.setItem(SAVE_KEY,packG());}catch(e){}}G.over=true;if(!win)clearSave();if(win){try{localStorage.removeItem('castellum-aube');localStorage.setItem('castellum-victoire','1');}catch(e){}}
   {const di=!win&&dawnInfo();const bd=$('bdawn');bd.style.display=di?'':'none';if(di)bd.textContent=`Reprendre à l’aube du jour ${di.day}`;
-   const ag=$('again');ag.textContent=di?'Nouvelle partie':'Rejouer';ag.style.cssText=di?'font-size:15px;padding:8px 16px;background:#45386A;color:#F7EFDF':'';}musicNow(win?'victoire':'defaite');$('end').classList.remove('hidden');$('end').style.backgroundImage=`url(a/${win?'victoire':'defaite'}.jpg)`;
+   const ag=$('again');ag.textContent=(di||win)?'Nouvelle partie':'Rejouer';ag.style.cssText=(di||win)?'font-size:15px;padding:8px 16px;background:#45386A;color:#F7EFDF':'';$('bfree').style.display=win?'':'none';}musicNow(win?'victoire':'defaite');$('end').classList.remove('hidden');$('end').style.backgroundImage=`url(a/${win?'victoire':'defaite'}.jpg)`;
   $('et').textContent=win?'Victoire !':'Défaite…';
   $('ep').textContent=win?`Le baron Corvin est vaincu et la vallée est libre. Parti d’une ruine, le prince a rebâti un royaume en ${G.day} jour${G.day>1?"s":""}. ${G.stats.kills} soldats du baron abattus.`:`Le donjon est tombé pendant la nuit ${G.night}. ${G.stats.kills} soldats abattus.`;snd(win?'chapitre':'mort');
   const ci=$('crown'),eq=$('eq');ci.style.display=win?'block':'none';eq.style.display=win?'block':'none';eq.textContent=`« ${QUOTE} »`;
@@ -1158,7 +1177,7 @@ const CARDS={
  archerE:{img:1,n:'L’arbalétrier',c:'#5B2C5E',dark:1,sh:'archerE',d:'Vise tes tours et tes soldats de loin.',st:'Vie 4 · 2 or'},
  sergent:{img:1,n:'Le sergent',c:'#A33B2B',dark:1,sh:'sergent',d:'Lourd et lent. Ses coups font tomber les palissades.',st:'Vie 20 · 4 or'},
  capitaine:{img:1,n:'Le capitaine du baron',c:'#8E1B1B',dark:1,sh:'capitaine',d:'Mène les grandes attaques. Abattu, il lâche une fortune.',st:'Vie 60 · 15 or'},
- corvin:{img:1,n:'Le baron Corvin',c:'#2A1416',dark:1,sh:'corvin',d:'Il t’a tout pris. Il t’attend dans son fort, au bout de la vallée.',st:'Vie 200 · Dégâts 18'},
+ corvin:{img:1,n:'Le baron Corvin',c:'#2A1416',dark:1,sh:'corvin',d:'Il t’a tout pris. Il t’attend dans son fort, au bout de la vallée.',st:'Vie 700 · Dégâts 18 à 26 · Charge'},
  sanglier:{img:1,n:'Le sanglier',c:'#8A8F3C',dark:1,sh:'sanglier',d:'Charge qui s’approche. Une bonne source d’or au début.',st:'Vie 14 · 4 or'},
  ours:{img:1,n:'L’ours',c:'#6B4A2F',dark:1,sh:'ours',d:'Garde les coffres des confins. Mieux vaut venir accompagné.',st:'Vie 30 · 8 or'}};
 const CARD_ORDER=['prince','errant','basile','idris','lancier','archerA','chasseresse','vieux-capitaine','forgeron','piquier','archerE','sergent','capitaine','corvin','sanglier','ours'];
@@ -1267,6 +1286,8 @@ function migrateG(g,fresh){
   fresh.slots.forEach(s=>{if(s.seg)return;if(!have.has(key(s)))g.slots.push(s);});
   g.segs.forEach(sg=>{if(sg.alive&&sg.built==null)sg.built=true;});
   if(g.rally==null){g.rally=false;const keepG=G;G=g;g.allies.forEach(a=>{if(!a.hero&&!a.dead&&a.mode==='follow')toGarrison(a);});G=keepG;}
+  if(g.fort&&!g.fort.dead&&g.fort.max===600){g.fort.hp=Math.round(g.fort.hp/600*1600);g.fort.max=1600;}
+  if(g.corvin&&!g.corvin.dead&&g.corvin.max===200){g.corvin.hp=Math.round(g.corvin.hp/200*700);g.corvin.max=700;}
   if(g.pstage==null)g.pstage=g.cages.some(c=>c.open&&c.prisoner==='forgeron')?2:(g.armory&&g.armory.state===1)?1:0;
   g.sv=SAVE_V;return g;}
 function loadGame(){let g=null;try{const s=localStorage.getItem(SAVE_KEY);if(s)g=unpackG(s);}catch(e){g=null;}if(!g)return false;
@@ -1292,6 +1313,8 @@ loadAll().then(()=>{$('loading').textContent='';$('play').disabled=false;newGame
 $('start').addEventListener('pointerdown',e=>{if(e.target.id==='play')return;sndInit();if(!SND.cur)musicNow('theme1');},{passive:true});
 $('phase').addEventListener('pointerdown',e=>{e.stopPropagation();if(!G||G.over)return;G.hintUntil=G.t+15;G.objT=0;snd('carte',.4);});
 $('barmy').onclick=()=>{if(!G||G.over)return;setRally(!G.rally);};
+$('bfree').onclick=()=>{$('end').classList.add('hidden');G.over=false;G.free=true;running=true;saveT=0;musicNow(null);
+  toast('La vallée est libre. Bâtis, explore, fais grandir ton fief : la suite de l’histoire arrive bientôt.',5);};
 $('bdawn').onclick=()=>{try{const s=localStorage.getItem('castellum-aube');if(s)localStorage.setItem(SAVE_KEY,s);}catch(e){}$('end').classList.add('hidden');resume();};
 $('play').onclick=()=>{sndInit();if(savedInfo())resume();else if(!seenIntro())playIntro(begin);else begin();};$('again').onclick=begin;
 $('bnew').onclick=()=>{const b=$('bnew');if(!b.dataset.sure){b.dataset.sure='1';b.textContent='Sûr ? La partie en cours sera effacée';return;}sndInit();clearSave();if(!seenIntro())playIntro(begin);else begin();};
