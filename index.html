@@ -250,11 +250,10 @@ function newGame(){
   // l'ancienne enceinte : ses fondations ne réapparaissent qu'au chapitre 4
   const N=20,rx=800,ry=520;const nodes=[];
   for(let i=0;i<N;i++){const a=2*Math.PI*i/N+Math.PI/N;nodes.push({x:CENTER.x+rx*Math.cos(a)+Math.sin(i*2.1)*14,y:CENTER.y+15+ry*Math.sin(a)});}
-  let gateI=0,best=-1;
-  for(let i=0;i<N;i++){const a=nodes[i],b=nodes[(i+1)%N];const my=(a.y+b.y)/2;if(my>best){best=my;gateI=i;}}
-  for(let i=0;i<N;i++){const a=nodes[i],b=nodes[(i+1)%N];
-    const sg={i,a,b,gate:i===gateI,alive:false,hp:0,max:0,cache:null,chunks:null,hitT:0};G.segs.push(sg);
-    G.slots.push({type:i===gateI?'porte':'mur',seg:sg,x:(a.x+b.x)/2,y:(a.y+b.y)/2,r:52,cost:i===gateI?{bois:12}:{bois:5},paid:{},ch:4,hidden:true,fond:'fond-mur'});sg.slot=G.slots[G.slots.length-1];}
+  const gates=gateIdx(nodes),gateI=gates[0];
+  for(let i=0;i<N;i++){const a=nodes[i],b=nodes[(i+1)%N],gt=gates.includes(i);
+    const sg={i,a,b,gate:gt,alive:false,hp:0,max:0,cache:null,chunks:null,hitT:0};G.segs.push(sg);
+    G.slots.push({type:gt?'porte':'mur',seg:sg,x:(a.x+b.x)/2,y:(a.y+b.y)/2,r:52,cost:gt?{bois:12}:{bois:5},paid:{},ch:4,hidden:true,fond:'fond-mur'});sg.slot=G.slots[G.slots.length-1];}
   G.nodes=nodes;
   {const gm={x:(nodes[gateI].x+nodes[(gateI+1)%N].x)/2,y:(nodes[gateI].y+nodes[(gateI+1)%N].y)/2};
    const tw=[2,7,12,17].map(i=>nodes[i]).sort((p,q)=>dist(p,gm)-dist(q,gm));
@@ -512,6 +511,24 @@ function puff(x,y,n,col){for(let i=0;i<n;i++)G.fx.push({x,y,vx:rnd(-90,90),vy:rn
 function segHit(px,py,qx,qy){// segment de mur vivant qui coupe [p,q]
   for(const s of G.segs){if(!s.alive)continue;if(inter(px,py,qx,qy,s.a.x,s.a.y,s.b.x,s.b.y))return s;}return null;}
 function inter(ax,ay,bx,by,cx,cy,dx,dy){const d=(bx-ax)*(dy-cy)-(by-ay)*(dx-cx);if(Math.abs(d)<1e-9)return false;const u=((cx-ax)*(dy-cy)-(cy-ay)*(dx-cx))/d,v=((cx-ax)*(by-ay)-(cy-ay)*(bx-ax))/d;return u>=0&&u<=1&&v>=0&&v<=1;}
+// les quatre portes de l'enceinte : sud (la principale), ouest, nord, est
+function gateIdx(nodes){const N=nodes.length,out=[];
+  [[0,1],[-1,0],[0,-1],[1,0]].forEach(([dx,dy])=>{let bi=0,bv=-1e9;for(let i=0;i<N;i++){const a=nodes[i],b=nodes[(i+1)%N];const v=((a.x+b.x)/2-CENTER.x)/800*dx+((a.y+b.y)/2-CENTER.y-15)/520*dy;if(v>bv){bv=v;bi=i;}}if(!out.includes(bi))out.push(bi);});
+  return out;}
+const segMid=g=>({x:(g.a.x+g.b.x)/2,y:(g.a.y+g.b.y)/2});
+function nearestGate(p){let b=null,bd=1e9;for(const g of G.segs){if(!g.gate)continue;const d=dist(p,segMid(g));if(d<bd){bd=d;b=g;}}return b;}
+function inRing(p){return ((p.x-CENTER.x)/800)**2+((p.y-CENTER.y-15)/520)**2<1;}
+// un ouvrier ou un soldat qui doit franchir l'enceinte passe par une porte (ou une brèche) au lieu de buter contre le mur
+function routeVia(u,p){
+  if(!G.segs.length||inRing(u)===inRing(p))return p;
+  let blocked=false;for(const s of G.segs){if(s.alive&&!s.gate&&inter(u.x,u.y,p.x,p.y,s.a.x,s.a.y,s.b.x,s.b.y)){blocked=true;break;}}
+  if(!blocked)return p;
+  let best=null,bd=1e9;
+  for(const s of G.segs){if(s.alive&&!s.gate)continue;const m=segMid(s);const d=dist(u,m)+dist(m,p);if(d<bd){bd=d;best=m;}}
+  if(!best)return p;
+  const nx=best.x-CENTER.x,ny=(best.y-CENTER.y-15)*1.5,nl=Math.hypot(nx,ny)||1,k=inRing(u)?-1:1;
+  const near={x:best.x+nx/nl*55*k,y:best.y+ny/nl*40*k},far={x:best.x-nx/nl*70*k,y:best.y-ny/nl*50*k};
+  return dist(u,near)<40||dist(u,best)<60?far:near;}
 function pushOutWalls(u,r,allowGate){
   for(const s of G.segs){if(!s.alive||(allowGate&&s.gate))continue;const ax=s.a.x,ay=s.a.y,bx=s.b.x,by=s.b.y;const vx=bx-ax,vy=by-ay;const L=vx*vx+vy*vy;
     let t=((u.x-ax)*vx+(u.y-ay)*vy)/L;t=clamp(t,0,1);const px=ax+vx*t,py=ay+vy*t;const dx=u.x-px,dy=u.y-py;const d=Math.hypot(dx,dy);
@@ -586,7 +603,7 @@ function update(dt){
       const tw=G.towers.find(t=>dist(t,H)<130&&t.garrison.length+(t.incoming||0)<(G.age?2:1));
       const ar=fol.find(a=>a.kind==='archerA');
       if(tw&&ar){ar.mode='goto';ar.garrison=false;ar.tower=tw;tw.incoming=(tw.incoming||0)+1;H.dropCd=.6;toast('Un archer prend son poste dans la tour',1.4);}
-      else if(G.ch>=4){const g=G.segs.find(x=>x.gate);const gm={x:(g.a.x+g.b.x)/2,y:(g.a.y+g.b.y)/2};const la=fol.find(a=>a.kind==='lancier');
+      else if(G.ch>=4){const g=nearestGate(H);const gm=segMid(g);const la=fol.find(a=>a.kind==='lancier');
         if(!la&&g.alive&&dist(H,gm)<170&&H.still>1.3&&G.allies.some(a=>a.mode==='post'&&!a.dead)){G.allies.forEach(a=>{if(a.mode==='post'&&!a.dead)a.mode='follow';});H.dropCd=2;toast('Les lanciers de la porte reprennent ton escorte',1.8);}
         if(la&&g.alive&&dist(H,gm)<170){const n=G.allies.filter(a=>a.mode==='post').length;la.mode='post';la.garrison=false;la.post={x:gm.x+(n%4-1.5)*55,y:gm.y-60-Math.floor(n/4)*45};H.dropCd=.6;toast('Un lancier garde la porte',1.4);}}
     }
@@ -674,7 +691,7 @@ function update(dt){
     if(a.mode==='follow')for(const b of G.animals){if(b.dead||!b.chase)continue;const d=dist(anchor,b);if(d<fd){fd=d;f=b;}}
     if(!f&&a.mode==='follow')for(const c of G.camps){if(c.dead||!inTerr(c.x,c.y)||G.enemies.some(e=>e.camp===c&&!e.dead))continue;const d=dist(anchor,c);if(d<fd+200){fd=d;f=c;}}
     const goal=f||(a.mode==='follow'?a.slot:a.post);const d=dist(a,goal);const reach=f?a.range+(f.kind==='camp'?(f.fort?190:95):0):8;const spd=a.mode==='follow'&&!f?(d>140?300:230):120;
-    if(d>reach){const m=d||1;a.x+=(goal.x-a.x)/m*spd*dt;a.y+=(goal.y-a.y)/m*spd*dt;a.dir=dirCol(goal.x-a.x,goal.y-a.y);a.state='run';collide(a,16);}
+    if(d>reach){const gq=routeVia(a,goal),m=dist(a,gq)||1;a.x+=(gq.x-a.x)/m*spd*dt;a.y+=(gq.y-a.y)/m*spd*dt;a.dir=dirCol(gq.x-a.x,gq.y-a.y);a.state='run';collide(a,16);}
     else{a.state=f?'atk':'idle';if(f){a.dir=dirCol(f.x-a.x,f.y-a.y);if(a.atkCd<=0){const st=AST[a.kind];a.atkCd=st.cd;if(st.melee){hurt(f,st.dmg);snd('epee',.5,a.x,a.y);}else shoot(a,f,st.dmg,'ally',60);}}else if(a.mode==='follow')a.dir=H.dir;}
   }
   G.allies=G.allies.filter(a=>!a.dead||a.dead<.7);
@@ -720,7 +737,7 @@ function update(dt){
   G.fx.forEach(f=>{f.t+=dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.vy+=120*dt;});G.fx=G.fx.filter(f=>f.t<f.d);
   G.flies.forEach(f=>{f.t+=dt/ .35;});G.flies=G.flies.filter(f=>f.t<1);
   G.segs.forEach(s=>{if(s.hitT>0)s.hitT-=dt;});
-  {const g=G.segs.find(x=>x.gate);if(g){const m={x:(g.a.x+g.b.x)/2,y:(g.a.y+g.b.y)/2};const was=G.gateOpen;G.gateOpen=g.alive&&[H,...G.allies,...G.workers].some(u=>!u.dead&&!u.hidden&&dist(u,m)<150)&&!G.enemies.some(e=>!e.dead&&!e.home&&dist(e,m)<260);if(was!==G.gateOpen&&dist(H,m)<600)snd(G.gateOpen?'porte':'porte-f',.5);}}if(G.keep.hit>0)G.keep.hit-=dt;
+  G.segs.forEach(g=>{if(!g.gate)return;const m=segMid(g);const was=!!g.open;g.open=g.alive&&[H,...G.allies,...G.workers].some(u=>!u.dead&&!u.hidden&&dist(u,m)<150)&&!G.enemies.some(e=>!e.dead&&!e.home&&dist(e,m)<260);if(was!==g.open&&dist(H,m)<600)snd(g.open?'porte':'porte-f',.5);});if(G.keep.hit>0)G.keep.hit-=dt;
   if(G.keep.pop<1)G.keep.pop+=dt*2.5;G.decor.forEach(d=>{if(d.pop!=null&&d.pop<1)d.pop+=dt*2.5;});
   {const k=1-Math.exp(-dt*7);cam.x+=(H.x+(H.vx||0)*.22-cam.x)*k;cam.y+=(H.y-70+(H.vy||0)*.18-cam.y)*k;}
   if(G.armory.pop!=null&&G.armory.pop<1)G.armory.pop+=dt*2.5;
@@ -767,7 +784,7 @@ function collide(u,r){pushOutWalls(u,r,true);
   for(const c of G.camps)if(!c.dead)pushCircle(u,c.x,c.y,(c.fort?190:80)+r);
   G.nodes.forEach((n,i)=>{if(G.segs[i].alive||G.segs[(i+G.segs.length-1)%G.segs.length].alive)pushCircle(u,n.x,n.y,12+r);});}
 function hurtUnit(u,d){if(u===G.hero){if(u.dead)return;u.hp-=d;u.hitT=G.t;u.flash=.18;if(u.hp<=0){u.dead=6;puff(u.x,u.y-40,14,'#F2E8D6');toast('Le prince est tombé ! Il se relève dans 6 s',2);}}else if(u.cd!=null&&u.aim!==undefined){/* tour : solide */}else hurt(u,d);}
-function walkTo(u,p,r,dt,spd=120){const d=dist(u,p);if(d<=r){u.state='idle';return true;}const m=d||1;u.x+=(p.x-u.x)/m*spd*dt;u.y+=(p.y-u.y)/m*spd*dt;u.dir=dirCol(p.x-u.x,p.y-u.y);u.state='walk';pushOutWalls(u,16,true);return false;}
+function walkTo(u,p,r,dt,spd=120){const d=dist(u,p);if(d<=r){u.state='idle';return true;}const q=u.home?p:routeVia(u,p);const m=dist(u,q)||1;u.x+=(q.x-u.x)/m*spd*dt;u.y+=(q.y-u.y)/m*spd*dt;u.dir=dirCol(q.x-u.x,q.y-u.y);u.state='walk';pushOutWalls(u,16,true);return false;}
 function toPurse(wx,wy){const z=ZOOM;G.ui.push({x:(wx-cam.x)*z+VW/2,y:(wy-cam.y)*z+VH/2,t:0});}
 function fly(icon,x,y,to,toHero){G.flies.push({icon,x,y,to,toHero,t:0});}
 
@@ -803,7 +820,7 @@ function render(){
   G.cages.forEach(c=>{if(vis(c.x,c.y))L.push([c.y,()=>drawCage(c)]);});
   G.segs.forEach(s=>{if(!s.alive&&s.ever)L.push([(s.a.y+s.b.y)/2,()=>drawStatic(G.age?'breche-pierre':'breche-bois',(s.a.x+s.b.x)/2,(s.a.y+s.b.y)/2+4,G.age?150:140)]);});
   G.segs.forEach(s=>{if(!s.alive||!s.chunks)return;s.chunks.forEach(c=>{if(c.x>vx1||c.x+c.can.width<vx0)return;L.push([c.foot,()=>{const sh=s.hitT>0?Math.sin(G.t*90)*2:0;ctx.drawImage(c.can,c.x+sh,c.y);}]);});
-    if(s.gate)L.push([(s.a.y+s.b.y)/2+3,()=>{const mx=(s.a.x+s.b.x)/2,my=(s.a.y+s.b.y)/2;drawStatic((G.age?'porte-pierre':'porte-bois')+(G.gateOpen?'-ouverte':''),mx,my+4,G.age?150:170);}]);
+    if(s.gate)L.push([(s.a.y+s.b.y)/2+3,()=>{const mx=(s.a.x+s.b.x)/2,my=(s.a.y+s.b.y)/2;let ux=s.b.x-s.a.x,uy=s.b.y-s.a.y;const ul=Math.hypot(ux,uy)||1;ux/=ul;uy/=ul;if(ux<0){ux=-ux;uy=-uy;}const sx=Math.max(.42,ux);ctx.save();ctx.translate(mx,my+4);ctx.transform(sx,uy*.9,0,1,0,0);drawStatic((G.age?'porte-pierre':'porte-bois')+(s.open?'-ouverte':''),0,0,G.age?150:170);ctx.restore();}]);
     if(s.hp<s.max&&s.alive)L.push([Math.max(s.a.y,s.b.y)+1,()=>bar((s.a.x+s.b.x)/2,(s.a.y+s.b.y)/2-wallStyle().h-14,60,s.hp/s.max,'#E8B04A')]);});
   G.nodes.forEach((n,i)=>{const a=G.segs[i],b=G.segs[(i+G.segs.length-1)%G.segs.length];if(!(a.alive||b.alive))return;L.push([n.y+1,()=>drawPost(n)]);});
   G.towers.forEach(t=>L.push([t.y,()=>drawTower(t)]));
@@ -863,6 +880,9 @@ function drawGround(vx0,vy0,vx1,vy1){
       if(n>=2&&(b.x!==KEEP.x||b.y!==KEEP.y)){const mx=(b.x+hub.x)/2+(b.y-hub.y)*.15,my=(b.y+hub.y)/2-(b.x-hub.x)*.06;ctx.lineWidth=rim?78:64;ctx.beginPath();ctx.moveTo(b.x,b.y+14);
         const t=Math.min(1,(G.t-b.t)/2.4);ctx.quadraticCurveTo(b.x+(mx-b.x)*t*2,b.y+(my-b.y)*t*2,b.x+(hub.x-b.x)*t,b.y+14+(hub.y-b.y-14)*t);ctx.stroke();}}
     ctx.globalAlpha=1;
+    // un chemin de terre traverse chaque porte de l'enceinte, pour qu'on la repère de loin
+    for(const g of G.segs){if(!g.gate||!g.built)continue;const m=segMid(g);const nx=m.x-CENTER.x,ny=(m.y-CENTER.y-15)*1.5,nl=Math.hypot(nx,ny)||1;
+      ctx.lineWidth=rim?92:76;ctx.beginPath();ctx.moveTo(m.x-nx/nl*150,m.y+8-ny/nl*110);ctx.lineTo(m.x+nx/nl*190,m.y+8+ny/nl*140);ctx.stroke();}
     if(G.plaza>.02){const rx=(220+300*G.plaza)*(rim?1.03:1),ry=rx*.6;ctx.beginPath();ctx.ellipse(KEEP.x,KEEP.y+130,rx,ry,0,0,7);ctx.fill();}};
   paint(true);paint(false);
   ctx.restore();
@@ -1304,6 +1324,9 @@ function migrateG(g,fresh){
   if(g.fort&&!g.fort.dead&&g.fort.max===600){g.fort.hp=Math.round(g.fort.hp/600*1600);g.fort.max=1600;}
   if(g.corvin&&!g.corvin.dead&&g.corvin.max===200){g.corvin.hp=Math.round(g.corvin.hp/200*700);g.corvin.max=700;}
   if(g.pstage==null)g.pstage=g.cages.some(c=>c.open&&c.prisoner==='forgeron')?2:(g.armory&&g.armory.state===1)?1:0;
+  if(g.segs&&g.nodes&&g.segs.filter(x=>x.gate).length===1){gateIdx(g.nodes).forEach(i=>{const sg=g.segs[i];if(!sg||sg.gate)return;sg.gate=true;sg.chunks=[];
+      if(sg.alive){sg.max=Math.round(sg.max*1.5);sg.hp=Math.round(sg.hp*1.5);}
+      const sl=g.slots.find(t=>t.seg===sg);if(sl){sl.type='porte';const c=g.age>=1?{pierre:20,bois:10}:{bois:12};if(!sg.alive){sl.cost=c;sl.paid={};}}});}
   g.sv=SAVE_V;return g;}
 function loadGame(){let g=null;try{const s=localStorage.getItem(SAVE_KEY);if(s)g=unpackG(s);}catch(e){g=null;}if(!g)return false;
   try{newGame();g=migrateG(g,G);}catch(e){}
