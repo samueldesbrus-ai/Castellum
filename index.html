@@ -34,7 +34,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #phase{background:rgba(35,26,54,.82);border-radius:14px;padding:6px 12px;text-align:center;min-width:150px}
 #phase .t{font-weight:700;font-size:16px}
 #phase .bar{height:6px;border-radius:3px;background:#45386A;margin-top:5px;overflow:hidden}
-#obj{font-size:13px;margin-top:5px;color:#F7D9A8;max-width:260px}#obj.hint{color:#FFE9A8;font-weight:bold}#phase{pointer-events:auto;cursor:pointer}
+#obj{font-size:13px;margin-top:5px;color:#F7D9A8;max-width:260px}#barmy.on{background:#F0A25A}#obj.hint{color:#FFE9A8;font-weight:bold}#phase{pointer-events:auto;cursor:pointer}
 #phase .bar i{display:block;height:100%;width:0;background:var(--orange)}
 #keep{background:rgba(35,26,54,.82);border-radius:14px;padding:6px 10px;font-size:13px;min-width:110px}
 #keep .bar{height:7px;border-radius:4px;background:#45386A;margin-top:4px;overflow:hidden}
@@ -108,7 +108,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
  </div>
  <div id="phase"><div class="t" id="pt">Jour 1</div><div class="bar"><i id="pb"></i></div><div id="obj"></div></div>
  <div id="keep"><span id="kname">Camp</span><div class="bar"><i id="kb"></i></div></div>
- <div id="hb" style="position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom) + 34px);display:flex;gap:6px"><button class="hbtn" id="bsnd" title="Son">🔊</button><button class="hbtn" id="bcards" title="Personnages">🃏</button></div>
+ <div id="hb" style="position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom) + 34px);display:flex;gap:6px"><button class="hbtn" id="barmy" title="Armée" style="display:none">📯</button><button class="hbtn" id="bsnd" title="Son">🔊</button><button class="hbtn" id="bcards" title="Personnages">🃏</button></div>
 </div>
 <div id="toast"></div>
 <div id="chap"><div class="n"></div><div class="t"></div><div class="d"></div></div>
@@ -225,7 +225,7 @@ function newGame(){
   G={t:0,ch:1,res:{bois:0,pierre:0,or:4},age:0,kl:0,day:1,phase:'jour',phaseT:100,phaseLen:100,night:0,
      keep:{hp:120,max:120,pop:1},trees:[],flora:[],rocks:[],decor:[],slots:[],segs:[],towers:[],enemies:[],allies:[],workers:[],animals:[],
      arrows:[],coins:[],ui:[],fx:[],sfx:[],flies:[],texts:[],chests:[],camps:[],cages:[],errants:[],efires:[],built:[],spawnQ:[],over:false,
-     stats:{kills:0,camps:0,recruits:0},R:R0,Rt:R0,plaza:0,seen:{},said:{},pstage:0};
+     stats:{kills:0,camps:0,recruits:0},R:R0,Rt:R0,plaza:0,seen:{},said:{},pstage:0,rally:false};
   G.hero={kind:'hero',x:KEEP.x-160,y:KEEP.y+720,dir:4,state:'idle',animT:0,hp:40,max:40,dmg:2,cap:20,carry:{bois:0,pierre:0},shootCd:0,chopCd:0,hitT:0,dead:0,still:0,flash:0};
   G.level=1;G.xp=0;G.houses=0;G.vet=false;G.raidT=60;
   G.fire={x:KEEP.x+125,y:KEEP.y+112,lit:false,t:0};
@@ -423,8 +423,16 @@ function build(s){
 }
 function spawnWorker(kind,x,y,name,quiet,skin){G.workers.push({kind,skin,name:name||NAMES[Math.floor(Math.random()*NAMES.length)],x,y,dir:0,state:'idle',animT:0,carry:0,res:kind==='basile'?'bois':'pierre',target:null,workCd:0,hp:10,max:10,flash:0,dead:0,hidden:false});if(!quiet)toast(kind==='basile'?`${name||'Un errant'} rejoint le prince`:'Un carrier rejoint le village',1.8);}
 const AST={lancier:{hp:18,dmg:3,range:55,cd:.9,melee:1},archerA:{hp:10,dmg:2,range:340,cd:1.2},chasseresse:{hp:34,dmg:5,range:390,cd:.75,hero:'Elia, la chasseresse'},'vieux-capitaine':{hp:60,dmg:6,range:62,cd:.8,melee:1,hero:'Aldric, le vieux capitaine'},forgeron:{hp:75,dmg:9,range:66,cd:1.15,melee:1,hero:'Brun, le forgeron'}};
+// L'armée garde le camp par défaut ; le cor la rassemble autour du prince (les héros le suivent toujours).
+function garrisonPost(i){const a=-Math.PI/2+(i%10)*Math.PI*2/10+Math.floor(i/10)*.31,r=250+Math.floor(i/10)*70;return {x:KEEP.x+Math.cos(a)*r,y:KEEP.y+40+Math.sin(a)*r*.72};}
+function toGarrison(a){const n=G.allies.filter(b=>b!==a&&b.garrison&&!b.dead).length;a.mode='post';a.garrison=true;a.post=garrisonPost(n);}
+function setRally(on,quiet){G.rally=on;G.allies.forEach(a=>{if(a.dead||a.hero)return;if(on&&a.garrison&&a.mode==='post'){a.mode='follow';a.garrison=false;}else if(!on&&a.mode==='follow')toGarrison(a);});
+  updateArmyBtn();if(!quiet){snd('cor',.6);toast(on?'Le cor sonne : ton armée te rejoint':'Ton armée retourne garder le camp',1.8);}}
+function updateArmyBtn(){const b=$('barmy');if(!b||!G)return;const n=armyN();b.style.display=n?'':'none';b.classList.toggle('on',!!G.rally);b.title=G.rally?'Renvoyer l’armée au camp':'Rassembler l’armée';}
 function spawnAlly(kind,x,y,quiet){const st=AST[kind];
-  G.allies.push({kind,x,y,mode:'follow',post:null,dir:0,state:'idle',animT:0,hp:st.hp,max:st.hp,atkCd:0,flash:0,dead:0,range:st.range,hero:!!st.hero,name:st.hero});
+  const al={kind,x,y,mode:'follow',post:null,dir:0,state:'idle',animT:0,hp:st.hp,max:st.hp,atkCd:0,flash:0,dead:0,range:st.range,hero:!!st.hero,name:st.hero};G.allies.push(al);
+  if(!al.hero&&!G.rally)toGarrison(al);updateArmyBtn();
+  if(!al.hero&&!G.said.cor){G.said.cor=1;setTimeout(()=>toast('Tes soldats gardent le camp. Touche 📯 pour qu’ils te suivent, et encore pour les renvoyer.',4.5),2500);}
   if(!quiet)toast(kind==='lancier'?'Un lancier rejoint ton escorte':'Un archer rejoint ton escorte',1.6);}
 
 // ---------- vagues ----------
@@ -539,13 +547,13 @@ function update(dt){
     // déposer ses troupes : archer dans une tour, lancier à la porte
     H.dropCd=(H.dropCd||0)-dt;
     if(!moving&&H.still>.5&&H.dropCd<=0){
-      const fol=G.allies.filter(a=>!a.dead&&a.mode==='follow');
+      const fol=G.allies.filter(a=>!a.dead&&(a.mode==='follow'||(a.garrison&&a.mode==='post')));
       const tw=G.towers.find(t=>dist(t,H)<130&&t.garrison.length+(t.incoming||0)<(G.age?2:1));
       const ar=fol.find(a=>a.kind==='archerA');
-      if(tw&&ar){ar.mode='goto';ar.tower=tw;tw.incoming=(tw.incoming||0)+1;H.dropCd=.6;toast('Un archer prend son poste dans la tour',1.4);}
+      if(tw&&ar){ar.mode='goto';ar.garrison=false;ar.tower=tw;tw.incoming=(tw.incoming||0)+1;H.dropCd=.6;toast('Un archer prend son poste dans la tour',1.4);}
       else if(G.ch>=4){const g=G.segs.find(x=>x.gate);const gm={x:(g.a.x+g.b.x)/2,y:(g.a.y+g.b.y)/2};const la=fol.find(a=>a.kind==='lancier');
         if(!la&&g.alive&&dist(H,gm)<170&&H.still>1.3&&G.allies.some(a=>a.mode==='post'&&!a.dead)){G.allies.forEach(a=>{if(a.mode==='post'&&!a.dead)a.mode='follow';});H.dropCd=2;toast('Les lanciers de la porte reprennent ton escorte',1.8);}
-        if(la&&g.alive&&dist(H,gm)<170){const n=G.allies.filter(a=>a.mode==='post').length;la.mode='post';la.post={x:gm.x+(n%4-1.5)*55,y:gm.y-60-Math.floor(n/4)*45};H.dropCd=.6;toast('Un lancier garde la porte',1.4);}}
+        if(la&&g.alive&&dist(H,gm)<170){const n=G.allies.filter(a=>a.mode==='post').length;la.mode='post';la.garrison=false;la.post={x:gm.x+(n%4-1.5)*55,y:gm.y-60-Math.floor(n/4)*45};H.dropCd=.6;toast('Un lancier garde la porte',1.4);}}
     }
     // construction : rester sur un emplacement
     let onSlot=null;if(!moving)for(const s of G.slots){if(!slotVisible(s))continue;if(Math.hypot(s.x-H.x,(s.y-H.y)*1.3)<s.r){onSlot=s;break;}}
@@ -621,9 +629,10 @@ function update(dt){
     t.aim=f;if(f&&t.cd<=0){t.cd=(G.age>=1?.8:1.05)/n;shoot({x:t.x,y:t.y},f,(G.age>=1?3:2)+(G.vet?1:0),'ally',G.age>=1?150:130);t.shot=.4;t.dir=dirCol(f.x-t.x,f.y-t.y);}}
   // alliés : escorte qui suit le seigneur, postes, tours
   {const fol=G.allies.filter(a=>!a.dead&&a.mode==='follow');const ang=Math.PI/2-H.dir*Math.PI/4;const fx=Math.cos(ang),fy=Math.sin(ang);
-   fol.forEach((a,i)=>{const row=Math.floor(i/4),col=i%4,nr=Math.min(4,fol.length-row*4);const off=(col-(nr-1)/2)*58;a.slot={x:H.x-fx*(80+row*55)-fy*off,y:H.y-fy*(60+row*42)+fx*off*.7};});}
+   fol.forEach((a,i)=>{const row=Math.floor(i/4),col=i%4,nr=Math.min(4,fol.length-row*4);const off=(col-(nr-1)/2)*72;a.slot={x:H.x-fx*(110+row*70)-fy*off,y:H.y-fy*(80+row*52)+fx*off*.7};});}
   for(const a of G.allies){if(a.dead){a.dead+=dt;continue;}if(a.mode==='tower')continue;if(a.down>0){a.down-=dt;if(a.down<=0)toast(`${a.name} est de retour`,1.6);continue;}a.animT+=dt;a.atkCd-=dt;if(a.flash>0)a.flash-=dt;
-    if(a.mode==='goto'){if(walkTo(a,{x:a.tower.x,y:a.tower.y+20},16,dt,280)){a.mode='tower';a.tower.garrison.push(a);a.tower.incoming--;}continue;}
+    if(a.mode==='goto'){const t=a.tower,dx=KEEP.x-t.x,dy=KEEP.y-t.y,m=Math.hypot(dx,dy)||1;a.gotoT=(a.gotoT||0)+dt;
+      if(walkTo(a,{x:t.x+dx/m*34,y:t.y+dy/m*34},30,dt,280)||a.gotoT>12){a.mode='tower';a.gotoT=0;t.garrison.push(a);t.incoming=Math.max(0,(t.incoming||0)-1);}continue;}
     const anchor=a.mode==='follow'?(H.dead?KEEP:H):a.post;const eng=a.mode==='follow'?300:260;
     let f=null,fd=eng;for(const e of G.enemies){if(e.dead||(e.home&&!e.alert))continue;const d=dist(anchor,e);if(d<fd){fd=d;f=e;}}
     if(a.mode==='follow')for(const b of G.animals){if(b.dead||!b.chase)continue;const d=dist(anchor,b);if(d<fd){fd=d;f=b;}}
@@ -681,12 +690,12 @@ function update(dt){
   if(G.armory.pop!=null&&G.armory.pop<1)G.armory.pop+=dt*2.5;
   G.regT=(G.regT||0)-dt;if(G.regT<=0){G.regT=5;for(const t of G.trees){if(t.thorn||t.wood>0)continue;if(t.cut==null){t.cut=G.t;continue;}
       if(G.t-t.cut>240&&dist(t,H)>600&&!G.built.some(b=>Math.hypot(b.x-t.x,b.y-t.y)<b.r+60)){t.wood=5;t.cut=null;t.hits=0;t.pop=0;}}}
-  G.chapT=(G.chapT||0)-dt;if(G.chapT<=0){G.chapT=.5;if(G.ch<7&&gateDone())startChapter(G.ch+1);
+  G.chapT=(G.chapT||0)-dt;if(G.chapT<=0){G.chapT=.5;updateArmyBtn();if(G.ch<7&&gateDone())startChapter(G.ch+1);
     if(G.ch===7&&G.fort.dead&&G.corvin&&G.corvin.dead){endGame(true);return;}
     for(const e of G.enemies){if(!e.dead&&!G.seen[e.kind]&&dist(e,H)<520&&inTerr(e.x,e.y,-200)){showCard(e.kind);break;}}
     for(const a of G.animals){if(!a.dead&&!G.seen[a.kind]&&dist(a,H)<520){showCard(a.kind);break;}}
     if(G.ch>=7&&!G.seen.corvin&&dist(G.fort,H)<1400&&!G.sally)showCard('corvin');
-    if(G.ch>=7&&!G.sally&&G.phase==='jour'&&G.phaseT>45&&!H.dead&&G.t-(G.ch7t||(G.ch7t=G.t))>20&&(dist(G.fort,H)<1100||(armyN()>=10&&dist(G.fort,H)<1900)))sallyForth();
+    if(G.ch>=7&&!G.sally&&G.phase==='jour'&&G.phaseT>45&&!H.dead&&G.t-(G.ch7t||(G.ch7t=G.t))>20&&(dist(G.fort,H)<1100||(armyN()>=10&&G.rally&&dist(G.fort,H)<1900)))sallyForth();
     if(G.sally&&!G.sallyDone&&G.t-G.sally>8&&!G.enemies.some(e=>e.sally&&!e.dead)){G.sallyDone=true;toast('L’armée du baron est en déroute ! Il ne reste que Corvin et sa garde.',3.6);snd('chapitre');}}
   sndUpdate(dt);
   G.unlockT=(G.unlockT||0)-dt;if(G.unlockT<=0){G.unlockT=.4;const nw=[];G.slots.forEach(sl=>{if(!sl.born&&slotVisible(sl)){sl.born=G.t;if(G.t>1&&sl.type!=='mur'&&sl.type!=='porte'&&!sl.ring&&!sl.fond)nw.push(sl);}});
@@ -962,19 +971,19 @@ function objective(){const H=G.hero;
       return {t:'Arme un villageois à l’armurerie',target:nearestSlot(['lancier','archer'])};}
       if(!G.towers.length){const tw=nearestSlot(['tour']);if(tw)return {t:'Bâtis une tour de guet sur l’ancienne enceinte',target:tw};}
       const t0=G.towers.find(t=>!t.garrison.length&&!t.incoming);
-      if(t0&&G.allies.some(a=>a.mode==='follow'&&a.kind==='archerA'&&!a.dead))return {t:'Arrête-toi à la tour pour y poster ton archer',target:t0};
+      if(t0&&G.allies.some(a=>(a.mode==='follow'||a.garrison)&&a.kind==='archerA'&&!a.dead))return {t:'Arrête-toi à la tour pour y poster ton archer',target:t0};
       if(t0&&!G.allies.some(a=>a.kind==='archerA'&&!a.dead)&&hasW)return {t:'Arme un archer pour la tour (une tour sans archer ne tire pas)',target:slotT('archer')};
       const todo=G.segs.filter(x=>!x.built&&!x.alive);if(todo.length){const sl=nearestOf(todo.map(x=>x.slot));return {t:`Relève l’ancienne enceinte (${20-todo.length}/20)`,target:sl};}
       return {t:'Bâtis le donjon de bois',target:slotT('donjon')};}
-    case 5:{const c=nearestOf(G.cages,c=>!c.open&&c.prisoner==='gens');if(c)return {t:'Prends le premier camp du baron et libère ses prisonniers',target:c.camp.dead?c:c.camp};
+    case 5:{const c=nearestOf(G.cages,c=>!c.open&&c.prisoner==='gens');if(c){if(!G.rally&&armyN()&&!c.camp.dead)return {t:'Sonne le cor 📯 pour emmener ton armée, puis prends le premier camp du baron',target:c.camp};return {t:'Prends le premier camp du baron et libère ses prisonniers',target:c.camp.dead?c:c.camp};}
       if(G.age<1){const a=slotT('age');if(!G.carriere&&slotT('carriere')&&have('pierre')<50)return {t:'Bâtis la carrière : il faudra de la pierre pour le bourg',target:slotT('carriere')};
         return {t:'Fais entrer le hameau dans l’âge du bourg (bois, pierre, or)',target:a};}
       return {t:'Le bourg est né',target:null};}
-    case 6:{const c=nearestOf(G.cages,c=>!c.open);const n=G.cages.filter(c=>c.open&&c.prisoner!=='gens').length;return {t:`Libère les héros captifs (${n}/3)`,target:c&&(c.camp.dead?c:c.camp)};}
+    case 6:{const c=nearestOf(G.cages,c=>!c.open);if(c&&!c.camp.dead&&!G.rally&&armyN())return {t:'Sonne le cor 📯 pour emmener ton armée vers le camp des héros',target:c.camp};const n=G.cages.filter(c=>c.open&&c.prisoner!=='gens').length;return {t:`Libère les héros captifs (${n}/3)`,target:c&&(c.camp.dead?c:c.camp)};}
     default:{const sal=G.enemies.filter(e=>e.sally&&!e.dead);
       if(sal.length)return {t:`Bataille de la vallée : bats l’armée du baron (${sal.length} soldats)`,target:nearestOf(sal)};
       if(!G.sally){const n=armyN();if(n<10){const sl=nearestSlot(['lancier','archer']);if(sl)return {t:`Lève ton armée à l’armurerie (${n}/10 soldats)`,target:sl};}
-        return {t:'Marche sur le château avec ton armée',target:G.fort};}
+        return {t:G.rally?'Marche sur le château avec ton armée':'Sonne le cor 📯 pour rassembler ton armée, puis marche sur le château',target:G.fort};}
       return {t:G.corvin&&!G.corvin.dead?'Prends le château et défais le baron Corvin':'Abats les murs du château',target:G.fort};}
   }}
 // À partir du chapitre 3, le joueur voit le but du chapitre et choisit son ordre ; l'étape suivante et la flèche
@@ -1249,6 +1258,7 @@ function migrateG(g,fresh){
   const key=s=>s.type+'|'+Math.round(s.x)+'|'+Math.round(s.y);const have=new Set(g.slots.map(key));
   fresh.slots.forEach(s=>{if(s.seg)return;if(!have.has(key(s)))g.slots.push(s);});
   g.segs.forEach(sg=>{if(sg.alive&&sg.built==null)sg.built=true;});
+  if(g.rally==null){g.rally=false;const keepG=G;G=g;g.allies.forEach(a=>{if(!a.hero&&!a.dead&&a.mode==='follow')toGarrison(a);});G=keepG;}
   if(g.pstage==null)g.pstage=g.cages.some(c=>c.open&&c.prisoner==='forgeron')?2:(g.armory&&g.armory.state===1)?1:0;
   g.sv=SAVE_V;return g;}
 function loadGame(){let g=null;try{const s=localStorage.getItem(SAVE_KEY);if(s)g=unpackG(s);}catch(e){g=null;}if(!g)return false;
@@ -1271,6 +1281,7 @@ $('play').disabled=true;
 loadAll().then(()=>{$('loading').textContent='';$('play').disabled=false;newGame();cam.x=G.hero.x;cam.y=G.hero.y-70;});
 $('start').addEventListener('pointerdown',e=>{if(e.target.id==='play')return;sndInit();if(!SND.cur)musicNow('theme1');},{passive:true});
 $('phase').addEventListener('pointerdown',e=>{e.stopPropagation();if(!G||G.over)return;G.hintUntil=G.t+15;G.objT=0;snd('carte',.4);});
+$('barmy').onclick=()=>{if(!G||G.over)return;setRally(!G.rally);};
 $('bdawn').onclick=()=>{try{const s=localStorage.getItem('castellum-aube');if(s)localStorage.setItem(SAVE_KEY,s);}catch(e){}$('end').classList.add('hidden');resume();};
 $('play').onclick=()=>{sndInit();if(savedInfo())resume();else if(!seenIntro())playIntro(begin);else begin();};$('again').onclick=begin;
 $('bnew').onclick=()=>{const b=$('bnew');if(!b.dataset.sure){b.dataset.sure='1';b.textContent='Sûr ? La partie en cours sera effacée';return;}sndInit();clearSave();if(!seenIntro())playIntro(begin);else begin();};
