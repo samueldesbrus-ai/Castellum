@@ -1,0 +1,27 @@
+name: Serveur de duel
+on:
+  push:
+    branches: [main]
+    paths: ['serveur/**', 'duel/monde.js', '.github/workflows/serveur.yml']
+  workflow_dispatch:
+jobs:
+  deployer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Clé Cloudflare présente ?
+        id: check
+        env:
+          T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: if [ -z "$T" ]; then echo "::warning::Ajoute le secret CLOUDFLARE_API_TOKEN pour mettre le serveur en ligne"; echo "ok=false" >> "$GITHUB_OUTPUT"; else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Déployer
+        if: steps.check.outputs.ok == 'true'
+        working-directory: serveur
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          npm install --no-audit --no-fund
+          npx wrangler deploy

@@ -1,0 +1,521 @@
+// Ex Ruinis — duel : salon, connexion au serveur et affichage de la partie à deux.
+// S'appuie sur les outils de dessin du jeu solo (IMG, drawStatic, drawTree, drawCell, cam, ZOOM…).
+import { HEROS, ORDRE_HEROS, TAILLES, VERSION, genCarte, grilleCollisions, pasHeros, codeValide, nouveauCode } from './monde.js';
+
+const Q = new URLSearchParams(location.search);
+const SERVEUR = Q.get('serveur') || (/^(localhost|127\.)/.test(location.hostname) ? 'http://127.0.0.1:8787' : 'https://ex-ruinis.samuel-desbrus.workers.dev');
+const WS = SERVEUR.replace(/^http/, 'ws');
+const LIEN = location.origin + location.pathname;
+
+const memo = {
+  get(k, d) { try { const v = localStorage.getItem('exruinis-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('exruinis-' + k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem('exruinis-' + k); } catch (e) {} },
+};
+let MON_ID = memo.get('id', null);
+if (!MON_ID) { MON_ID = 'j' + Math.random().toString(36).slice(2, 12); memo.set('id', MON_ID); }
+
+// feuilles du héros teintées à la couleur de chaque héros
+ORDRE_HEROS.forEach(h => { const t = HEROS[h].teinte; SHEETS['duel/seigneur-' + t] = 7; SHEETS['duel/seigneur2-' + t] = 7; });
+const chargees = {};
+function chargeTeinte(t) {
+  return Promise.all(['seigneur', 'seigneur2'].map(b => {
+    const n = 'duel/' + b + '-' + t; if (chargees[n]) return chargees[n];
+    return chargees[n] = new Promise(r => { const i = new Image(); i.onload = () => { IMG[n] = i; r(); }; i.onerror = r; i.src = 'a/' + n + '.webp'; });
+  }));
+}
+
+// ---------------------------------------------------------------- salon
+const css = document.createElement('style');
+css.textContent = `
+#duel{z-index:20;overflow-y:auto;justify-content:flex-start;padding:calc(env(safe-area-inset-top) + 18px) 14px 24px}
+#duel .box{width:min(560px,100%);margin:auto 0}
+#duel h2{margin:0 0 6px;font-size:30px;color:#FFE2A8}
+#duel .sous{font-size:15px;color:#D9CCE8;margin:0 0 10px}
+#duel .ligne{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:10px 0}
+#duel .heros{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:10px 0}
+#duel .h{background:#2E2448;border:3px solid transparent;border-radius:16px;padding:8px;cursor:pointer;display:flex;gap:8px;align-items:center;text-align:left;color:#F7EFDF;font:inherit}
+#duel .h canvas{position:static;inset:auto;width:64px;height:64px;flex:none}
+#duel .h b{display:block;font-size:15px}#duel .h small{font-size:12px;opacity:.85}
+#duel .h.choisi{border-color:var(--c);background:#3A2E5C}
+#duel .h:disabled{opacity:.35;cursor:not-allowed}
+#duel .pill{background:#2E2448;color:#F7EFDF;border:2px solid #4B3D70;border-radius:20px;padding:7px 14px;font:inherit;font-size:15px;cursor:pointer}
+#duel .pill.on{background:#F0A25A;color:#231A36;border-color:#F0A25A;font-weight:700}
+#duel label.t{display:block;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#BFAEDB;margin-top:12px}
+#duel input{font:inherit;font-size:20px;padding:9px 12px;border-radius:12px;border:2px solid #4B3D70;background:#1E1733;color:#F7EFDF;text-align:center;width:min(260px,100%)}
+#duel input.code{font-size:34px;letter-spacing:.3em;text-transform:uppercase;width:200px}
+#duel .btn2{font:inherit;font-size:16px;font-weight:700;background:#45386A;color:#F7EFDF;border:0;border-radius:14px;padding:10px 18px;cursor:pointer;margin-top:10px}
+#duel .grandcode{font-size:56px;font-weight:800;letter-spacing:.25em;color:#FFE2A8;margin:4px 0}
+#duel .err{color:#FF9C8A;min-height:20px;font-size:15px}
+#duel .joueurs{margin:10px 0;font-size:16px}#duel .joueurs div{margin:4px 0}
+.pastille{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:middle}
+#dhud{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 8px);display:flex;gap:6px;align-items:center;z-index:5}
+#dhud .chip{gap:8px}
+#dmini{position:fixed;left:auto;bottom:auto;right:10px;top:calc(env(safe-area-inset-top) + 8px);width:170px;height:auto;border-radius:12px;pointer-events:none;z-index:5}
+@media (max-width:600px){#dmini{width:120px;top:calc(env(safe-area-inset-top) + 56px)}}
+`;
+document.head.appendChild(css);
+
+const el = document.createElement('div');
+el.id = 'duel'; el.className = 'overlay hidden';
+el.innerHTML = '<div class="box"></div>';
+document.body.appendChild(el);
+const box = el.querySelector('.box');
+
+const hud = document.createElement('div');
+hud.id = 'dhud'; hud.className = 'hidden';
+hud.innerHTML = '<button class="hbtn" id="dquit" title="Quitter" style="width:auto;padding:0 12px;font-size:15px">✕</button><div class="chip" id="dinfo"></div>';
+document.body.appendChild(hud);
+const mini = document.createElement('canvas'); mini.id = 'dmini'; mini.width = 340; mini.height = 220; mini.className = 'hidden';
+document.body.appendChild(mini);
+
+const choix = { nom: memo.get('nom', ''), heros: memo.get('heros', 'prince'), taille: 'moyenne', brouillard: true, pillards: false };
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+function apercu(cv, h) {
+  const t = HEROS[h].teinte; const c = cv.getContext('2d');
+  chargeTeinte(t).then(() => { const im = IMG['duel/seigneur-' + t]; if (!im || !im.width) return; const cw = im.width / 8, ch = im.height / 7; c.clearRect(0, 0, cv.width, cv.height); c.drawImage(im, 0, 0, cw, ch * .92, 0, 0, cv.width, cv.width * .92 * ch / cw); });
+}
+
+function grilleHeros(pris = []) {
+  const g = document.createElement('div'); g.className = 'heros';
+  if (pris.includes(choix.heros)) choix.heros = ORDRE_HEROS.find(h => !pris.includes(h));
+  ORDRE_HEROS.forEach(h => {
+    const H = HEROS[h];
+    const b = document.createElement('button'); b.className = 'h' + (choix.heros === h ? ' choisi' : ''); b.style.setProperty('--c', H.couleur);
+    b.disabled = pris.includes(h);
+    b.innerHTML = `<canvas width="128" height="128"></canvas><span><b style="color:${H.couleur}">${H.nom}</b><small>${pris.includes(h) ? 'Déjà pris' : H.atout}</small></span>`;
+    apercu(b.querySelector('canvas'), h);
+    b.onclick = () => { choix.heros = h; g.querySelectorAll('.h').forEach(x => x.classList.remove('choisi')); b.classList.add('choisi'); };
+    g.appendChild(b);
+  });
+  return g;
+}
+
+function champNom() {
+  const w = document.createElement('div');
+  w.innerHTML = '<label class="t">Ton nom</label><input id="dnom" maxlength="18" placeholder="Ton prénom">';
+  const i = w.querySelector('input'); i.value = choix.nom; i.oninput = () => { choix.nom = i.value; };
+  return w;
+}
+
+function pills(titre, options, cle) {
+  const w = document.createElement('div');
+  w.innerHTML = `<label class="t">${titre}</label><div class="ligne"></div>`;
+  const l = w.querySelector('.ligne');
+  options.forEach(([v, txt]) => {
+    const b = document.createElement('button'); b.className = 'pill' + (choix[cle] === v ? ' on' : ''); b.textContent = txt;
+    b.onclick = () => { choix[cle] = v; l.querySelectorAll('.pill').forEach(x => x.classList.remove('on')); b.classList.add('on'); };
+    l.appendChild(b);
+  });
+  return w;
+}
+
+function bouton(txt, fn, cls = 'btn') { const b = document.createElement('button'); b.className = cls; b.textContent = txt; b.onclick = fn; return b; }
+
+function ouvrir() { el.classList.remove('hidden'); }
+function fermer() { el.classList.add('hidden'); }
+
+function ecranAccueil() {
+  box.innerHTML = '<h2>⚔️ Duel</h2><p class="sous">Deux héros face à face. On gagne en prenant le donjon de l\'autre.</p>';
+  const der = memo.get('dernier', null);
+  if (der && codeValide(der.code)) box.appendChild(bouton('Reprendre la partie ' + der.code, () => connecter(der.code, { reprise: true })));
+  box.appendChild(document.createElement('br'));
+  box.appendChild(bouton('Créer une partie', ecranCreer, der ? 'btn2' : 'btn'));
+  box.appendChild(document.createElement('br'));
+  box.appendChild(bouton('Rejoindre avec un code', () => ecranRejoindre(''), 'btn2'));
+  box.appendChild(document.createElement('br'));
+  box.appendChild(bouton('Retour', () => { fermer(); history.replaceState(null, '', LIEN); }, 'btn2'));
+  ouvrir();
+}
+
+function ecranCreer() {
+  box.innerHTML = '<h2>Créer une partie</h2><p class="sous">Choisis ton héros et les règles du duel.</p>';
+  box.appendChild(champNom());
+  box.appendChild(grilleHeros());
+  box.appendChild(pills('Taille de la carte', Object.entries(TAILLES).map(([k, v]) => [k, v.nom]), 'taille'));
+  box.appendChild(pills('Brouillard de guerre', [[true, 'Oui'], [false, 'Non']], 'brouillard'));
+  box.appendChild(pills('Pillards autour des filons', [[false, 'Non'], [true, 'Oui (bientôt)']], 'pillards'));
+  const err = document.createElement('div'); err.className = 'err'; box.appendChild(err);
+  box.appendChild(bouton('Créer la partie', () => { connecter(nouveauCode(), { creer: true }); }));
+  box.appendChild(document.createElement('br'));
+  box.appendChild(bouton('Retour', ecranAccueil, 'btn2'));
+}
+
+async function ecranRejoindre(code) {
+  box.innerHTML = '<h2>Rejoindre</h2><p class="sous">Entre le code que ton adversaire t\'a envoyé.</p>';
+  const w = document.createElement('div'); w.innerHTML = '<input class="code" maxlength="4" autocomplete="off" autocapitalize="characters">';
+  const inp = w.querySelector('input'); inp.value = code || ''; box.appendChild(w);
+  const err = document.createElement('div'); err.className = 'err'; box.appendChild(err);
+  const suite = document.createElement('div'); box.appendChild(suite);
+  const verifier = async () => {
+    const c = inp.value.toUpperCase().replace(/[^A-Z]/g, '').replace(/[IO]/g, ''); inp.value = c;
+    suite.innerHTML = ''; err.textContent = '';
+    if (!codeValide(c)) { if (c.length === 4) err.textContent = 'Code invalide'; return; }
+    err.textContent = 'Recherche de la partie…';
+    let info;
+    try { info = await (await fetch(SERVEUR + '/salle/' + c + '/info', { cache: 'no-store' })).json(); }
+    catch (e) { err.textContent = 'Serveur injoignable. Vérifie ta connexion.'; return; }
+    err.textContent = '';
+    if (!info.existe) { err.textContent = 'Aucune partie avec ce code.'; return; }
+    if (info.version !== VERSION) { err.textContent = 'Le jeu a été mis à jour : recharge la page.'; return; }
+    const pris = info.joueurs.map(j => j.heros);
+    const adv = info.joueurs[0];
+    suite.innerHTML = adv ? `<p class="sous">Adversaire : <b style="color:${HEROS[adv.heros].couleur}">${esc(adv.nom)}</b> (${HEROS[adv.heros].nom}) · carte ${TAILLES[info.reglages.taille].nom.toLowerCase()}${info.reglages.brouillard ? ', brouillard' : ''}</p>` : '';
+    if (info.joueurs.length >= 2) {
+      suite.appendChild(document.createTextNode('Cette partie est complète. Si c\'est la tienne, tu peux tenter de la reprendre :'));
+      suite.appendChild(document.createElement('br'));
+      suite.appendChild(bouton('Reprendre', () => connecter(c, { reprise: true }), 'btn2'));
+      return;
+    }
+    suite.appendChild(champNom());
+    suite.appendChild(grilleHeros(pris));
+    suite.appendChild(bouton('Rejoindre la partie', () => connecter(c, {})));
+  };
+  inp.oninput = () => { if (inp.value.replace(/[^A-Za-z]/g, '').length >= 4) verifier(); };
+  box.appendChild(bouton('Retour', ecranAccueil, 'btn2'));
+  ouvrir();
+  if (code) verifier(); else setTimeout(() => inp.focus(), 50);
+}
+
+function ecranAttente() {
+  const code = D.code;
+  const url = LIEN + '?duel=' + code;
+  const txt = `Viens m'affronter sur Ex Ruinis ⚔️ ${url} (code ${code})`;
+  box.innerHTML = `<h2>En attente de ton adversaire</h2><p class="sous">Envoie-lui le lien. S'il a déjà le jeu ouvert, il peut aussi taper le code :</p><div class="grandcode">${code}</div>`;
+  const l = document.createElement('div'); l.className = 'ligne';
+  l.appendChild(bouton('WhatsApp', () => { open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank'); }, 'btn2'));
+  if (navigator.share) l.appendChild(bouton('Partager', () => { navigator.share({ title: 'Ex Ruinis — duel', text: txt, url }).catch(() => {}); }, 'btn2'));
+  l.appendChild(bouton('Copier le lien', async e => { try { await navigator.clipboard.writeText(url); e.target.textContent = 'Lien copié ✓'; } catch (x) { prompt('Copie ce lien :', url); } }, 'btn2'));
+  box.appendChild(l);
+  const j = document.createElement('div'); j.className = 'joueurs'; j.id = 'djoueurs'; box.appendChild(j);
+  majJoueurs();
+  box.appendChild(bouton('Annuler', () => { quitter(); ecranAccueil(); }, 'btn2'));
+  ouvrir();
+}
+
+function majJoueurs() {
+  const j = document.getElementById('djoueurs'); if (j && D.joueurs) {
+    j.innerHTML = D.joueurs.map((p, i) => `<div><span class="pastille" style="background:${HEROS[p.heros].couleur}"></span><b>${esc(p.nom)}</b> — ${HEROS[p.heros].nom}${i === D.vous ? ' (toi)' : ''}${p.enLigne ? '' : ' · <i>absent</i>'}</div>`).join('') +
+      (D.joueurs.length < 2 ? '<div style="opacity:.75">… en attente du second joueur</div>' : '');
+  }
+  majHud();
+}
+
+// ---------------------------------------------------------------- réseau
+const D = { actif: false, ws: null, code: null, carte: null, grille: null, joueurs: [], vous: 0, phase: 'attente', h: [], volontaire: false, essais: 0, dernierEnvoi: 0, envoye: { x: 0, y: 0 }, vu: null, fx: [] };
+
+function connecter(code, opt) {
+  quitter(true);
+  D.code = code; D.volontaire = false;
+  memo.set('nom', choix.nom); memo.set('heros', choix.heros);
+  const p = new URLSearchParams({ v: VERSION, id: MON_ID, heros: choix.heros, nom: choix.nom || '' });
+  if (opt.creer) { p.set('creer', '1'); p.set('taille', choix.taille); p.set('brouillard', choix.brouillard ? '1' : '0'); p.set('pillards', choix.pillards ? '1' : '0'); }
+  D.params = p;
+  box.innerHTML = '<h2>Connexion…</h2><p class="sous">Partie ' + code + '</p>'; ouvrir();
+  ouvrirSocket();
+}
+
+function ouvrirSocket() {
+  const ws = new WebSocket(WS + '/salle/' + D.code + '?' + D.params);
+  D.ws = ws;
+  ws.onmessage = e => { if (D.ws === ws) recevoir(JSON.parse(e.data)); };
+  ws.onopen = () => { D.essais = 0; };
+  ws.onclose = ev => {
+    if (D.ws !== ws) return;
+    D.ws = null;
+    if (D.volontaire || D.refus) return;
+    if (!D.carte) { box.innerHTML = '<h2>Connexion impossible</h2><p class="sous">Le serveur de duel ne répond pas. Réessaie dans un instant.</p>'; box.appendChild(bouton('Retour', ecranAccueil, 'btn2')); return; }
+    D.essais++; majHud();
+    setTimeout(() => { if (!D.ws && !D.volontaire) ouvrirSocket(); }, Math.min(8000, 600 * 2 ** D.essais));
+  };
+}
+
+const RAISONS = { pris: 'Ce héros est déjà pris : choisis-en un autre.', complet: 'Cette partie est déjà complète.', inconnue: 'Cette partie n\'existe plus.', version: 'Le jeu a été mis à jour : recharge la page.', heros: 'Choisis un héros.' };
+
+function recevoir(m) {
+  if (m.t === 'refus') {
+    D.refus = true;
+    if (m.raison === 'inconnue' || m.raison === 'complet') { const der = memo.get('dernier', null); if (der && der.code === D.code) memo.del('dernier'); }
+    box.innerHTML = '<h2>Oups</h2><p class="sous">' + (RAISONS[m.raison] || 'Connexion refusée.') + '</p>';
+    if (m.raison === 'pris') box.appendChild(bouton('Choisir un autre héros', () => ecranRejoindre(D.code)));
+    box.appendChild(document.createElement('br'));
+    box.appendChild(bouton('Retour', ecranAccueil, 'btn2'));
+    sortirJeu(); ouvrir();
+    return;
+  }
+  if (m.t === 'init') {
+    D.refus = false;
+    D.vous = m.vous; D.joueurs = m.joueurs; D.phase = m.phase;
+    memo.set('dernier', { code: D.code });
+    if (!D.carte || D.graine !== m.graine) {
+      D.graine = m.graine; D.reglages = m.reglages;
+      D.carte = genCarte(m.graine, m.reglages); D.grille = grilleCollisions(D.carte);
+      D.arbres = D.carte.arbres.map(a => ({ ...a, wood: 5, shake: 0 }));
+      D.rochers = D.carte.rochers.map(r => ({ ...r, stone: 6, max: 6, shake: 0 }));
+      D.filons = D.carte.filons.map(f => ({ ...f, stone: 14, max: 14, shake: 0, filon: true }));
+      const cols = Math.ceil(D.carte.w / BROUILLARD), rows = Math.ceil(D.carte.h / BROUILLARD);
+      D.vu = memo.get('vu-' + D.code, null);
+      D.vu = D.vu && D.vu.length === cols * rows ? Uint8Array.from(D.vu) : new Uint8Array(cols * rows);
+      D.fogCols = cols; D.fogRows = rows;
+      D.h = [];
+    }
+    appliquerEtat(m.etat, true);
+    m.joueurs.forEach(p => chargeTeinte(HEROS[p.heros].teinte));
+    if (D.phase === 'jeu') entrerJeu(); else ecranAttente();
+    return;
+  }
+  if (m.t === 'joueurs') {
+    const avant = D.joueurs.length;
+    const absentAvant = D.joueurs[1 - D.vous] && !D.joueurs[1 - D.vous].enLigne;
+    D.joueurs = m.joueurs; D.phase = m.phase;
+    m.joueurs.forEach(p => chargeTeinte(HEROS[p.heros].teinte));
+    const adv = D.joueurs[1 - D.vous];
+    if (D.actif && adv) {
+      if (avant === 2 && !adv.enLigne && !absentAvant) toast(adv.nom + ' s\'est absenté : son royaume continue', 3);
+      if (avant === 2 && adv.enLigne && absentAvant) toast(adv.nom + ' est de retour', 2.2);
+    }
+    if (D.phase === 'jeu' && !D.actif) { toast((adv ? adv.nom : 'Ton adversaire') + ' est arrivé : que le duel commence !', 3); entrerJeu(); }
+    majJoueurs();
+    return;
+  }
+  if (m.t === 'e') { appliquerEtat(m.j, false); return; }
+}
+
+function appliquerEtat(j, force) {
+  if (!j) return;
+  j.forEach((s, i) => {
+    let H = D.h[i];
+    if (!H) H = D.h[i] = { x: s[0], y: s[1], dir: s[2], bouge: !!s[3], animT: 0, ix: 0, iy: 0 };
+    H.sx = s[0]; H.sy = s[1]; H.sdir = s[2]; H.sbouge = !!s[3];
+    if (force) { H.x = s[0]; H.y = s[1]; H.dir = s[2]; }
+  });
+}
+
+function envoyer(o) { if (D.ws && D.ws.readyState === 1) D.ws.send(JSON.stringify(o)); }
+
+// ---------------------------------------------------------------- partie
+const BROUILLARD = 160, VUE_HEROS = 950, VUE_CAMP = 1250;
+let fogC = null;
+
+function entrerJeu() {
+  fermer();
+  D.actif = true;
+  running = false;
+  $('start').classList.add('hidden'); $('end').classList.add('hidden'); $('hud').classList.add('hidden');
+  hud.classList.remove('hidden'); mini.classList.remove('hidden'); if (typeof mm !== 'undefined') mm.style.display = 'none';
+  const me = D.h[D.vous]; if (me) { cam.x = me.x; cam.y = me.y - 70; }
+  G = { t: 0, over: false, hero: { x: 0, y: 0, dead: 0 }, fx: [], fire: { x: 0, y: 0, lit: true }, fireT: 0 };
+  majHud();
+  history.replaceState(null, '', LIEN);
+}
+
+function sortirJeu() {
+  if (!D.actif) return;
+  D.actif = false;
+  hud.classList.add('hidden'); mini.classList.add('hidden'); if (typeof mm !== 'undefined') mm.style.display = '';
+  G = null;
+  if (typeof newGame === 'function' && IMG.herbe) { newGame(); cam.x = G.hero.x; cam.y = G.hero.y - 70; }
+}
+
+function quitter(silence) {
+  D.volontaire = true;
+  if (D.ws) { try { D.ws.close(1000); } catch (e) {} D.ws = null; }
+  if (D.code && D.vu) memo.set('vu-' + D.code, Array.from(D.vu));
+  if (!silence) { sortirJeu(); }
+  D.carte = null; D.joueurs = []; D.h = []; D.refus = false;
+}
+
+function majHud() {
+  const i = document.getElementById('dinfo'); if (!i || !D.code) return;
+  const adv = D.joueurs[1 - D.vous];
+  const etat = !D.ws ? '<span style="color:#FFB36B">reconnexion…</span>' : adv ? `<span class="pastille" style="background:${HEROS[adv.heros].couleur}"></span>${esc(adv.nom)}${adv.enLigne ? '' : ' <i style="opacity:.7">(absent)</i>'}` : 'seul';
+  i.innerHTML = `Duel ${D.code} · ${etat}`;
+}
+
+document.getElementById('dquit').onclick = () => {
+  const b = document.getElementById('dquit');
+  if (!b.dataset.sur) { b.dataset.sur = '1'; b.textContent = 'Quitter ? Ton royaume continue'; setTimeout(() => { b.dataset.sur = ''; b.textContent = '✕'; }, 3500); return; }
+  b.dataset.sur = ''; b.textContent = '✕';
+  quitter(); refreshStart(); $('start').classList.remove('hidden');
+};
+
+function majBrouillard() {
+  const me = D.h[D.vous]; if (!me || !D.vu) return;
+  const cols = D.fogCols, rows = D.fogRows;
+  if (!fogC) { fogC = document.createElement('canvas'); }
+  if (fogC.width !== cols || fogC.height !== rows) { fogC.width = cols; fogC.height = rows; D.fogImg = fogC.getContext('2d').createImageData(cols, rows); }
+  const camp = D.carte.camps[D.vous];
+  const sources = [[me.x, me.y, VUE_HEROS], [camp.x, camp.y, VUE_CAMP]];
+  const vis = D.visible || (D.visible = new Uint8Array(cols * rows)); vis.fill(0);
+  for (const [x, y, r] of sources) {
+    const c0 = Math.max(0, Math.floor((x - r) / BROUILLARD)), c1 = Math.min(cols - 1, Math.floor((x + r) / BROUILLARD));
+    const r0 = Math.max(0, Math.floor((y - r) / BROUILLARD)), r1 = Math.min(rows - 1, Math.floor((y + r) / BROUILLARD));
+    for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) {
+      const px = (cx + .5) * BROUILLARD, py = (cy + .5) * BROUILLARD;
+      if (Math.hypot(px - x, (py - y) * 1.25) < r) { vis[cy * cols + cx] = 1; D.vu[cy * cols + cx] = 1; }
+    }
+  }
+  const d = D.fogImg.data;
+  for (let k = 0; k < cols * rows; k++) { d[k * 4] = 18; d[k * 4 + 1] = 12; d[k * 4 + 2] = 32; d[k * 4 + 3] = vis[k] ? 0 : D.vu[k] ? 105 : 236; }
+  fogC.getContext('2d').putImageData(D.fogImg, 0, 0);
+}
+
+function voit(x, y) {
+  if (!D.reglages.brouillard || !D.visible) return true;
+  const cx = Math.floor(x / BROUILLARD), cy = Math.floor(y / BROUILLARD);
+  return !!D.visible[cy * D.fogCols + cx];
+}
+
+function image(dt) {
+  if (!D.actif || !D.carte) return;
+  G.t += dt;
+  if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.classList.remove('on'); }
+  const me = D.h[D.vous];
+  // mon héros : je l'anime tout de suite (prédiction), le serveur reste l'arbitre
+  const v = inputVec();
+  if (me) {
+    me.ix = v.x; me.iy = v.y;
+    pasHeros(me, dt, D.grille, D.carte);
+    if (me.sx != null) {
+      const e = Math.hypot(me.sx - me.x, me.sy - me.y);
+      if (e > 220) { me.x = me.sx; me.y = me.sy; }
+      else if (!me.bouge) { me.x += (me.sx - me.x) * Math.min(1, dt * 6); me.y += (me.sy - me.y) * Math.min(1, dt * 6); }
+    }
+    me.animT += dt;
+  }
+  const now = performance.now();
+  const dv = Math.hypot(v.x - D.envoye.x, v.y - D.envoye.y);
+  if (dv > 0.08 || (now - D.dernierEnvoi > 300 && (v.x || v.y))) { envoyer({ t: 'in', x: +v.x.toFixed(2), y: +v.y.toFixed(2) }); D.envoye = { x: v.x, y: v.y }; D.dernierEnvoi = now; }
+  // l'adversaire : lissé vers la dernière position reçue
+  D.h.forEach((H, i) => {
+    if (i === D.vous || H.sx == null) return;
+    const k = Math.min(1, dt * 10);
+    if (Math.hypot(H.sx - H.x, H.sy - H.y) > 600) { H.x = H.sx; H.y = H.sy; }
+    H.x += (H.sx - H.x) * k; H.y += (H.sy - H.y) * k; H.dir = H.sdir; H.bouge = H.sbouge; H.animT += dt;
+  });
+  if (me) { cam.x += (me.x - cam.x) * Math.min(1, dt * 6); cam.y += (me.y - 70 - cam.y) * Math.min(1, dt * 6); G.hero.x = me.x; G.hero.y = me.y; }
+  G.fx = G.fx.filter(f => (f.t += dt) < f.d); G.fx.forEach(f => { f.x += f.vx * dt; f.y += f.vy * dt; });
+  if (D.reglages.brouillard) majBrouillard();
+  dessiner();
+  dessinerMini();
+  if ((G.t % 10) < dt && D.vu) memo.set('vu-' + D.code, Array.from(D.vu));
+}
+
+function dessinerHeros(H, p, moi) {
+  const t = HEROS[p.heros].teinte;
+  const sheet = 'duel/seigneur-' + t;
+  const fr = H.bouge ? [1, 2, 3, 4, 5, 6][Math.floor(H.animT * 12) % 6] : 0;
+  ctx.save(); ctx.globalAlpha = .55; ctx.strokeStyle = HEROS[p.heros].couleur; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.ellipse(H.x, H.y + 2, 34, 13, 0, 0, 7); ctx.stroke(); ctx.restore();
+  shadow(H.x, H.y, 44);
+  if (IMG[sheet] && IMG[sheet].width) drawCell(sheet, H.dir || 0, fr, H.x, H.y, 1.02); else drawCell('seigneur', H.dir || 0, fr, H.x, H.y, 1.02);
+  ctx.font = 'bold 16px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(35,26,54,.9)'; ctx.fillStyle = HEROS[p.heros].couleur;
+  const nom = (p.nom || HEROS[p.heros].nom) + (moi ? '' : p.enLigne ? '' : ' (absent)');
+  ctx.strokeText(nom, H.x, H.y + 30); ctx.fillStyle = '#FFF4E0'; ctx.fillText(nom, H.x, H.y + 30);
+  ctx.fillStyle = HEROS[p.heros].couleur; ctx.fillRect(H.x - ctx.measureText(nom).width / 2, H.y + 34, ctx.measureText(nom).width, 3);
+}
+
+// drapeau aux couleurs du héros, qui ondule
+function drapeau(x, y, col) {
+  shadow(x, y, 40);
+  ctx.fillStyle = '#5A3A22'; ctx.fillRect(x - 4, y - 170, 8, 172);
+  ctx.fillStyle = '#E8C46A'; ctx.beginPath(); ctx.arc(x, y - 172, 7, 0, 7); ctx.fill();
+  const t = G.t, L = 78, Hh = 52;
+  ctx.beginPath(); ctx.moveTo(x + 4, y - 160);
+  for (let k = 0; k <= 10; k++) { const u = k / 10; ctx.lineTo(x + 4 + u * L, y - 160 + Math.sin(t * 5 - u * 4) * 5 * u); }
+  ctx.lineTo(x + 4 + L * .78, y - 160 + Hh / 2 + Math.sin(t * 5 - 3) * 4);
+  for (let k = 10; k >= 0; k--) { const u = k / 10; ctx.lineTo(x + 4 + u * L, y - 160 + Hh + Math.sin(t * 5 - u * 4) * 5 * u); }
+  ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(35,26,54,.55)'; ctx.stroke();
+}
+
+function dessinerCamp(c, i) {
+  const p = D.joueurs[i]; const col = p ? HEROS[p.heros].couleur : '#ccc';
+  return [
+    [c.y, () => {
+      ctx.save(); ctx.globalAlpha = .35; ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(c.x, c.y + 10, 190, 80, 0, 0, 7); ctx.fill(); ctx.restore();
+      shadow(c.x, c.y, 200); drawStatic('donjon-bois', c.x, c.y, 250);
+    }],
+    [c.y + 110, () => { G.fire.x = c.x + 150; G.fire.y = c.y + 110; drawFire(); }],
+    [c.y + 40, () => drapeau(c.x - 165, c.y + 40, col)],
+  ];
+}
+
+function dessiner() {
+  const me = D.h[D.vous];
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = '#1b4d48'; ctx.fillRect(0, 0, VW, VH);
+  const z = ZOOM * .92;
+  ctx.setTransform(DPR * z, 0, 0, DPR * z, DPR * (VW / 2 - cam.x * z), DPR * (VH / 2 - cam.y * z));
+  const vx0 = cam.x - VW / 2 / z - 50, vx1 = cam.x + VW / 2 / z + 50, vy0 = cam.y - VH / 2 / z - 50, vy1 = cam.y + VH / 2 / z + 300;
+  if (!D.pat && IMG.herbe && IMG.herbe.width) D.pat = ctx.createPattern(IMG.herbe, 'repeat');
+  ctx.fillStyle = D.pat || '#7fa64f'; ctx.fillRect(Math.max(0, vx0), Math.max(0, vy0), Math.min(D.carte.w, vx1) - Math.max(0, vx0), Math.min(D.carte.h, vy1) - Math.max(0, vy0));
+  for (const p of D.carte.taches) { if (p.x + p.rx < vx0 || p.x - p.rx > vx1 || p.y + p.ry < vy0 || p.y - p.ry > vy1) continue; ctx.fillStyle = p.c ? 'rgba(220,240,150,.09)' : 'rgba(40,90,30,.10)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, 7); ctx.fill(); }
+  const vis = (x, y) => x > vx0 - 200 && x < vx1 + 200 && y > vy0 && y < vy1 + 100;
+  const L = [];
+  for (const f of D.carte.flore) if (vis(f.x, f.y)) L.push([f.y - 40, () => drawStatic(f.k, f.x, f.y, f.w)]);
+  for (const t of D.arbres) if (vis(t.x, t.y)) L.push([t.y, () => drawTree(t)]);
+  for (const r of D.rochers) if (vis(r.x, r.y)) L.push([r.y, () => drawRock(r)]);
+  for (const r of D.filons) if (vis(r.x, r.y)) L.push([r.y, () => drawRock(r)]);
+  D.carte.camps.forEach((c, i) => { if (vis(c.x, c.y)) L.push(...dessinerCamp(c, i)); });
+  D.h.forEach((H, i) => {
+    const p = D.joueurs[i]; if (!p) return;
+    if (i !== D.vous && !voit(H.x, H.y)) return;
+    if (vis(H.x, H.y)) L.push([H.y, () => dessinerHeros(H, p, i === D.vous)]);
+  });
+  L.sort((a, b) => a[0] - b[0]); L.forEach(f => f[1]());
+  G.fx.forEach(f => { ctx.save(); ctx.globalAlpha = 1 - f.t / f.d; ctx.fillStyle = f.c; ctx.translate(f.x, f.y); ctx.fillRect(-f.r / 2, -f.r / 2, f.r, f.r * .7); ctx.restore(); });
+  // mon héros reste visible en transparence derrière les arbres
+  if (me && D.joueurs[D.vous]) { ctx.save(); ctx.globalAlpha = .28; const s = 'duel/seigneur-' + HEROS[D.joueurs[D.vous].heros].teinte; drawCell(IMG[s] && IMG[s].width ? s : 'seigneur', me.dir || 0, me.bouge ? [1, 2, 3, 4, 5, 6][Math.floor(me.animT * 12) % 6] : 0, me.x, me.y, 1.02); ctx.restore(); }
+  // bords de la carte
+  ctx.fillStyle = 'rgba(20,14,34,.85)';
+  if (vx0 < 0) ctx.fillRect(vx0, vy0, -vx0, vy1 - vy0);
+  if (vx1 > D.carte.w) ctx.fillRect(D.carte.w, vy0, vx1 - D.carte.w, vy1 - vy0);
+  if (vy0 < 0) ctx.fillRect(vx0, vy0, vx1 - vx0, -vy0);
+  if (vy1 > D.carte.h) ctx.fillRect(vx0, D.carte.h, vx1 - vx0, vy1 - D.carte.h);
+  grade(vx0, vy0, vx1, vy1);
+  if (D.reglages.brouillard && fogC) { ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(fogC, 0, 0, D.fogCols, D.fogRows, 0, 0, D.fogCols * BROUILLARD, D.fogRows * BROUILLARD); ctx.restore(); }
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  vignette();
+  if (joy.on) { ctx.globalAlpha = .35; ctx.fillStyle = '#F7EFDF'; ctx.beginPath(); ctx.arc(joy.ox, joy.oy, 48, 0, 7); ctx.fill(); ctx.globalAlpha = .7; const dx = joy.x - joy.ox, dy = joy.y - joy.oy, m = Math.min(48, Math.hypot(dx, dy)) / (Math.hypot(dx, dy) || 1); ctx.beginPath(); ctx.arc(joy.ox + dx * m, joy.oy + dy * m, 22, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+  // flèche vers mon donjon quand il est hors de l'écran
+  const camp = D.carte.camps[D.vous];
+  const dkx = camp.x - cam.x, dky = camp.y - cam.y;
+  if (Math.abs(dkx) * z > VW / 2 - 20 || Math.abs(dky) * z > VH / 2 - 20) {
+    const a = Math.atan2(dky, dkx), r = Math.min(VW, VH) / 2 - 40;
+    ctx.save(); ctx.translate(VW / 2 + Math.cos(a) * r, VH / 2 + Math.sin(a) * r); ctx.rotate(a);
+    ctx.fillStyle = D.joueurs[D.vous] ? HEROS[D.joueurs[D.vous].heros].couleur : '#F0A25A'; ctx.strokeStyle = '#231A36'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-10, -11); ctx.lineTo(-10, 11); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+}
+
+function dessinerMini() {
+  const m = mini.getContext('2d'), W = mini.width, H = mini.height;
+  const sc = Math.min(W / D.carte.w, H / D.carte.h);
+  const ox = (W - D.carte.w * sc) / 2, oy = (H - D.carte.h * sc) / 2;
+  m.clearRect(0, 0, W, H); m.fillStyle = 'rgba(35,26,54,.85)'; m.fillRect(0, 0, W, H);
+  m.fillStyle = '#6E9A48'; m.fillRect(ox, oy, D.carte.w * sc, D.carte.h * sc);
+  m.fillStyle = 'rgba(30,70,30,.8)'; for (const t of D.arbres) m.fillRect(ox + t.x * sc - 1, oy + t.y * sc - 1, 2.4, 2.4);
+  m.fillStyle = '#B8B0A8'; for (const r of D.rochers) m.fillRect(ox + r.x * sc - 1.5, oy + r.y * sc - 1.5, 3, 3);
+  m.fillStyle = '#F2C14E'; for (const f of D.filons) { m.beginPath(); m.arc(ox + f.x * sc, oy + f.y * sc, 3.5, 0, 7); m.fill(); }
+  if (D.reglages.brouillard && fogC) { m.save(); m.globalAlpha = .9; m.imageSmoothingEnabled = true; m.drawImage(fogC, ox, oy, D.fogCols * BROUILLARD * sc, D.fogRows * BROUILLARD * sc); m.restore(); }
+  D.carte.camps.forEach((c, i) => {
+    const p = D.joueurs[i]; if (!p) return;
+    if (i !== D.vous && D.reglages.brouillard && !D.vu[Math.floor(c.y / BROUILLARD) * D.fogCols + Math.floor(c.x / BROUILLARD)]) return;
+    m.fillStyle = HEROS[p.heros].couleur; m.strokeStyle = '#F7EFDF'; m.lineWidth = 1.5; m.fillRect(ox + c.x * sc - 5, oy + c.y * sc - 5, 10, 10); m.strokeRect(ox + c.x * sc - 5, oy + c.y * sc - 5, 10, 10);
+  });
+  D.h.forEach((Hh, i) => {
+    const p = D.joueurs[i]; if (!p) return;
+    if (i !== D.vous && !voit(Hh.x, Hh.y)) return;
+    m.fillStyle = HEROS[p.heros].couleur; m.strokeStyle = '#FFF'; m.lineWidth = 1.5; m.beginPath(); m.arc(ox + Hh.x * sc, oy + Hh.y * sc, 5, 0, 7); m.fill(); m.stroke();
+  });
+}
+
+// le jeu solo passe la main au duel pour chaque image
+window.DUEL = { get actif() { return D.actif; }, image, ouvrir: ecranAccueil, etat: D };
+
+const bd = document.getElementById('bduel');
+if (bd) bd.onclick = () => { sndInit(); ecranAccueil(); };
+const lien = Q.get('duel');
+if (lien && codeValide(lien.toUpperCase())) ecranRejoindre(lien.toUpperCase());
+addEventListener('pagehide', () => { if (D.code && D.vu) memo.set('vu-' + D.code, Array.from(D.vu)); });
