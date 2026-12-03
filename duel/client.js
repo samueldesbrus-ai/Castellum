@@ -18,14 +18,16 @@ let MON_ID = memo.get('id', null);
 if (!MON_ID) { MON_ID = 'j' + Math.random().toString(36).slice(2, 12); memo.set('id', MON_ID); }
 
 // feuilles du héros teintées à la couleur de chaque héros
-ORDRE_HEROS.forEach(h => { const t = HEROS[h].teinte; SHEETS['duel/seigneur-' + t] = 7; SHEETS['duel/seigneur2-' + t] = 7; });
+ORDRE_HEROS.forEach(h => { SHEETS['duel/heros-' + h + '-a'] = 7; SHEETS['duel/heros-' + h + '-b'] = 7; });
 const chargees = {};
-function chargeTeinte(t) {
-  return Promise.all(['seigneur', 'seigneur2'].map(b => {
-    const n = 'duel/' + b + '-' + t; if (chargees[n]) return chargees[n];
+function chargeHeros(h) {
+  return Promise.all(['heros-' + h + '-a', 'banniere-' + h].map(b => {
+    const n = 'duel/' + b; if (chargees[n]) return chargees[n];
     return chargees[n] = new Promise(r => { const i = new Image(); i.onload = () => { IMG[n] = i; r(); }; i.onerror = r; i.src = 'a/' + n + '.webp'; });
   }));
 }
+const feuille = h => { const n = 'duel/heros-' + h + '-a'; return IMG[n] && IMG[n].width ? n : 'seigneur'; };
+const blason = (h, t = 20) => `<img src="a/duel/blason-${h}.webp" alt="" style="width:${t}px;height:${t}px;vertical-align:middle;margin-right:5px">`;
 
 // ---------------------------------------------------------------- salon
 const css = document.createElement('style');
@@ -37,7 +39,7 @@ css.textContent = `
 #duel .ligne{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:10px 0}
 #duel .heros{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:10px 0}
 #duel .h{background:#2E2448;border:3px solid transparent;border-radius:16px;padding:8px;cursor:pointer;display:flex;gap:8px;align-items:center;text-align:left;color:#F7EFDF;font:inherit}
-#duel .h canvas{position:static;inset:auto;width:64px;height:64px;flex:none}
+#duel .h img{width:58px;height:87px;object-fit:cover;border-radius:8px;flex:none;box-shadow:0 3px 8px rgba(0,0,0,.4)}
 #duel .h b{display:block;font-size:15px}#duel .h small{font-size:12px;opacity:.85}
 #duel .h.choisi{border-color:var(--c);background:#3A2E5C}
 #duel .h:disabled{opacity:.35;cursor:not-allowed}
@@ -75,11 +77,6 @@ const choix = { nom: memo.get('nom', ''), heros: memo.get('heros', 'prince'), ta
 
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
-function apercu(cv, h) {
-  const t = HEROS[h].teinte; const c = cv.getContext('2d');
-  chargeTeinte(t).then(() => { const im = IMG['duel/seigneur-' + t]; if (!im || !im.width) return; const cw = im.width / 8, ch = im.height / 7; c.clearRect(0, 0, cv.width, cv.height); c.drawImage(im, 0, 0, cw, ch * .92, 0, 0, cv.width, cv.width * .92 * ch / cw); });
-}
-
 function grilleHeros(pris = []) {
   const g = document.createElement('div'); g.className = 'heros';
   if (pris.includes(choix.heros)) choix.heros = ORDRE_HEROS.find(h => !pris.includes(h));
@@ -87,8 +84,7 @@ function grilleHeros(pris = []) {
     const H = HEROS[h];
     const b = document.createElement('button'); b.className = 'h' + (choix.heros === h ? ' choisi' : ''); b.style.setProperty('--c', H.couleur);
     b.disabled = pris.includes(h);
-    b.innerHTML = `<canvas width="128" height="128"></canvas><span><b style="color:${H.couleur}">${H.nom}</b><small>${pris.includes(h) ? 'Déjà pris' : H.atout}</small></span>`;
-    apercu(b.querySelector('canvas'), h);
+    b.innerHTML = `<img src="a/duel/carte-${h}.webp" alt=""><span><b style="color:${H.couleur}">${H.nom}</b><small>${pris.includes(h) ? 'Déjà pris' : H.atout}</small></span>`;
     b.onclick = () => { choix.heros = h; g.querySelectorAll('.h').forEach(x => x.classList.remove('choisi')); b.classList.add('choisi'); };
     g.appendChild(b);
   });
@@ -199,7 +195,7 @@ function ecranAttente() {
 
 function majJoueurs() {
   const j = document.getElementById('djoueurs'); if (j && D.joueurs) {
-    j.innerHTML = D.joueurs.map((p, i) => `<div><span class="pastille" style="background:${HEROS[p.heros].couleur}"></span><b>${esc(p.nom)}</b> — ${HEROS[p.heros].nom}${i === D.vous ? ' (toi)' : ''}${p.enLigne ? '' : ' · <i>absent</i>'}</div>`).join('') +
+    j.innerHTML = D.joueurs.map((p, i) => `<div>${blason(p.heros, 26)}<b>${esc(p.nom)}</b> — ${HEROS[p.heros].nom}${i === D.vous ? ' (toi)' : ''}${p.enLigne ? '' : ' · <i>absent</i>'}</div>`).join('') +
       (D.joueurs.length < 2 ? '<div style="opacity:.75">… en attente du second joueur</div>' : '');
   }
   majHud();
@@ -265,7 +261,7 @@ function recevoir(m) {
     }
     appliquerEtat(m.etat, true);
     recevoirInit(m);
-    m.joueurs.forEach(p => chargeTeinte(HEROS[p.heros].teinte));
+    m.joueurs.forEach(p => chargeHeros(p.heros));
     if (D.phase === 'jeu') entrerJeu(); else ecranAttente();
     return;
   }
@@ -273,7 +269,7 @@ function recevoir(m) {
     const avant = D.joueurs.length;
     const absentAvant = D.joueurs[1 - D.vous] && !D.joueurs[1 - D.vous].enLigne;
     D.joueurs = m.joueurs; D.phase = m.phase;
-    m.joueurs.forEach(p => chargeTeinte(HEROS[p.heros].teinte));
+    m.joueurs.forEach(p => chargeHeros(p.heros));
     const adv = D.joueurs[1 - D.vous];
     if (D.actif && adv) {
       if (avant === 2 && !adv.enLigne && !absentAvant) toast(adv.nom + ' s\'est absenté : son royaume continue', 3);
@@ -336,7 +332,7 @@ function quitter(silence) {
 function majHud() {
   const i = document.getElementById('dinfo'); if (!i || !D.code) return;
   const adv = D.joueurs[1 - D.vous];
-  const etat = !D.ws ? '<span style="color:#FFB36B">reconnexion…</span>' : adv ? `<span class="pastille" style="background:${HEROS[adv.heros].couleur}"></span>${esc(adv.nom)}${adv.enLigne ? '' : ' <i style="opacity:.7">(absent)</i>'}` : 'seul';
+  const etat = !D.ws ? '<span style="color:#FFB36B">reconnexion…</span>' : adv ? `${blason(adv.heros)}${esc(adv.nom)}${adv.enLigne ? '' : ' <i style="opacity:.7">(absent)</i>'}` : 'seul';
   i.innerHTML = `Duel ${D.code} · ${etat}`;
 }
 
@@ -413,12 +409,12 @@ function image(dt) {
 
 function dessinerHeros(H, p, moi) {
   const t = HEROS[p.heros].teinte;
-  const sheet = 'duel/seigneur-' + t;
+  const sheet = feuille(p.heros);
   const fr = H.bouge ? [1, 2, 3, 4, 5, 6][Math.floor(H.animT * 12) % 6] : 0;
   ctx.save(); ctx.globalAlpha = .55; ctx.strokeStyle = HEROS[p.heros].couleur; ctx.lineWidth = 6;
   ctx.beginPath(); ctx.ellipse(H.x, H.y + 2, 34, 13, 0, 0, 7); ctx.stroke(); ctx.restore();
   shadow(H.x, H.y, 44);
-  if (IMG[sheet] && IMG[sheet].width) drawCell(sheet, H.dir || 0, fr, H.x, H.y, 1.02); else drawCell('seigneur', H.dir || 0, fr, H.x, H.y, 1.02);
+  drawCell(sheet, H.dir || 0, fr, H.x, H.y, 1.02);
   ctx.font = 'bold 16px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(35,26,54,.9)'; ctx.fillStyle = HEROS[p.heros].couleur;
   const nom = (p.nom || HEROS[p.heros].nom) + (moi ? '' : p.enLigne ? '' : ' (absent)');
   ctx.strokeText(nom, H.x, H.y + 30); ctx.fillStyle = '#FFF4E0'; ctx.fillText(nom, H.x, H.y + 30);
@@ -446,7 +442,7 @@ function dessinerCamp(c, i) {
       const nv = niveauDonjon(i) - 1; shadow(c.x, c.y, 200); drawStatic(BAT.donjon.img[nv], c.x, c.y, BAT.donjon.w[nv]);
     }],
     [c.y + 110, () => { G.fire.x = c.x + 150; G.fire.y = c.y + 110; drawFire(); }],
-    [c.y + 40, () => drapeau(c.x - 165, c.y + 40, col)],
+    [c.y + 40, () => { const n = p && 'duel/banniere-' + p.heros; if (n && IMG[n] && IMG[n].width) { shadow(c.x - 165, c.y + 40, 40); drawStatic(n, c.x - 165, c.y + 44, 96); } else drapeau(c.x - 165, c.y + 40, col); }],
   ];
 }
 
@@ -477,7 +473,7 @@ function dessiner() {
   dessinerFantome();
   G.fx.forEach(f => { ctx.save(); ctx.globalAlpha = 1 - f.t / f.d; ctx.fillStyle = f.c; ctx.translate(f.x, f.y); ctx.fillRect(-f.r / 2, -f.r / 2, f.r, f.r * .7); ctx.restore(); });
   // mon héros reste visible en transparence derrière les arbres
-  if (me && D.joueurs[D.vous]) { ctx.save(); ctx.globalAlpha = .28; const s = 'duel/seigneur-' + HEROS[D.joueurs[D.vous].heros].teinte; drawCell(IMG[s] && IMG[s].width ? s : 'seigneur', me.dir || 0, me.bouge ? [1, 2, 3, 4, 5, 6][Math.floor(me.animT * 12) % 6] : 0, me.x, me.y, 1.02); ctx.restore(); }
+  if (me && D.joueurs[D.vous]) { ctx.save(); ctx.globalAlpha = .28; const s = feuille(D.joueurs[D.vous].heros); drawCell(s, me.dir || 0, me.bouge ? [1, 2, 3, 4, 5, 6][Math.floor(me.animT * 12) % 6] : 0, me.x, me.y, 1.02); ctx.restore(); }
   // bords de la carte
   ctx.fillStyle = 'rgba(20,14,34,.85)';
   if (vx0 < 0) ctx.fillRect(vx0, vy0, -vx0, vy1 - vy0);

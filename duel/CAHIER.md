@@ -18,7 +18,7 @@ Décisions prises avec Samuel (décembre 2026). À relire avant de coder une ét
 | Le Chevalier des Marches | rouge | lanciers plus robustes |
 | La Duchesse | violet/or | impôt +20 % |
 Départ en seigneur (pas de prince déchu) : donjon en bois, feu de camp, 2 villageois.
-Visuels : planches ChatGPT (repos + course, 8 directions) ; en attendant, prince recoloré.
+Visuels reçus (déc. 2026) : planches A (repos + course) et B (actions) des 4 héros, cartes, bannières, blasons ; troupes lancier, archer, ouvrier recolorées aux 4 couleurs (a/duel/).
 
 ## Étapes
 1. ✅ Serveur, salon, carte partagée, héros qui bougent, brouillard, mini-carte.
