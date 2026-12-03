@@ -162,7 +162,7 @@ const FILES=[...VILN.flatMap((_,i)=>['vil/'+String(i+1).padStart(2,'0')+'-marche
 const IMG={};
 const PSTAGE=[['prince1','prince1b'],['prince2','prince2b'],['prince3','prince3b']];
 function loadOptional(){PSTAGE.flat().forEach(n=>{const i=new Image();i.onload=()=>{IMG[n]=i;};i.src='a/'+n+'.webp';});}
-function heroSheet(base){const st=(G&&G.pstage)||0;const n=PSTAGE[st][base==='seigneur'?0:1];return IMG[n]&&IMG[n].width?n:base;}
+function heroSheet(base){const st=(G&&G.pstage)||0;if(!st)return base;const n=PSTAGE[Math.min(3,st)-1][base==='seigneur'?0:1];return IMG[n]&&IMG[n].width?n:base;}
 function loadAll(){loadOptional();
   const ps=FILES.map(n=>new Promise(r=>{const i=new Image();i.onload=r;i.onerror=()=>{console.warn('image manquante',n);r()};i.src='a/'+n+'.webp';IMG[n]=i;}));
   ps.push(new Promise(res=>{const i=new Image();i.onload=res;i.onerror=res;i.src='a/herbe.jpg';IMG.herbe=i;}));
@@ -1085,7 +1085,7 @@ function fiefSlots(){if(!G.free)return;if(G.slots.filter(s=>s.fief&&!s.done).len
     G.trees=G.trees.filter(t=>Math.hypot(t.x-x,t.y-y)>150);G.rocks=G.rocks.filter(t=>Math.hypot(t.x-x,t.y-y)>150);
     G.slots.push({type:'maison',x,y,r:62,cost:{bois:40,pierre:10},paid:{},ch:1,fond:'fond-maison',fief:true});n++;}
   if(n){buildGrid();toast('De nouvelles parcelles s’ouvrent autour de ton fief',2.6);}}
-function endGame(win){if(win){G.won=true;G.free=true;try{localStorage.setItem(SAVE_KEY,packG());}catch(e){}}G.over=true;if(!win)clearSave();if(win){try{localStorage.removeItem('castellum-aube');localStorage.setItem('castellum-victoire','1');}catch(e){}}
+function endGame(win){if(win){G.won=true;G.free=true;G.pstage=3;try{localStorage.setItem(SAVE_KEY,packG());}catch(e){}}G.over=true;if(!win)clearSave();if(win){try{localStorage.removeItem('castellum-aube');localStorage.setItem('castellum-victoire','1');}catch(e){}}
   {const di=!win&&dawnInfo();const bd=$('bdawn');bd.style.display=di?'':'none';if(di)bd.textContent=`Reprendre à l’aube du jour ${di.day}`;
    const ag=$('again');ag.textContent=(di||win)?'Nouvelle partie':'Rejouer';ag.style.cssText=(di||win)?'font-size:15px;padding:8px 16px;background:#45386A;color:#F7EFDF':'';$('bfree').style.display=win?'':'none';}musicNow(win?'victoire':'defaite');$('end').classList.remove('hidden');$('end').style.backgroundImage=`url(a/${win?'victoire':'defaite'}.jpg)`;
   $('et').textContent=win?'Victoire !':'Défaite…';

@@ -25,27 +25,27 @@ const tourne = ([q, r], k) => { let x = q, z = r, y = -q - r; for (let i = 0; i 
 export const BAT = {
   donjon: {
     nom: 'Donjon', forme: [[0, 0], ...DIRS], fixe: true, pv: [600, 900, 1400], vue: 1250,
-    img: ['donjon-bois', 'donjon-pierre', 'chateau'], w: [250, 270, 380],
+    img: ['bat/donjon-1', 'bat/donjon-2', 'bat/donjon-3'], w: [300, 320, 400],
     niveaux: [{ loge: 3, charge: 5 }, { cout: { bois: 120, pierre: 80, or: 25 }, t: 45, loge: 5, charge: 6 }, { cout: { bois: 220, pierre: 180, or: 70 }, t: 70, loge: 7, charge: 7 }],
     texte: 'Cœur du royaume. Son niveau fixe le niveau maximum des autres bâtiments.',
   },
   maison: {
-    nom: 'Maison', forme: [[0, 0]], pv: [120, 180, 260], vue: 450, img: ['chaumiere-a', 'chaumiere-b', 'chaumiere-c'], w: [240, 210, 250],
+    nom: 'Maison', forme: [[0, 0]], pv: [120, 180, 260], vue: 450, img: ['bat/maison-1', 'bat/maison-2', 'bat/maison-3'], w: [250, 250, 250], socle: true,
     niveaux: [{ cout: { bois: 30 }, t: 12, impot: 6, loge: 2 }, { cout: { bois: 40, pierre: 20 }, t: 20, impot: 10, loge: 3 }, { cout: { bois: 60, pierre: 40, or: 20 }, t: 30, impot: 15, loge: 4 }],
     texte: 'Paie l\'impôt à chaque aube et loge des villageois.',
   },
   atelier: {
-    nom: 'Atelier de bûcheron', forme: [[0, 0], [1, 0]], depot: ['bois'], pv: [150, 220, 300], vue: 500, img: ['cabane-bucheron', 'cabane-bucheron', 'cabane-bucheron'], w: [260, 280, 300],
+    nom: 'Atelier de bûcheron', forme: [[0, 0], [1, 0]], depot: ['bois'], pv: [150, 220, 300], vue: 500, img: ['bat/atelier-1', 'bat/atelier-2', 'bat/atelier-3'], w: [300, 300, 300], socle: true,
     niveaux: [{ cout: { bois: 25 }, t: 10, charge: 6 }, { cout: { bois: 40, pierre: 15 }, t: 18, charge: 8 }, { cout: { bois: 70, pierre: 35 }, t: 28, charge: 10 }],
     texte: 'Dépôt de bois : à poser près d\'une forêt. Les villageois y portent plus à chaque niveau.',
   },
   carriere: {
-    nom: 'Carrière', forme: [[0, 0], [1, 0]], depot: ['pierre', 'or'], pv: [150, 220, 300], vue: 500, img: ['carriere', 'carriere', 'carriere'], w: [280, 300, 320],
+    nom: 'Carrière', forme: [[0, 0], [1, 0]], depot: ['pierre', 'or'], pv: [150, 220, 300], vue: 500, img: ['bat/carriere-1', 'bat/carriere-2', 'bat/carriere-3'], w: [300, 300, 300], socle: true,
     niveaux: [{ cout: { bois: 35 }, t: 12, charge: 6 }, { cout: { bois: 50, pierre: 15 }, t: 20, charge: 8 }, { cout: { bois: 80, pierre: 40 }, t: 30, charge: 10 }],
     texte: 'Dépôt de pierre et d\'or : à poser près des rochers ou d\'un filon.',
   },
   tour: {
-    nom: 'Tour', forme: [[0, 0]], pv: [160, 260, 420], vue: [1150, 1300, 1450], img: ['tour-guet', 'tour-archers', 'tour-pierre'], w: [150, 165, 175],
+    nom: 'Tour', forme: [[0, 0]], pv: [160, 260, 420], vue: [1150, 1300, 1450], img: ['bat/tour-1', 'bat/tour-2', 'bat/tour-3'], w: [110, 160, 150],
     noms: ['Tour de guet', 'Tour d\'archers', 'Tour de pierre'],
     niveaux: [{ cout: { bois: 30 }, t: 12 }, { cout: { bois: 40, pierre: 20 }, t: 18, archers: 1 }, { cout: { bois: 30, pierre: 60, or: 10 }, t: 26, archers: 1 }],
     texte: 'Voit loin dans le brouillard. Au niveau 2, un archer s\'y poste (un second en renfort).',

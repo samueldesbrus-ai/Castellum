@@ -26,6 +26,9 @@ css.textContent = `
 .rpanel .bl b{display:block;font-size:16px}.rpanel .bl small{font-size:12px;opacity:.85}
 .rpanel .cout{display:inline-flex;gap:8px;font-weight:700;font-size:14px}.rpanel .cout span{display:inline-flex;align-items:center;gap:3px}.rpanel .cout img{width:18px;height:18px}
 .rpanel .cout .manque{color:#FF9C8A}
+.btn .cout .manque{background:#7A1E14;color:#FFF3E6;border-radius:8px;padding:0 5px}
+.rpanel .btn:disabled{opacity:.6;filter:grayscale(.35);cursor:not-allowed}
+.rpanel p.il-manque{color:#FFB3A3;font-weight:700}
 .rpanel .ligne{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0;font-size:16px}
 .rpanel .pm{display:flex;align-items:center;gap:8px}.rpanel .pm button{width:40px;height:40px;border-radius:12px;border:0;background:#45386A;color:#F7EFDF;font-size:22px;font-weight:700;cursor:pointer}
 .rpanel .pm b{min-width:26px;text-align:center;font-size:20px}
@@ -60,12 +63,14 @@ function coutHtml(c, res) {
   if (!c) return '';
   return '<span class="cout">' + Object.entries(c).map(([k, v]) => `<span class="${(res[k] || 0) < v ? 'manque' : ''}"><img src="${ICO[k]}" alt="">${v}</span>`).join('') + '</span>';
 }
+function manque(c, res) { if (!c) return ''; const L = Object.entries(c).filter(([k, v]) => (res[k] || 0) < v).map(([k, v]) => (v - Math.floor(res[k] || 0)) + ' ' + k); return L.length ? `<p class="il-manque">Il te manque ${L.join(', ')}.</p>` : ''; }
 function moi() { return D.joueurs[D.vous]; }
 function monHeros() { return moi() ? moi().heros : 'prince'; }
 function mesRes() { return (D.S && D.S.res[D.vous]) || { bois: 0, pierre: 0, or: 0 }; }
 
 const charge = n => { if (IMG[n]) return; const i = new Image(); i.onload = () => { IMG[n] = i; toiles.clear(); }; i.src = 'a/' + n + '.webp'; IMG[n] = { width: 0 }; };
-['duel/pieu', 'duel/porte-face', 'duel/poteau-torche', 'duel/battants', 'duel/porte-ouverte-g', 'duel/porte-ouverte-d', 'tour-guet', 'tour-archers', 'tour-pierre'].forEach(charge);
+['duel/pieu', 'duel/porte-face', 'duel/poteau-torche', 'duel/battants', 'duel/porte-ouverte-g', 'duel/porte-ouverte-d', 'prince2', 'prince3'].forEach(charge);
+['maison', 'atelier', 'carriere', 'donjon', 'tour'].forEach(t => [1, 2, 3].forEach(n => charge('bat/' + t + '-' + n)));
 ['bleu', 'vert', 'rouge', 'violet'].forEach(t => { SHEETS['duel/troupe-archer-' + t] = 7; });
 export function initRoyaume(etat, envoi) {
   D = etat; envoyer = envoi;
@@ -294,7 +299,7 @@ function menuBatiment(id) {
     const bloque = b.type !== 'donjon' && b.niv >= dj.niv;
     const plus = b.type === 'maison' ? `impôt ${N.impot}, loge ${N.loge}` : b.type === 'donjon' ? `bâtiments jusqu'au niveau ${b.niv + 1}, loge ${N.loge}, villageois portent ${N.charge}` : N.charge ? `porte ${N.charge}` : b.type === 'tour' ? BAT.tour.noms[b.niv] + (N.archers ? ', livrée avec un archer' : '') : '';
     h += `<p>Niveau ${b.niv + 1} : ${plus} · ${N.t} s de chantier</p>`;
-    h += `<div class="act"><button class="btn" id="ramel" ${bloque || !peutPayer(r, c) ? 'disabled' : ''}>Améliorer ${coutHtml(c, r)}</button></div>`;
+    h += `<div class="act"><button class="btn" id="ramel" ${bloque || !peutPayer(r, c) ? 'disabled' : ''}>Améliorer ${coutHtml(c, r)}</button></div>` + (bloque ? '' : manque(c, r));
     if (bloque) h += '<p>Améliore d\'abord ton donjon pour aller plus haut.</p>';
   } else h += '<p>Niveau maximum.</p>';
   if (b.type === 'donjon') h += `<div class="act"><button class="btn sec" id="rbvil">👥 Villageois</button></div>`;
@@ -444,13 +449,14 @@ function dessinerBat(b, col) {
   for (const [q, r] of cases(b.type, b.q, b.r, b.rot)) { const k = coinsHex(q, r); ctx.beginPath(); k.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.fill(); }
   ctx.restore();
   if (b.type === 'donjon') return; // le donjon est dessiné avec le camp
-  shadow(c.x, c.y, w * .7);
+  if (!B.socle || b.niv === 0) shadow(c.x, c.y, w * .7);
   if (b.niv === 0) drawStatic('chantier', c.x, c.y + 20, Math.min(240, w * .9), { a: .95 });
-  else drawStatic(B.img[lvl], c.x, c.y + 24, w);
+  else if (B.socle) drawStatic(B.img[lvl], c.x, c.y + 80, w, { foot: .985 });
+  else drawStatic(B.img[lvl], c.x, c.y + 30, w);
   if (b.ch != null && b.niv > 0) drawStatic('chantier', c.x + w * .28, c.y + 30, 110);
   if (b.ch != null && b.chT) bar(c.x, c.y - (b.niv ? w * .75 : 170), 70, 1 - b.ch / b.chT, '#F0A25A');
   if (b.type === 'tour' && b.niv >= 2) {
-    const p = D.joueurs[b.j], sh = 'duel/troupe-archer-' + (p ? HEROS[p.heros].teinte : 'bleu'), top = c.y + 24 - w * (b.niv === 2 ? 1.04 : .98);
+    const p = D.joueurs[b.j], sh = 'duel/troupe-archer-' + (p ? HEROS[p.heros].teinte : 'bleu'), top = c.y + 30 - w * (b.niv === 2 ? .93 : 1.0);
     if (IMG[sh] && IMG[sh].width) for (let k = 0; k < (b.arch || 1); k++) drawCell(sh, 0, 0, c.x + (k ? 22 : (b.arch > 1 ? -18 : 0)), top, .5);
     else charge(sh);
   }
@@ -578,7 +584,7 @@ export function dessinerGrille(vx0, vy0, vx1, vy1) {
 export function dessinerFantome() {
   const P = D.place; if (!P || P.q == null) return;
   const b = { type: P.type, q: P.q, r: P.r, rot: P.rot, niv: 1 }, c = centreBat(b), B = BAT[P.type];
-  ctx.save(); ctx.globalAlpha = .6; drawStatic(B.img[0], c.x, c.y + 24, B.w[0]); ctx.restore();
+  ctx.save(); ctx.globalAlpha = .6; drawStatic(B.img[0], c.x, c.y + (B.socle ? 80 : 30), B.w[0], B.socle ? { foot: .985 } : {}); ctx.restore();
 }
 
 // la nuit : obscurité bleutée, éclairée autour du héros, des feux et des maisons

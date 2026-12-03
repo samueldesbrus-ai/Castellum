@@ -29,7 +29,10 @@ function chargeHeros(h) {
     return chargees[n] = new Promise(r => { const i = new Image(); i.onload = () => { IMG[n] = i; r(); }; i.onerror = r; i.src = 'a/' + n + '.webp'; });
   }));
 }
-const feuille = h => { const n = 'duel/heros-' + h + '-a'; return IMG[n] && IMG[n].width ? n : 'seigneur'; };
+const feuille = (h, j) => {
+  if (h === 'prince' && j != null) { const nv = niveauDonjon(j); const s = nv >= 3 ? 'prince3' : nv >= 2 ? 'prince2' : null; if (s && IMG[s] && IMG[s].width) return s; }
+  const n = 'duel/heros-' + h + '-a'; return IMG[n] && IMG[n].width ? n : 'seigneur';
+};
 const blason = (h, t = 20) => `<img src="a/duel/blason-${h}.webp" alt="" style="width:${t}px;height:${t}px;vertical-align:middle;margin-right:5px">`;
 
 // ---------------------------------------------------------------- salon
@@ -425,7 +428,7 @@ function image(dt) {
 
 function dessinerHeros(H, p, moi) {
   const t = HEROS[p.heros].teinte;
-  const sheet = feuille(p.heros);
+  const sheet = feuille(p.heros, D.joueurs.indexOf(p));
   const fr = H.bouge ? [1, 2, 3, 4, 5, 6][Math.floor(H.animT * 12) % 6] : 0;
   ctx.save(); ctx.globalAlpha = .55; ctx.strokeStyle = HEROS[p.heros].couleur; ctx.lineWidth = 6;
   ctx.beginPath(); ctx.ellipse(H.x, H.y + 2, 34, 13, 0, 0, 7); ctx.stroke(); ctx.restore();
@@ -528,7 +531,7 @@ function dessiner() {
   dessinerTrace();
   G.fx.forEach(f => { ctx.save(); ctx.globalAlpha = 1 - f.t / f.d; ctx.fillStyle = f.c; ctx.translate(f.x, f.y); ctx.fillRect(-f.r / 2, -f.r / 2, f.r, f.r * .7); ctx.restore(); });
   // mon héros reste visible en transparence derrière les arbres
-  if (me && D.joueurs[D.vous]) { ctx.save(); ctx.globalAlpha = .28; const s = feuille(D.joueurs[D.vous].heros); drawCell(s, me.dir || 0, me.bouge ? [1, 2, 3, 4, 5, 6][Math.floor(me.animT * 12) % 6] : 0, me.x, me.y, 1.02); ctx.restore(); }
+  if (me && D.joueurs[D.vous]) { ctx.save(); ctx.globalAlpha = .28; const s = feuille(D.joueurs[D.vous].heros, D.vous); drawCell(s, me.dir || 0, me.bouge ? [1, 2, 3, 4, 5, 6][Math.floor(me.animT * 12) % 6] : 0, me.x, me.y, 1.02); ctx.restore(); }
   // bords de la carte
   ctx.fillStyle = 'rgba(20,14,34,.85)';
   if (vx0 < 0) ctx.fillRect(vx0, vy0, -vx0, vy1 - vy0);
