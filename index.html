@@ -46,11 +46,11 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .overlay .box{background:rgba(35,26,54,.8);border-radius:24px;padding:22px 26px;max-width:560px}
 .overlay h1{font-size:54px;margin:0 0 4px;letter-spacing:.02em}
 .overlay p{font-size:17px;line-height:1.45;margin:8px 0;color:#E9DDF2}
-#start{background:#231A36 url(a/affiche-flou.jpg) center/cover no-repeat}
+#start{--poster:url(a/affiche-1.jpg);--flou:url(a/affiche-flou-1.jpg);background:#231A36 var(--flou) center/cover no-repeat}
 #poster{display:none}
 @media (orientation:landscape){#start{flex-direction:row;gap:36px}#start #poster{display:block;height:calc(100vh - 48px);max-width:46vw;object-fit:contain;border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.55)}#start .st-title{display:none}#start .box{max-width:min(520px,46vw)}}
 @media (orientation:portrait){#start{justify-content:flex-end;padding:0 16px calc(env(safe-area-inset-bottom) + 18px);
-  background:linear-gradient(to bottom,rgba(35,26,54,0) 0,rgba(35,26,54,0) calc(150vw - 260px),rgba(35,26,54,.92) calc(150vw - 40px),#231A36 150vw),url(a/affiche-castellum.jpg) top center/100% auto no-repeat,#231A36}
+  background:linear-gradient(to bottom,rgba(35,26,54,0) 0,rgba(35,26,54,0) calc(150vw - 260px),rgba(35,26,54,.92) calc(150vw - 40px),#231A36 150vw),var(--poster) top center/100% auto no-repeat,#231A36}
   #start .st-title,#start .st-help{display:none}#start .box{background:rgba(35,26,54,.72);padding:14px 18px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}}
 @media (orientation:landscape) and (max-height:500px){#start .st-help{display:none}#start .box{padding:14px 18px}}
 .btn{pointer-events:auto;margin-top:14px;font:inherit;font-size:22px;font-weight:700;color:#231A36;background:var(--orange);border:0;border-radius:16px;padding:12px 34px;cursor:pointer}
@@ -116,7 +116,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <div id="gallery" class="hidden"><h2>Personnages</h2><div class="grid"></div><button class="btn" id="gclose">Fermer</button></div>
 <div id="help" class="hidden">ZQSD / flèches ou glisse le doigt</div>
 <div id="start" class="overlay">
- <img id="poster" src="a/affiche-castellum.jpg" alt="Castellum">
+ <img id="poster" src="a/affiche-1.jpg" alt="Castellum">
  <div class="box">
   <h1 class="st-title">Castellum</h1>
   <p>Un prince déchu. Une ruine. Un royaume à rebâtir.</p>
@@ -222,7 +222,7 @@ const CHAP=[null,
  {t:'La reconquête',d:'Corvin s’est retranché dans le château de ton père. Lève une armée : il jettera toutes ses troupes contre toi.',R:RMAX}];
 function newGame(){
   seed=11;
-  G={t:0,ch:1,res:{bois:0,pierre:0,or:4},age:0,kl:0,day:1,phase:'jour',phaseT:100,phaseLen:100,night:0,
+  G={t:0,ch:1,res:{bois:0,pierre:0,or:4},age:0,kl:0,day:1,phase:'jour',phaseT:160,phaseLen:160,night:0,
      keep:{hp:120,max:120,pop:1},trees:[],flora:[],rocks:[],decor:[],slots:[],segs:[],towers:[],enemies:[],allies:[],workers:[],animals:[],
      arrows:[],coins:[],ui:[],fx:[],sfx:[],flies:[],texts:[],chests:[],camps:[],cages:[],errants:[],efires:[],built:[],spawnQ:[],over:false,
      stats:{kills:0,camps:0,recruits:0},R:R0,Rt:R0,plaza:0,seen:{},said:{},pstage:0,rally:false};
@@ -389,7 +389,8 @@ function armyCap(){return 6+6*G.age;}
 function popCap(){return 3+2*G.houses;}
 function xpNeed(){return Math.round(12*Math.pow(G.level,1.35));}
 function equipPrince(st,msg){if((G.pstage||0)>=st)return;G.pstage=st;const H=G.hero;H.max+=20;H.hp=H.max;H.dmg+=1;
-  sfx('etincelle',3,H.x,H.y-70,220,.6);puff(H.x,H.y-60,14,'#F2C14E');snd('niveau');toast(msg,3.6);updateHud();}
+  sfx('etincelle',3,H.x,H.y-70,220,.6);puff(H.x,H.y-60,14,'#F2C14E');snd('niveau');toast(msg,3.6);updateHud();saveGame();
+  setTimeout(()=>toast('Nouvelle affiche débloquée sur l’écran d’accueil',2.4),4200);}
 function gainXp(n){G.xp+=n;while(G.xp>=xpNeed()){G.xp-=xpNeed();G.level++;const H=G.hero;H.max+=6;H.hp=H.max;H.dmg+=.5;H.cap+=4;
   sfx('etincelle',3,H.x,H.y-70,190,.5);snd('niveau');toast(`Niveau ${G.level} ! Le prince frappe plus fort et porte plus`,2.2);}updateHud();}
 function keepImg(){return G.kl===0?'ruine1':G.kl===1?'ruine2':AGE_KEEP[G.age];}
@@ -496,11 +497,11 @@ function update(dt){
     if(G.spawnQ.length===0&&G.phaseT>110){const left=G.enemies.filter(e=>!e.dead&&!e.home&&!e.sally);if(left.length&&(left.length<=4||G.phaseT>150)){left.forEach(e=>{e.gold=0;e.dead=.01;sfx('fumee',4,e.x,e.y-50,110,.5);});toast('Les derniers soldats du baron s’enfuient',2.2);}}
     if(G.spawnQ.length===0&&G.enemies.every(e=>e.dead||e.home||e.sally)&&G.phaseT>6){
       G.phase='aube';G.phaseT=3.5;toast(`Aube : nuit ${G.night} tenue !`);dawnErrant();}}
-  else if(G.phase==='aube'){G.phaseT-=dt;if(G.phaseT<=0){G.day++;G.phase='jour';G.phaseLen=G.phaseT=85;G.raidT=28;G.workers.forEach(w=>{w.goHome=false;w.hidden=false;});
+  else if(G.phase==='aube'){G.phaseT-=dt;if(G.phaseT<=0){G.day++;G.phase='jour';G.phaseLen=G.phaseT=140;G.raidT=Math.random()<.5?rnd(30,95):1e9;G.workers.forEach(w=>{w.goHome=false;w.hidden=false;});
     H.hp=H.max;toast(`Jour ${G.day}`,1.6);if(running)saveDawn();}}
   G.R+=(G.Rt-G.R)*Math.min(1,dt*1.1);
   G.spawnQ.forEach(q=>{q.t-=dt;if(q.t<=0&&!q.done){q.done=true;spawnEnemy(q.k,q.sp);if(q.raid)G.enemies[G.enemies.length-1].raid=true;if(q.sally)G.enemies[G.enemies.length-1].sally=true;}});G.spawnQ=G.spawnQ.filter(q=>!q.done);
-  if(G.phase==='jour'&&G.ch>=2&&!G.sally){G.raidT-=dt;if(G.raidT<=0){if(G.phaseT>14)raid();G.raidT=rnd(38,52)-Math.min(16,G.day*2);}}
+  if(G.phase==='jour'&&G.ch>=3&&!G.sally){G.raidT-=dt;if(G.raidT<=0){if(G.phaseT>20)raid();G.raidT=1e9;}}
   G.light=G.phase==='nuit'?1:G.phase==='aube'?Math.max(0,G.phaseT/3.5):G.phase==='jour'&&G.phaseT<8?1-G.phaseT/8:0;
   // héros
   const v=inputVec();const moving=Math.hypot(v.x,v.y)>.1;
@@ -1005,7 +1006,7 @@ function updatePhaseHud(){let t,f;
   if(!G.objT||G.t-G.objT>.3){G.objT=G.t;G.obj=objective();const sig=progressSig();if(sig!==G.progSig){G.progSig=sig;G.progT=G.t;}
     const goal=G.phase==='nuit'||G.ch<=2||hintOn()?null:chapterGoal();$('obj').textContent=goal?goal+'  ›':G.obj.t;$('obj').classList.toggle('hint',!!(G.ch>2&&hintOn()));}
   $('pt').textContent=t;$('pb').style.width=(f*100)+'%';$('pb').style.background=G.phase==='nuit'?'#9B7BD4':'#F0A25A';}
-function endGame(win){G.over=true;clearSave();if(win){try{localStorage.removeItem('castellum-aube');}catch(e){}}
+function endGame(win){G.over=true;clearSave();if(win){try{localStorage.removeItem('castellum-aube');localStorage.setItem('castellum-victoire','1');}catch(e){}}
   {const di=!win&&dawnInfo();const bd=$('bdawn');bd.style.display=di?'':'none';if(di)bd.textContent=`Reprendre à l’aube du jour ${di.day}`;
    const ag=$('again');ag.textContent=di?'Nouvelle partie':'Rejouer';ag.style.cssText=di?'font-size:15px;padding:8px 16px;background:#45386A;color:#F7EFDF':'';}musicNow(win?'victoire':'defaite');$('end').classList.remove('hidden');$('end').style.backgroundImage=`url(a/${win?'victoire':'defaite'}.jpg)`;
   $('et').textContent=win?'Victoire !':'Défaite…';
@@ -1241,7 +1242,7 @@ function packG(){const ids=new Map(),out=[];
     const id=out.length;ids.set(v,id);out.push(null);let o;
     if(Array.isArray(v))o={$a:v.map(enc)};else{o={};for(const k in v){if(SKIPK[k]||(v===G&&SKIPTOP[k]))continue;const x=v[k];if(typeof x==='function'||x===undefined)continue;o[k]=enc(x);}}
     out[id]=o;return {$r:id};};
-  enc(G);return JSON.stringify({v:SAVE_V,at:Date.now(),ch:G.ch,day:G.day,o:out});}
+  enc(G);return JSON.stringify({v:SAVE_V,at:Date.now(),ch:G.ch,day:G.day,ps:G.pstage||0,o:out});}
 function unpackG(str){const d=JSON.parse(str);if(!(d.v<=SAVE_V))return null;const o=d.o;const sh=o.map(x=>x&&x.$a?[]:{});
   const dec=x=>(x&&typeof x==='object'&&'$r' in x)?sh[x.$r]:x;
   o.forEach((x,i)=>{if(x.$a)x.$a.forEach(y=>sh[i].push(dec(y)));else for(const k in x)sh[i][k]=dec(x[k]);});return sh[0];}
@@ -1274,7 +1275,9 @@ let last=0,running=false;
 function frame(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;if(running&&G&&!G.over){update(dt);saveT+=dt;if(saveT>15){saveT=0;saveGame();}}if(G)render();requestAnimationFrame(frame);}
 function resume(){if(!loadGame()){try{const s=localStorage.getItem(SAVE_KEY);if(s)localStorage.setItem('castellum-save-secours',s);}catch(e){}begin();toast('Sauvegarde illisible : une copie est gardée de côté',3);return;}cam.x=G.hero.x;cam.y=G.hero.y-70;$('start').classList.add('hidden');$('end').classList.add('hidden');$('hud').classList.remove('hidden');running=true;saveT=0;
   sndStart();toast('Partie reprise — chapitre '+G.ch+', jour '+G.day,3.2);}
-function refreshStart(){const si=savedInfo();$('play').textContent=si?'Continuer':'Jouer';$('bnew').style.display=si?'':'none';$('saveinfo').textContent=si?('Partie en cours : chapitre '+si.ch+', jour '+si.day):'';$('bnew').textContent='Nouvelle partie';$('bnew').dataset.sure='';}
+function posterStage(){let st=0;try{const s=localStorage.getItem(SAVE_KEY);if(s){const m=s.slice(0,140).match(/"ps":(\d)/);st=m?+m[1]:0;}else if(localStorage.getItem('castellum-victoire'))st=2;}catch(e){}return st;}
+function refreshPoster(){const k=posterStage()+1;const el=$('start');el.style.setProperty('--poster',`url(a/affiche-${k}.jpg)`);el.style.setProperty('--flou',`url(a/affiche-flou-${k}.jpg)`);$('poster').src=`a/affiche-${k}.jpg`;}
+function refreshStart(){refreshPoster();const si=savedInfo();$('play').textContent=si?'Continuer':'Jouer';$('bnew').style.display=si?'':'none';$('saveinfo').textContent=si?('Partie en cours : chapitre '+si.ch+', jour '+si.day):'';$('bnew').textContent='Nouvelle partie';$('bnew').dataset.sure='';}
 function begin(){clearSave();try{localStorage.removeItem('castellum-aube');}catch(e){}saveT=0;newGame();rebuildWalls();cam.x=G.hero.x;cam.y=G.hero.y-70;$('start').classList.add('hidden');$('end').classList.add('hidden');$('hud').classList.remove('hidden');$('help').classList.remove('hidden');running=true;
   sndStart();showChapter(1);setTimeout(()=>{if(G&&!G.over)showCard('prince');},5200);setTimeout(()=>$('help').classList.add('hidden'),9000);}
 $('play').disabled=true;
