@@ -1154,7 +1154,7 @@ $('bsnd').onclick=()=>{SND.on=!SND.on;try{localStorage.setItem('castellum-son',S
 function sndInit(){if(SND.ctx)return;try{SND.ctx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){return;}
   const c=SND.ctx;SND.master=c.createGain();SND.master.gain.value=SND.on?1:0;SND.master.connect(c.destination);SND.fx=c.createGain();SND.fx.gain.value=.9;SND.fx.connect(SND.master);
   fetch('s/sons.json').then(r=>r.json()).then(j=>{SND.idx=j;['hache','pas-herbe','cloche','porte-ouvre','porte-ferme','grogne','carte','amb-jour','amb-nuit','piece','bourse','arc','fleche','epee','mort','sanglier','c-cor','c-feu','ours','ronces','pioche','construit','palissade','chapitre','decouverte','cor-ennemi','niveau','arbre','feu-camp'].forEach(loadSnd);}).catch(()=>{});
-  const M={theme1:['m-theme1',.4],theme2:['m-theme2',.38],jour1:['m-jour1',.34],jour2:['m-jour2',.34],nuit1:['m-nuit1',.45],nuit2:['m-nuit2',.45],corvin:['m-corvin',.48],victoire:['m-victoire',.6,1],defaite:['m-defaite',.55,1]};
+  const M={theme1:['m-theme1',.4],theme2:['m-theme2',.38],jour1:['m-jour1',.24],jour2:['m-jour2',.24],nuit1:['m-nuit1',.45],nuit2:['m-nuit2',.45],corvin:['m-corvin',.48],victoire:['m-victoire',.6,1],defaite:['m-defaite',.55,1]};
   for(const k in M){const el=new Audio('s/'+M[k][0]+'.mp3');el.loop=!M[k][2];el.preload='none';el.volume=0;el.muted=!SND.on;SND.mus[k]={el,v:0,max:M[k][1]};}}
 function loadSnd(n){if(SND.buf[n]!==undefined)return;SND.buf[n]=null;fetch('s/'+n+'.mp3').then(r=>r.arrayBuffer()).then(a=>SND.ctx.decodeAudioData(a,b=>{SND.buf[n]=b;if(n.startsWith('amb-')||n==='feu-camp')ambStart(n);},()=>{})).catch(()=>{});}
 function ambStart(n){const c=SND.ctx;const g=c.createGain();g.gain.value=0;g.connect(SND.master);const s=c.createBufferSource();s.buffer=SND.buf[n];s.loop=true;s.connect(g);s.start();SND.amb[n]=g;}
@@ -1162,7 +1162,13 @@ function musicTo(k){SND.cur=k;for(const m of Object.values(SND.mus)){if(m===SND.
 function sndStart(){musicTo(null);}
 function musicNow(k){if(!SND.ctx)return;SND.cur=k;for(const [n,m] of Object.entries(SND.mus)){if(n===k){m.v=m.max;m.el.volume=m.max;m.el.currentTime=0;m.el.play().catch(()=>{});}else{m.v=0;m.el.volume=0;m.el.pause();}}}
 function sndUpdate(dt){if(!SND.ctx||!G)return;
-  const want=G.phase==='nuit'?(G.ch>=7?'corvin':G.night%2?'nuit1':'nuit2'):(G.ch>=7&&(dist(G.hero,G.fort)<1600||G.enemies.some(e=>e.sally&&!e.dead))?'corvin':G.ch>=6?'theme2':G.day===1?'theme1':G.day%2?'jour1':'jour2');if(SND.cur!==want&&!G.over)musicTo(want);
+  // Le jour respire : un morceau calme, puis un long moment avec la seule ambiance (oiseaux, haches, feu).
+  // L'épique est réservé à la nuit, à la bataille et à l'approche du château.
+  if(G.phase==='jour'){SND.dayT=(SND.dayT==null?20:SND.dayT)-dt;if(SND.dayT<=0){if(SND.dayMode==='music'){SND.dayMode='silence';SND.dayT=rnd(60,95);}else{SND.dayMode='music';SND.dayIdx=((SND.dayIdx||0)+1)%2;SND.dayT=140;}}}
+  else{SND.dayMode='silence';SND.dayT=rnd(25,40);}
+  const battle=G.ch>=7&&(dist(G.hero,G.fort)<1600||G.enemies.some(e=>e.sally&&!e.dead));
+  const want=G.phase==='nuit'?(G.ch>=7&&!G.sally?'corvin':G.night%2?'nuit1':'nuit2'):battle?'corvin':SND.dayMode==='music'?(SND.dayIdx?'jour2':'jour1'):null;
+  if(SND.cur!==want&&!G.over)musicTo(want);
   for(const k in SND.mus){const m=SND.mus[k];const tgt=k===SND.cur?m.max:0;m.v+=(tgt-m.v)*Math.min(1,dt*.8);if(Math.abs(m.v-tgt)<.003)m.v=tgt;m.el.volume=clamp(m.v,0,1);if(m.v===0&&!m.el.paused&&k!==SND.cur)m.el.pause();}
   const n=G.light||0;if(SND.amb['amb-jour'])SND.amb['amb-jour'].gain.value=(1-n)*.35;if(SND.amb['amb-nuit'])SND.amb['amb-nuit'].gain.value=n*.45;if(SND.amb['feu-camp'])SND.amb['feu-camp'].gain.value=G.fire.lit?clamp(1-dist(G.hero,G.fire)/650,0,1)*.55:0;}
 function sample(n,vol,x,y,rate,seg){const b=SND.buf[n],j=SND.idx;if(!b)return;const c=SND.ctx;const offs=seg?[seg]:(j&&j.effets[n])||[[0,b.duration]];const o=offs[Math.floor(Math.random()*offs.length)];
