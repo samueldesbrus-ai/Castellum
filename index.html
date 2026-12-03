@@ -39,6 +39,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 @media (orientation:landscape){#boss{top:auto;bottom:calc(env(safe-area-inset-bottom) + 64px)}}
 #bossn{font:16px 'Luckiest Guy',Trebuchet MS,sans-serif;color:#F7EFDF;text-shadow:0 2px 4px #000;letter-spacing:.5px}
 #bossb{height:12px;border-radius:7px;background:rgba(20,10,20,.75);border:2px solid #E8C27A;overflow:hidden;margin-top:3px}#bossb i{display:block;height:100%;width:100%;background:linear-gradient(#E0533F,#9E2A20);transition:width .2s}
+#pause{background:rgba(20,14,34,.62)!important;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 #barmy.on{background:#F0A25A}#obj.hint{color:#FFE9A8;font-weight:bold}#phase{pointer-events:auto;cursor:pointer}
 #phase .bar i{display:block;height:100%;width:0;background:var(--orange)}
 #keep{background:rgba(35,26,54,.82);border-radius:14px;padding:6px 10px;font-size:13px;min-width:110px}
@@ -118,8 +119,10 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
  </div>
  <div id="phase"><div class="t" id="pt">Jour 1</div><div class="bar"><i id="pb"></i></div><div id="obj"></div></div>
  <div id="keep"><span id="kname">Camp</span><div class="bar"><i id="kb"></i></div></div>
- <div id="hb" style="position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom) + 34px);display:flex;gap:6px"><div id="boss" style="display:none"><div id="bossn">Baron Corvin</div><div id="bossb"><i></i></div></div><button class="hbtn" id="barmy" title="Armée" style="display:none">📯</button><button class="hbtn" id="bsnd" title="Son">🔊</button><button class="hbtn" id="bcards" title="Personnages">🃏</button></div>
+ <div id="hb" style="position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom) + 34px);display:flex;gap:6px"><div id="boss" style="display:none"><div id="bossn">Baron Corvin</div><div id="bossb"><i></i></div></div><button class="hbtn" id="barmy" title="Armée" style="display:none">📯</button><button class="hbtn" id="bpause" title="Pause">⏸</button><button class="hbtn" id="bsnd" title="Son">🔊</button><button class="hbtn" id="bcards" title="Personnages">🃏</button></div>
 </div>
+<div id="pause" class="overlay hidden"><div class="box"><h1>Pause</h1><p>La vallée retient son souffle.</p>
+  <button class="btn" id="bresume">Reprendre</button><div style="margin-top:10px"><button class="btn" id="bpcards" style="font-size:15px;padding:8px 16px;background:#45386A;color:#F7EFDF">Personnages</button></div></div></div>
 <div id="toast"></div>
 <div id="chap"><div class="n"></div><div class="t"></div><div class="d"></div></div>
 <div id="cardpop"></div>
@@ -223,7 +226,7 @@ const AGE_KEEP=['donjon-bois','donjon-pierre','chateau'];
 const AGE_KEEP_W=[250,270,380];
 const AGE_HP=[220,340,500];
 
-const NAMES=['Basile','Alma','Idris','Jeanne','Milo','Naya','Éloi','Rosa','Sacha','Inès','Abel','Maëlle','Mahaut','Tiago','Anselme','Lison','Gaspard','Ninon','Firmin','Adèle'];
+const NAMES=['Basile','Alma','Idris','Jeanne','Naya','Éloi','Rosa','Sacha','Inès','Abel','Mahaut','Tiago','Anselme','Lison','Gaspard','Ninon','Firmin','Adèle'];
 const CHAP=[null,
  {t:'Les cendres',d:'Seul et sans un sou, le prince atteint une ruine au milieu de nulle part.',R:1600},
  {t:'Les errants',d:'Des gens sans toit attendent près de leurs feux. Sous les ronces de la colline dorment d’anciennes fondations.',R:1750},
@@ -320,9 +323,13 @@ function genWorld(){
   [['corvin',0,170],['capitaine',-170,150],['capitaine',170,150],['sergent',-260,60],['sergent',260,60],['archerE',-120,250],['archerE',120,250]].forEach(([k,dx,dy])=>{spawnEnemy(k,{x:fort.x+dx,y:fort.y+dy});const e=G.enemies[G.enemies.length-1];e.x=fort.x+dx;e.y=fort.y+dy;e.home={x:e.x,y:e.y};e.state='idle';e.camp=fort;if(k==='corvin')G.corvin=e;});
 
 }
-function skinOf(o){if(o.skin==null){const i=VILN.indexOf(o.name);o.skin=i>=0?i:[...(o.name||'x')].reduce((a,c)=>a+c.charCodeAt(0),0)%VILN.length;}return o.skin;}
+// Taille à l'écran : chaque adulte ramené à ~102 px (le prince en fait 117), Jeanne un peu plus petite ;
+// Milo et Maëlle sont des enfants : on ne les recrute pas.
+const VIL_H=[116,101,115,97,85,120,105,108,110,106,101,89],VIL_KID=[4,11],VIL_ADULT=[0,1,2,3,5,6,7,8,9,10];
+const VIL_K=VIL_H.map((h,i)=>(i===3?95:102)/(h*.86));
+function skinOf(o){if(o.skin==null||VIL_KID.includes(o.skin)){const i=VILN.indexOf(o.name);o.skin=(i>=0&&!VIL_KID.includes(i))?i:VIL_ADULT[[...(o.name||'x')].reduce((a,c)=>a+c.charCodeAt(0),0)%VIL_ADULT.length];}return o.skin;}
 function drawVil(o,anim,frame,x,y,scale,rot){const im=IMG['vil/'+String(skinOf(o)+1).padStart(2,'0')+'-'+anim];if(!im||!im.width)return false;
-  const cols=anim==='marche'?8:4,cw=im.width/cols,chh=im.height/8;ctx.save();ctx.translate(x,y);if(rot)ctx.rotate(rot);
+  const cols=anim==='marche'?8:4,cw=im.width/cols,chh=im.height/8;scale*=VIL_K[skinOf(o)]||1;ctx.save();ctx.translate(x,y);if(rot)ctx.rotate(rot);
   ctx.drawImage(im,(frame%cols)*cw,((o.dir||0)%8)*chh,cw,chh,-cw*scale/2,-chh*.9*scale,cw*scale,chh*scale);ctx.restore();return true;}
 function reposFrame(t){const c=t%1.27;return c<.52?0:c<.64?1:c<1.16?2:3;}
 function mkErrant(f){const n=NAMES[(G.stats?G.stats.recruits:0)+G.errants.length]||NAMES[Math.floor(Math.random()*NAMES.length)];return {x:f.x-70,y:f.y+18,fire:f,name:n,animT:Math.random()*3,paid:0,cost:3+Math.floor(((G.stats&&G.stats.recruits)||0)/4),dir:0};}
@@ -531,6 +538,9 @@ function update(dt){
   const v=inputVec();const moving=Math.hypot(v.x,v.y)>.1;
   if(H.dead){H.dead-=dt;if(H.dead<=0){H.dead=0;H.hp=H.max;H.x=KEEP.x;H.y=KEEP.y+160;toast('Le prince se relève au camp',1.6);}}
   else{
+    if(!H.dead&&H.hp<H.max){const calm=G.t-(H.hitT||-99)>6,fire=G.fire.lit&&dist(H,G.fire)<260;const r=fire?.1:calm?.03:0;
+      if(r){H.hp=Math.min(H.max,H.hp+H.max*r*dt);H.healT=(H.healT||0)-dt;if(H.healT<=0){H.healT=fire?.35:.9;G.texts.push({x:H.x+rnd(-14,14),y:H.y-120,t:0,txt:'+',col:'#7BE07B'});}}
+      if(H.hp<H.max*.5&&!G.said.soin){G.said.soin=1;toast('Le prince reprend des forces hors du combat, et bien plus vite près du feu du donjon',3.8);}}
     const sp=270;const ox=H.x,oy=H.y;
     if(moving){H.auto=null;H.x+=v.x*sp*dt;H.y+=v.y*sp*dt;H.dir=dirCol(v.x,v.y);H.still=0;H.vx=v.x*sp;H.vy=v.y*sp;H.stepT=(H.stepT||0)-dt;if(H.stepT<=0){H.stepT=.34;snd('pas',.22);}}else{H.still+=dt;H.vx=H.vy=0;}
     if(!onLand(H.x,H.y)&&onLand(ox,oy)){H.x=ox;H.y=oy;}
@@ -756,7 +766,7 @@ function collide(u,r){pushOutWalls(u,r,true);
   pushCircle(u,KEEP.x,KEEP.y-12,keepW()*.36+r);
   for(const c of G.camps)if(!c.dead)pushCircle(u,c.x,c.y,(c.fort?190:80)+r);
   G.nodes.forEach((n,i)=>{if(G.segs[i].alive||G.segs[(i+G.segs.length-1)%G.segs.length].alive)pushCircle(u,n.x,n.y,12+r);});}
-function hurtUnit(u,d){if(u===G.hero){if(u.dead)return;u.hp-=d;u.flash=.18;if(u.hp<=0){u.dead=6;puff(u.x,u.y-40,14,'#F2E8D6');toast('Le prince est tombé ! Il se relève dans 6 s',2);}}else if(u.cd!=null&&u.aim!==undefined){/* tour : solide */}else hurt(u,d);}
+function hurtUnit(u,d){if(u===G.hero){if(u.dead)return;u.hp-=d;u.hitT=G.t;u.flash=.18;if(u.hp<=0){u.dead=6;puff(u.x,u.y-40,14,'#F2E8D6');toast('Le prince est tombé ! Il se relève dans 6 s',2);}}else if(u.cd!=null&&u.aim!==undefined){/* tour : solide */}else hurt(u,d);}
 function walkTo(u,p,r,dt,spd=120){const d=dist(u,p);if(d<=r){u.state='idle';return true;}const m=d||1;u.x+=(p.x-u.x)/m*spd*dt;u.y+=(p.y-u.y)/m*spd*dt;u.dir=dirCol(p.x-u.x,p.y-u.y);u.state='walk';pushOutWalls(u,16,true);return false;}
 function toPurse(wx,wy){const z=ZOOM;G.ui.push({x:(wx-cam.x)*z+VW/2,y:(wy-cam.y)*z+VH/2,t:0});}
 function fly(icon,x,y,to,toHero){G.flies.push({icon,x,y,to,toHero,t:0});}
@@ -813,7 +823,7 @@ function render(){
   G.errants.forEach(e=>{if(e.near)drawErrantBubble(e);});
   if(!G.fire.lit&&dist(G.hero,G.fire)<420)bubble(G.fire.x,G.fire.y-150,'Rallumer le feu',G.fire.t/1.2);
   G.coins.forEach(c=>{shadow(c.x,c.y,22);drawStatic('piece',c.x,c.y-c.z,36,{foot:.5,sx:.25+.75*Math.abs(Math.cos(G.t*9+c.sp))});});
-  G.texts.forEach(x=>{ctx.save();ctx.globalAlpha=Math.min(1,(1.1-x.t)*2.5);ctx.font='bold 34px Trebuchet MS, sans-serif';ctx.textAlign='center';ctx.lineWidth=6;ctx.strokeStyle='#3B2410';ctx.fillStyle='#FFD25A';const y=x.y-x.t*60;ctx.strokeText(x.txt,x.x,y);ctx.fillText(x.txt,x.x,y);ctx.restore();});
+  G.texts.forEach(x=>{ctx.save();ctx.globalAlpha=Math.min(1,(1.1-x.t)*2.5);ctx.font='bold 34px Trebuchet MS, sans-serif';ctx.textAlign='center';ctx.lineWidth=6;ctx.strokeStyle='#3B2410';ctx.fillStyle=x.col||'#FFD25A';const y=x.y-x.t*60;ctx.strokeText(x.txt,x.x,y);ctx.fillText(x.txt,x.x,y);ctx.restore();});
   if(!H.dead){ctx.save();ctx.globalAlpha=.28;const [sh,fr,fp]=ANIMS.hero[H.state]||ANIMS.hero.idle;drawCell(sh,H.dir,fr[Math.floor(H.animT*fp)%fr.length],H.x,H.y,1.02);ctx.restore();}
   grade(vx0,vy0,vx1,vy1);
   // charge sur le dos
@@ -1194,7 +1204,11 @@ function showCard(k){if(!G||G.seen[k]||!CARDS[k])return;G.seen[k]=1;const sc=see
   p.classList.add('on');snd('carte',.6);clearTimeout(cardTO);cardTO=setTimeout(()=>p.classList.remove('on'),4800);p.onclick=()=>p.classList.remove('on');}
 function openGallery(){const g=$('gallery');const gr=g.querySelector('.grid');gr.innerHTML='';const sc=seenCards();CARD_ORDER.forEach(k=>gr.appendChild(cardEl(k,!!sc[k])));g.classList.remove('hidden');g.dataset.run=running?'1':'';running=false;}
 $('gclose').onclick=()=>{$('gallery').classList.add('hidden');if($('gallery').dataset.run)running=true;};
-$('bcards').onclick=openGallery;$('bcards2').onclick=openGallery;
+$('bcards').onclick=openGallery;
+function setPause(on){if(!G||G.over)return;if(on){if(!running)return;running=false;$('pause').classList.remove('hidden');try{SND.ctx&&SND.ctx.suspend();Object.values(SND.mus).forEach(m=>m.el&&m.el.pause());}catch(e){}saveGame&&(running=true,saveGame(),running=false);}
+  else{$('pause').classList.add('hidden');running=true;try{SND.ctx&&SND.ctx.resume();if(SND.cur)musicTo(SND.cur);}catch(e){}}}
+$('bpause').onclick=()=>setPause(true);$('bresume').onclick=()=>setPause(false);$('bpcards').onclick=openGallery;
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&running&&G&&!G.over&&!$('start').offsetParent)setPause(true);});$('bcards2').onclick=openGallery;
 
 // ---------- son ----------
 // Bruitages et musiques de Mala Luna (s/), complétés par de petits sons de synthèse en attendant les fichiers dédiés.
