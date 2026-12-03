@@ -1,0 +1,63 @@
+# Ex Ruinis — cahier des charges commun (solo + duel)
+
+À lire en premier par toute nouvelle discussion. Décisions prises avec Samuel (décembre 2026).
+Le dépôt et l'adresse restent « Castellum » : https://samueldesbrus-ai.github.io/Castellum/
+
+## Règle d'or : un seul jeu
+- Solo et duel partagent **les mêmes systèmes**, écrits une seule fois dans `duel/` (modules communs `monde.js`, `regles.js`, utilisés aussi par le serveur `serveur/`). Le solo (`index.html`) s'y branche progressivement.
+- Avant de publier : `git pull`, rejouer une ancienne sauvegarde sur la nouvelle version, ne rien écraser du travail d'une autre discussion.
+- Chaque nouveau mécanisme est expliqué par une carte pédagogique la première fois (principe hérité de Mala Luna).
+
+## Décisions communes (3 déc. 2026)
+1. **Ville sur hexagones dès l'acte I du solo**, comme en duel : placement libre en touchant la carte (grille verte/rouge visible seulement en construction), bâtiments améliorables plafonnés par le niveau du donjon, chantiers avec durée, impôt à l'aube, villageois formés au donjon et répartis par panneau. Les ronces et gravats de l'acte I deviennent du terrain à dégager avant de bâtir (on garde le récit « reconstruire sur les ruines »). Il faudra rééquilibrer l'acte I et convertir les sauvegardes.
+2. **Remparts sur les côtés d'hexagones**, en solo comme en duel : on touche les côtés à fermer, les portes se posent où l'on veut. Les ouvriers et soldats doivent toujours trouver une porte (chemin calculé sur la grille).
+3. **Le héros évolue avec le niveau du donjon**, en solo comme en duel (apparence et armes, comme le prince aujourd'hui). Planches par stade à prévoir pour les 4 héros du duel.
+4. **Prochain chantier commun : remparts et tours** (palissades, portes, tour de guet, tour d'archers), dans les modules communs, branchés dans le duel puis dans le solo.
+
+## Ce qui existe aujourd'hui
+| | Solo (`index.html`) | Duel (`duel/`) |
+|---|---|---|
+| Ville | emplacements cachés sous les ronces | hexagones, améliorations, impôt |
+| Remparts | enceinte en anneau, 4 portes (correctif du 3 déc.) | pas encore (étape 2b) |
+| Combat | lanciers, archers, tours, cor, Corvin en 3 temps | pas encore (étape 3) |
+| Héros | prince qui évolue, vie qui remonte (hors combat, près du feu) | 4 héros fixes, récolte et charge dans les bras |
+| Son, cartes | musique, bruitages, cartes pédagogiques | quasi rien |
+| Divers | pause, sauvegarde locale, mode libre après la victoire | serveur Cloudflare, bot adversaire (`?bot`), brouillard, mini-carte, carte aléatoire |
+
+## Solo — campagne
+- Histoire : prince déchu par le baron Corvin, part d'une ruine pour rebâtir son royaume. Cinématique d'ouverture, phrase finale « Ce n'est pas le nom ou les richesses qui font un prince, mais la grandeur de son âme ».
+- Campagne en actes : les 7 chapitres actuels = acte I ; chaque acte suivant repart du fief du joueur. Priorité : acte I solide avant de concevoir l'acte II (nouvelles terres, nouvel ennemi, maison à étage, école, caserne).
+- Après la victoire : mode libre dans le fief. Idée « dynastie » (marier ses enfants) mise de côté.
+- Retours testeurs (Les politicards) : musique moins épique le jour, moins de guidage, attaques moins fréquentes ; remparts à une seule porte et ouvriers bloqués (corrigé le 3 déc.).
+
+## Duel
+- Duel à 2, face à face, carte totalement aléatoire (forêts, rochers, filons d'or en périphérie). Pas de Corvin. Victoire : prendre le donjon adverse. ~45 min.
+- Serveur : Cloudflare Worker + Durable Object (`serveur/`) ; si un joueur s'absente, son royaume continue. Rejoindre par lien + code à 4 lettres.
+- Réglages : taille de carte, brouillard, pillards (gardent les filons).
+- Bouton Duel masqué : visible avec `?duel`. Duel contre un bot hors ligne : `?bot`.
+- **Bloquant : secret `CLOUDFLARE_API_TOKEN` absent du dépôt**, le serveur n'est pas en ligne.
+
+### Héros (couleur reprise par les troupes)
+| Héros | Couleur | Atout |
+|---|---|---|
+| Le Prince | bleu | constructions moins chères |
+| La Chasseresse | vert | archers portée + |
+| Le Chevalier des Marches | rouge | lanciers plus robustes |
+| La Duchesse | violet/or | impôt +20 % |
+
+Départ en seigneur : donjon en bois, feu de camp, 2 villageois. Visuels : planches A (repos + course) et B (actions) des 4 héros, cartes, bannières, blasons ; troupes lancier, archer, ouvrier aux 4 couleurs (`a/duel/`).
+À trancher : la Chasseresse est aussi une prisonnière libérée dans le solo (cohérence de l'univers).
+
+### Étapes
+1. ✅ Serveur, salon, carte partagée, héros, brouillard, mini-carte.
+2. Royaumes : 2a ✅ (villageois, hexagones, chantiers, améliorations, impôt, jour/nuit, récolte du héros) ; **2b = chantier commun remparts et tours**.
+3. Armées et combat : l'armée suit le héros + drapeau de ralliement ; victoire quand le donjon tombe. Réutiliser le combat du solo.
+4. Brouillard, pillards, atouts des héros.
+5. Équilibrage 45 min avec les testeurs.
+
+### Règles de ville (communes)
+- Villageois : récoltent seuls ; répartition bois / pierre / or, chacun va au plus proche. Nouveaux villageois formés au donjon contre de l'or, logés par les maisons.
+- Or : impôt des maisons à chaque aube + filons (risqués).
+- Tailles : maison et tour = 1 hexagone, atelier et carrière = 2, donjon = 7.
+- Bâtiments : maison, atelier de bûcheron, carrière, tour de guet, palissade et porte ; niveaux plafonnés par le donjon (bois → pierre → château).
+- Chantiers avec durée, un villageois y travaille, chantier vulnérable.
