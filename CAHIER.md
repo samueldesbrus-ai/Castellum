@@ -14,6 +14,12 @@ Le dépôt et l'adresse restent « Castellum » : https://samueldesbrus-ai.githu
 3. **Le héros évolue avec le niveau du donjon**, en solo comme en duel (apparence et armes, comme le prince aujourd'hui). Planches par stade à prévoir pour les 4 héros du duel.
 4. **Prochain chantier commun : remparts et tours** (palissades, portes, tour de guet, tour d'archers), dans les modules communs, branchés dans le duel puis dans le solo.
 
+## Remparts et tours communs (décidé le 3 déc.)
+- **Tracé** : on glisse le doigt d'un coin d'hexagone à l'autre, le coût s'affiche en direct.
+- **Portes automatiques** : le jeu en place sur le tracé (au moins une par enceinte, environ une tous les 6 côtés, de préférence face au donjon et aux ressources). Les siens passent, les ennemis la cassent. Ouvriers et soldats calculent leur chemin par les portes.
+- **Une seule tour qui s'améliore** : tour de guet (vision dans le brouillard) → tour d'archers → tour de pierre, niveau plafonné par le donjon.
+- **Tir** : la tour d'archers est livrée avec un archer ; on peut en poster un deuxième en renfort.
+
 ## Ce qui existe aujourd'hui
 | | Solo (`index.html`) | Duel (`duel/`) |
 |---|---|---|
