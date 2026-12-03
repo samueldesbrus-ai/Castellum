@@ -3,7 +3,7 @@
 import { HEROS, dirCol, collisions, grilleCollisions, ajouteObstacle } from './monde.js';
 
 // ---------------------------------------------------------------- hexagones (pointe à droite, aplatis par la perspective)
-export const HEX_R = 125, HEX_SY = 0.62;
+export const HEX_R = 156, HEX_SY = 0.62;
 const S3 = Math.sqrt(3);
 export const DIRS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]]; // côté i de l'hexagone -> voisin
 export function hexVersMonde(q, r) { return { x: HEX_R * 1.5 * q, y: HEX_SY * HEX_R * S3 * (r + q / 2) }; }
@@ -25,33 +25,33 @@ const tourne = ([q, r], k) => { let x = q, z = r, y = -q - r; for (let i = 0; i 
 export const BAT = {
   donjon: {
     nom: 'Donjon', forme: [[0, 0], ...DIRS], fixe: true, pv: [600, 900, 1400], vue: 1250,
-    img: ['bat/donjon-1', 'bat/donjon-2', 'bat/donjon-3'], w: [300, 320, 400],
+    img: ['bat/donjon-1', 'bat/donjon-2', 'bat/donjon-3'], w: [375, 400, 500],
     niveaux: [{ loge: 3, charge: 5 }, { cout: { bois: 120, pierre: 80, or: 25 }, t: 45, loge: 5, charge: 6 }, { cout: { bois: 220, pierre: 180, or: 70 }, t: 70, loge: 7, charge: 7 }],
     texte: 'Cœur du royaume. Son niveau fixe le niveau maximum des autres bâtiments.',
   },
   maison: {
-    nom: 'Maison', forme: [[0, 0]], pv: [120, 180, 260], vue: 450, img: ['bat/maison-1', 'bat/maison-2', 'bat/maison-3'], w: [250, 250, 250], socle: true,
+    nom: 'Maison', forme: [[0, 0]], pv: [120, 180, 260], vue: 450, img: ['bat/maison-1', 'bat/maison-2', 'bat/maison-3'], w: [312, 312, 312], socle: true,
     niveaux: [{ cout: { bois: 30 }, t: 12, impot: 6, loge: 2 }, { cout: { bois: 40, pierre: 20 }, t: 20, impot: 10, loge: 3 }, { cout: { bois: 60, pierre: 40, or: 20 }, t: 30, impot: 15, loge: 4 }],
     texte: 'Paie l\'impôt à chaque aube et loge des villageois.',
   },
   atelier: {
-    nom: 'Atelier de bûcheron', forme: [[0, 0], [1, 0]], depot: ['bois'], pv: [150, 220, 300], vue: 500, img: ['bat/atelier-1', 'bat/atelier-2', 'bat/atelier-3'], w: [300, 300, 300], socle: true,
+    nom: 'Atelier de bûcheron', forme: [[0, 0], [1, 0]], depot: ['bois'], pv: [150, 220, 300], vue: 500, img: ['bat/atelier-1', 'bat/atelier-2', 'bat/atelier-3'], w: [375, 375, 375], socle: true,
     niveaux: [{ cout: { bois: 25 }, t: 10, charge: 6 }, { cout: { bois: 40, pierre: 15 }, t: 18, charge: 8 }, { cout: { bois: 70, pierre: 35 }, t: 28, charge: 10 }],
     texte: 'Dépôt de bois : à poser près d\'une forêt. Les villageois y portent plus à chaque niveau.',
   },
   carriere: {
-    nom: 'Carrière', forme: [[0, 0], [1, 0]], depot: ['pierre', 'or'], pv: [150, 220, 300], vue: 500, img: ['bat/carriere-1', 'bat/carriere-2', 'bat/carriere-3'], w: [300, 300, 300], socle: true,
+    nom: 'Carrière', forme: [[0, 0], [1, 0]], depot: ['pierre', 'or'], pv: [150, 220, 300], vue: 500, img: ['bat/carriere-1', 'bat/carriere-2', 'bat/carriere-3'], w: [375, 375, 375], socle: true,
     niveaux: [{ cout: { bois: 35 }, t: 12, charge: 6 }, { cout: { bois: 50, pierre: 15 }, t: 20, charge: 8 }, { cout: { bois: 80, pierre: 40 }, t: 30, charge: 10 }],
     texte: 'Dépôt de pierre et d\'or : à poser près des rochers ou d\'un filon.',
   },
   tour: {
-    nom: 'Tour', forme: [[0, 0]], pv: [160, 260, 420], vue: [1150, 1300, 1450], img: ['bat/tour-1', 'bat/tour-2', 'bat/tour-3'], w: [110, 160, 150],
+    nom: 'Tour', forme: [[0, 0]], pv: [160, 260, 420], vue: [1150, 1300, 1450], img: ['bat/tour-1', 'bat/tour-2', 'bat/tour-3'], w: [138, 200, 188],
     noms: ['Tour de guet', 'Tour d\'archers', 'Tour de pierre'],
     niveaux: [{ cout: { bois: 30 }, t: 12 }, { cout: { bois: 40, pierre: 20 }, t: 18, archers: 1 }, { cout: { bois: 30, pierre: 60, or: 10 }, t: 26, archers: 1 }],
     texte: 'Voit loin dans le brouillard. Au niveau 2, un archer s\'y poste et tire (un second en renfort).',
   },
   caserne: {
-    nom: 'Caserne', forme: [[0, 0]], pv: [260, 380, 520], vue: 550, img: ['caserne', 'caserne', 'caserne'], w: [230, 245, 260],
+    nom: 'Caserne', forme: [[0, 0]], pv: [260, 380, 520], vue: 550, img: ['caserne', 'caserne', 'caserne'], w: [288, 306, 325],
     niveaux: [{ cout: { bois: 60, pierre: 20 }, t: 15 }, { cout: { bois: 60, pierre: 40, or: 20 }, t: 22 }, { cout: { bois: 80, pierre: 80, or: 40 }, t: 30 }],
     texte: 'Forme les soldats : des lanciers, puis des archers au niveau 2. Ton armée suit ton héros, ou marche vers ton drapeau.',
   },
@@ -81,52 +81,70 @@ export function centreBat(b) {
   return { x: L.reduce((s, p) => s + p.x, 0) / L.length, y: L.reduce((s, p) => s + p.y, 0) / L.length };
 }
 
-// ---------------------------------------------------------------- remparts sur les côtés d'hexagones
-// Le côté c d'un hexagone relie ses coins c et c+1 et touche le voisin DIRS[c].
-// Un même côté a deux noms : on garde celui où c vaut 0, 1 ou 2.
+// ---------------------------------------------------------------- remparts tracés librement
+// Une palissade suit le doigt : une suite de pans droits d'environ SEG de long, à n'importe quel angle.
+// Les chemins se calculent toujours sur la grille d'hexagones : on passe d'un hexagone au voisin
+// si la ligne entre leurs centres ne traverse pas un pan qui bloque (les portes de son camp ne bloquent pas).
+export const SEG = 110;
 export const MUR = { cout: { bois: 4 }, porte: { bois: 10 }, pv: 90, pvPorte: 140, t: 1.6, tPorte: 3.5, max: 60 };
-export function coteCanon(q, r, c) { c = ((c % 6) + 6) % 6; if (c < 3) return [q, r, c]; const [dq, dr] = DIRS[c]; return [q + dq, r + dr, c - 3]; }
-export const cleCote = (q, r, c) => q + ',' + r + ',' + c;
-export function bouts(q, r, c) { const k = coinsHex(q, r); return [k[c], k[(c + 1) % 6]]; }
-export function indexMurs(S) { S.murMap = new Map(); for (const w of S.murs || []) S.murMap.set(cleCote(w.q, w.r, w.c), w); }
-function poserBouts(w) { const [a, b] = bouts(w.q, w.r, w.c); w.a = a; w.b = b; return w; }
-// le côté bloque-t-il cette équipe ? (portes de son camp ouvertes, chantiers pas encore debout)
 export const bloque = (w, j) => w.niv >= 1 && !(w.porte && w.j === j);
 function inter(ax, ay, bx, by, cx, cy, dx, dy) {
   const d = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx); if (Math.abs(d) < 1e-9) return false;
   const u = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / d, v = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / d;
   return u >= 0 && u <= 1 && v >= 0 && v <= 1;
 }
-export function coupeMur(S, x0, y0, x1, y1, j) {
-  for (const w of S.murs || []) if (bloque(w, j) && inter(x0, y0, x1, y1, w.a.x, w.a.y, w.b.x, w.b.y)) return w;
+// les pans rangés par cases de 240 px pour ne tester que ceux qui sont près
+const CASE = 240;
+export function indexMurs(S) {
+  S.murGrid = new Map();
+  for (const w of S.murs || []) {
+    const x0 = Math.floor(Math.min(w.a.x, w.b.x) / CASE), x1 = Math.floor(Math.max(w.a.x, w.b.x) / CASE), y0 = Math.floor(Math.min(w.a.y, w.b.y) / CASE), y1 = Math.floor(Math.max(w.a.y, w.b.y) / CASE);
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const k = x + ',' + y; let l = S.murGrid.get(k); if (!l) S.murGrid.set(k, l = []); l.push(w); }
+  }
+}
+function pres(S, x0, y0, x1, y1, pad = 0) {
+  if (!S.murGrid) indexMurs(S);
+  const out = new Set();
+  const a = Math.floor((Math.min(x0, x1) - pad) / CASE), b = Math.floor((Math.max(x0, x1) + pad) / CASE), c = Math.floor((Math.min(y0, y1) - pad) / CASE), d = Math.floor((Math.max(y0, y1) + pad) / CASE);
+  for (let x = a; x <= b; x++) for (let y = c; y <= d; y++) { const l = S.murGrid.get(x + ',' + y); if (l) for (const w of l) out.add(w); }
+  return out;
+}
+export function coupeMur(S, x0, y0, x1, y1, j, filtre) {
+  if (!S.murs || !S.murs.length) return null;
+  for (const w of pres(S, x0, y0, x1, y1)) if ((filtre ? filtre(w) : bloque(w, j)) && inter(x0, y0, x1, y1, w.a.x, w.a.y, w.b.x, w.b.y)) return w;
   return null;
 }
 // pousser une unité hors des murs (rayon r, en tenant compte de la perspective)
 export function repousseMurs(S, u, j, r = 24) {
-  for (const w of S.murs || []) {
+  if (!S.murs || !S.murs.length) return;
+  for (const w of pres(S, u.x, u.y, u.x, u.y, r + 10)) {
     if (!bloque(w, j)) continue;
-    const ax = w.a.x, ay = w.a.y, vx = w.b.x - ax, vy = w.b.y - ay, L = vx * vx + vy * vy;
+    const ax = w.a.x, ay = w.a.y, vx = w.b.x - ax, vy = w.b.y - ay, L = vx * vx + vy * vy || 1;
     let t = ((u.x - ax) * vx + (u.y - ay) * vy) / L; t = t < 0 ? 0 : t > 1 ? 1 : t;
     const px = ax + vx * t, py = ay + vy * t, dx = u.x - px, dy = (u.y - py) * 1.5, d = Math.hypot(dx, dy);
     if (d < r && d > 0.001) { u.x = px + dx / d * r; u.y = py + dy / d * r / 1.5; }
   }
 }
-// un côté peut-il recevoir une palissade ?
-export function coteLibre(S, carte, j, q, r, c) {
-  [q, r, c] = coteCanon(q, r, c);
-  if (S.murMap && S.murMap.has(cleCote(q, r, c))) return false;
-  const [a, b] = bouts(q, r, c), m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-  if (m.x < 120 || m.y < 120 || m.x > carte.w - 120 || m.y > carte.h - 120) return false;
-  const pres = (o, R) => Math.hypot(o.x - m.x, (o.y - m.y) / HEX_SY) < R;
-  for (let i = 0; i < carte.arbres.length; i++) if (S.noeuds.a[i] > 0 && pres(carte.arbres[i], 60)) return false;
-  for (let i = 0; i < carte.rochers.length; i++) if (S.noeuds.r[i] > 0 && pres(carte.rochers[i], 80)) return false;
-  for (const f of carte.filons) if (pres(f, 90)) return false;
-  const [dq, dr] = DIRS[c], q2 = q + dq, r2 = r + dr;
-  // pas à l'intérieur d'un bâtiment (les deux hexagones dans le même)
-  for (const bt of S.bat) { const L = cases(bt.type, bt.q, bt.r, bt.rot || 0); const in1 = L.some(([x, y]) => x === q && y === r), in2 = L.some(([x, y]) => x === q2 && y === r2); if (in1 && in2) return false; }
-  return dansTerritoire(S, j, q, r) || dansTerritoire(S, j, q2, r2);
+const distSeg = (p, a, b) => { const vx = b.x - a.x, vy = b.y - a.y, L = vx * vx + vy * vy || 1; let t = ((p.x - a.x) * vx + (p.y - a.y) * vy) / L; t = Math.max(0, Math.min(1, t)); return Math.hypot(p.x - a.x - vx * t, (p.y - a.y - vy * t) / HEX_SY); };
+// un pan peut-il être posé là ?
+export function panLibre(S, carte, j, a, b) {
+  const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  if (Math.min(a.x, b.x) < 100 || Math.min(a.y, b.y) < 100 || Math.max(a.x, b.x) > carte.w - 100 || Math.max(a.y, b.y) > carte.h - 100) return false;
+  for (let i = 0; i < carte.arbres.length; i++) if (S.noeuds.a[i] > 0 && distSeg(carte.arbres[i], a, b) < 46) return false;
+  for (let i = 0; i < carte.rochers.length; i++) if (S.noeuds.r[i] > 0 && distSeg(carte.rochers[i], a, b) < 66) return false;
+  for (const f of carte.filons) if (distSeg(f, a, b) < 76) return false;
+  for (const bt of S.bat) for (const [q, r] of cases(bt.type, bt.q, bt.r, bt.rot || 0)) { const c = hexVersMonde(q, r); if (distSeg(c, a, b) < HEX_R * .62) return false; }
+  // pas en travers d'un pan existant (le toucher par un bout, oui)
+  for (const w of pres(S, a.x, a.y, b.x, b.y, 4)) {
+    const bout = q => Math.hypot(q.x - w.a.x, q.y - w.a.y) < 6 || Math.hypot(q.x - w.b.x, q.y - w.b.y) < 6;
+    if (bout(a) || bout(b)) continue;
+    if (inter(a.x, a.y, b.x, b.y, w.a.x, w.a.y, w.b.x, w.b.y)) return false;
+    if (distSeg(m, w.a, w.b) < 20) return false;
+  }
+  const h = mondeVersHex(m.x, m.y);
+  return dansTerritoire(S, j, h.q, h.r);
 }
-// portes automatiques sur un tracé de n côtés : une au milieu d'un petit tracé, puis environ une tous les 6 côtés
+// portes automatiques sur un tracé de n pans : une au milieu d'un petit tracé, puis environ une tous les 6 pans
 export function portesAuto(n) {
   const L = [];
   if (n < 3) return L;
@@ -134,11 +152,11 @@ export function portesAuto(n) {
   for (let i = 2; i < n - 1; i += 6) L.push(i);
   return L;
 }
-export function coutMurs(cotes, portes, heros) {
-  const k = heros === 'prince' ? 0.85 : 1, nP = portes.length, nM = cotes.length - nP;
+export function coutMurs(pans, portes, heros) {
+  const k = heros === 'prince' ? 0.85 : 1, nP = portes.length, nM = pans.length - nP;
   return { bois: Math.ceil((nM * MUR.cout.bois + nP * MUR.porte.bois) * k) };
 }
-// calcul de chemin sur la grille d'hexagones : on ne franchit que les côtés ouverts pour son camp
+// calcul de chemin sur la grille d'hexagones
 function bfs(S, de, vers, j) {
   const h0 = mondeVersHex(de.x, de.y), h1 = mondeVersHex(vers.x, vers.y), k1 = h1.q + ',' + h1.r;
   const prev = new Map([[h0.q + ',' + h0.r, null]]), file = [[h0.q, h0.r]];
@@ -146,9 +164,10 @@ function bfs(S, de, vers, j) {
   while (file.length && n++ < 4000) {
     const [q, r] = file.shift();
     if (q + ',' + r === k1) { trouve = true; break; }
+    const c1 = hexVersMonde(q, r);
     for (let c = 0; c < 6; c++) {
       const q2 = q + DIRS[c][0], r2 = r + DIRS[c][1], k = q2 + ',' + r2; if (prev.has(k)) continue;
-      const w = S.murMap.get(cleCote(...coteCanon(q, r, c))); if (w && bloque(w, j)) continue;
+      const c2 = hexVersMonde(q2, r2); if (coupeMur(S, c1.x, c1.y, c2.x, c2.y, j)) continue;
       prev.set(k, q + ',' + r); file.push([q2, r2]);
     }
   }
@@ -158,33 +177,30 @@ function bfs(S, de, vers, j) {
   pts.shift(); pts[pts.length - 1] = { x: vers.x, y: vers.y };
   return pts;
 }
-// Une enceinte doit toujours avoir une porte : si le donjon ou un bâtiment du camp se retrouve enfermé
-// (tracés faits en petits morceaux, sans porte automatique), on ouvre une porte dans le mur le plus
-// proche d'une forêt, pour que les villageois puissent sortir récolter.
+// Une enceinte doit toujours avoir des portes : si un bâtiment du camp se retrouve enfermé, on ouvre
+// au moins une porte (côté forêt), puis une pour 9 pans d'enceinte, bien réparties.
 function enferme(S, h0, j) {
-  // zone close par les murs du camp (portes comprises) autour de l'hexagone h0 ; null si elle s'ouvre sur la carte
-  const vus = new Set([h0.q + ',' + h0.r]), file = [[h0.q, h0.r]], zone = [];
+  const vus = new Set([h0.q + ',' + h0.r]), file = [[h0.q, h0.r]], bord = new Set();
+  let n = 0;
   while (file.length) {
-    const [q, r] = file.shift(); zone.push([q, r]);
-    if (zone.length > 900) return null;
+    const [q, r] = file.shift(); if (++n > 700) return null;
+    const c1 = hexVersMonde(q, r);
     for (let c = 0; c < 6; c++) {
       const q2 = q + DIRS[c][0], r2 = r + DIRS[c][1], k = q2 + ',' + r2; if (vus.has(k)) continue;
-      const w = S.murMap.get(cleCote(...coteCanon(q, r, c))); if (w && w.j === j) continue;
+      const c2 = hexVersMonde(q2, r2), w = coupeMur(S, c1.x, c1.y, c2.x, c2.y, j, x => x.j === j);
+      if (w) { bord.add(w); continue; }
       vus.add(k); file.push([q2, r2]);
     }
   }
-  return zone;
+  return [...bord];
 }
 export function assurePortes(S, carte, j) {
-  if (!S.murMap) indexMurs(S);
+  indexMurs(S);
   const m = w => ({ x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2 });
-  const faites = new Set();
+  const vus = new Set();
   for (const b of S.bat.filter(b => b.j === j)) {
-    const c0 = centreBat(b), zone = enferme(S, mondeVersHex(c0.x, c0.y), j); if (!zone) continue;
-    const cle = zone.map(([q, r]) => q + ',' + r).sort()[0]; if (faites.has(cle)) continue; faites.add(cle);
-    const dedans = new Set(zone.map(([q, r]) => q + ',' + r));
-    const bord = (S.murs || []).filter(w => w.j === j && (dedans.has(w.q + ',' + w.r) !== dedans.has((w.q + DIRS[w.c][0]) + ',' + (w.r + DIRS[w.c][1]))));
-    // au moins une porte, puis une pour 9 côtés d'enceinte, bien réparties
+    const c0 = centreBat(b), bord = enferme(S, mondeVersHex(c0.x, c0.y), j); if (!bord || !bord.length) continue;
+    const cle = bord.map(w => w.id).sort().join(); if (vus.has(cle)) continue; vus.add(cle);
     const besoin = Math.max(1, Math.floor(bord.length / 9));
     const foret = w => { let bd = 1e9; carte.arbres.forEach((t, i) => { if (S.noeuds.a[i] > 0) bd = Math.min(bd, Math.hypot(t.x - m(w).x, t.y - m(w).y)); }); return bd; };
     while (bord.filter(w => w.porte).length < besoin) {
@@ -196,11 +212,9 @@ export function assurePortes(S, carte, j) {
   }
   indexMurs(S);
 }
-
 // prochain point à viser pour aller de u vers p sans buter contre un mur
 export function cheminVers(S, u, p, j) {
   if (!S.murs || !S.murs.length || !coupeMur(S, u.x, u.y, p.x, p.y, j)) { u.chemin = null; return p; }
-  if (!S.murMap) indexMurs(S);
   const cle = Math.round(p.x / 40) + ',' + Math.round(p.y / 40), t = S.t || 0;
   if (!u.chemin || u.chemin.k !== cle || t - u.chemin.t > 4 || t < u.chemin.t) u.chemin = { k: cle, t, pts: bfs(S, u, p, j), i: 0 };
   const C = u.chemin; if (!C.pts) return p;
@@ -216,7 +230,7 @@ export function initEco(S, carte) {
   S.rep = [{ bois: 1, pierre: 1, or: 0 }, { bois: 1, pierre: 1, or: 0 }];
   S.form = [[], []];
   S.noeuds = { a: carte.arbres.map(() => STOCK.bois), r: carte.rochers.map(() => STOCK.pierre), f: carte.filons.map(() => STOCK.or) };
-  S.bat = []; S.vil = []; S.murs = []; S.murMap = new Map(); S.nid = 1; S.cycle = 0;
+  S.bat = []; S.vil = []; S.murs = []; S.murGrid = new Map(); S.nid = 1; S.cycle = 0;
   carte.camps.forEach((c, j) => {
     const h = mondeVersHex(c.x, c.y);
     S.bat.push({ id: S.nid++, type: 'donjon', j, q: h.q, r: h.r, rot: 0, niv: 1, pv: BAT.donjon.pv[0] });
@@ -317,26 +331,27 @@ export function commande(S, carte, j, heros, m) {
     return null;
   }
   if (m.t === 'mur') {
-    if (!Array.isArray(m.cotes) || !m.cotes.length) return 'Trace une palissade';
-    if (m.cotes.length > MUR.max) return 'Tracé trop long';
+    // m.pts : les points du tracé, chaque pan relie deux points consécutifs
+    if (!Array.isArray(m.pts) || m.pts.length < 2) return 'Trace une palissade';
+    if (m.pts.length - 1 > MUR.max) return 'Tracé trop long';
     if (!S.murs) S.murs = [];
-    if (!S.murMap) indexMurs(S);
-    const vus = new Set(), L = [];
-    for (const x of m.cotes) {
-      if (!Array.isArray(x)) return 'Tracé invalide';
-      const [q, r, c] = coteCanon(x[0] | 0, x[1] | 0, x[2] | 0), k = cleCote(q, r, c);
-      if (vus.has(k)) continue; vus.add(k);
-      if (!coteLibre(S, carte, j, q, r, c)) return 'Un morceau du tracé est gêné (arbre, rocher, bâtiment) ou hors de ton territoire';
-      L.push([q, r, c]);
+    indexMurs(S);
+    const P = m.pts.map(p => ({ x: +p[0], y: +p[1] }));
+    if (P.some(p => !isFinite(p.x) || !isFinite(p.y))) return 'Tracé invalide';
+    const L = [];
+    for (let i = 0; i + 1 < P.length; i++) {
+      const a = P[i], b = P[i + 1], l = Math.hypot(b.x - a.x, b.y - a.y);
+      if (l < SEG * .5 || l > SEG * 1.35) return 'Tracé invalide';
+      if (!panLibre(S, carte, j, a, b)) return 'Un morceau du tracé est gêné (arbre, rocher, bâtiment, autre mur) ou hors de ton territoire';
+      L.push([a, b]);
     }
-    const P = portesAuto(L.length), c = coutMurs(L, P, heros);
+    const Pa = portesAuto(L.length), c = coutMurs(L, Pa, heros);
     if (!peutPayer(res, c)) return 'Pas assez de bois';
     payer(res, c);
-    L.forEach(([q, r, cc], i) => {
-      const porte = P.includes(i);
-      S.murs.push(poserBouts({ id: S.nid++, j, q, r, c: cc, porte, niv: 0, pv: Math.round((porte ? MUR.pvPorte : MUR.pv) * .3), ch: porte ? MUR.tPorte : MUR.t }));
+    L.forEach(([a, b], i) => {
+      const porte = Pa.includes(i);
+      S.murs.push({ id: S.nid++, j, a: { x: Math.round(a.x), y: Math.round(a.y) }, b: { x: Math.round(b.x), y: Math.round(b.y) }, porte, niv: 0, pv: Math.round((porte ? MUR.pvPorte : MUR.pv) * .3), ch: porte ? MUR.tPorte : MUR.t });
     });
-    indexMurs(S);
     assurePortes(S, carte, j);
     return null;
   }
@@ -413,7 +428,7 @@ export function pasEco(S, carte, grille, dt, heros, evts) {
   // remparts : chaque camp monte ses côtés un par un, dans l'ordre du tracé
   for (let j = 0; j < S.res.length; j++) {
     const w = (S.murs || []).find(x => x.j === j && x.ch != null);
-    if (w) { w.ch -= dt; if (w.ch <= 0) { w.ch = null; w.niv = 1; w.pv = w.porte ? MUR.pvPorte : MUR.pv; S.murVer = (S.murVer || 0) + 1; if (!(S.murs || []).some(x => x.j === j && x.ch != null)) evts.push({ t: 'murs', j }); } }
+    if (w) { w.ch -= dt; if (w.ch <= 0) { w.ch = null; w.niv = 1; w.pv = w.porte ? MUR.pvPorte : MUR.pv; S.murVer = (S.murVer || 0) + 1; S.murGrid = null; if (!(S.murs || []).some(x => x.j === j && x.ch != null)) evts.push({ t: 'murs', j }); } }
   }
   // chantiers : un villageois par chantier
   for (const b of S.bat) {
@@ -536,9 +551,9 @@ export function vilCompact(S) { return S.vil.map(v => [v.id, v.j, Math.round(v.x
 export function ecoCompact(S) {
   return { res: S.res, rep: S.rep, form: S.form.map(f => f.map(x => Math.round(x * 10) / 10)), bat: S.bat.map(b => ({ id: b.id, type: b.type, j: b.j, q: b.q, r: b.r, rot: b.rot || 0, niv: b.niv, pv: b.pv, ch: b.ch == null ? null : Math.round(b.ch * 10) / 10, chT: b.chT || null, arch: b.arch || 0 })),
     coffres: S.coffres || [],
-    murs: (S.murs || []).map(w => [w.id, w.j, w.q, w.r, w.c, w.porte ? 1 : 0, w.niv, Math.round(w.pv), w.ch == null ? -1 : Math.round(w.ch * 10) / 10]) };
+    murs: (S.murs || []).map(w => [w.id, w.j, w.a.x, w.a.y, w.b.x, w.b.y, w.porte ? 1 : 0, w.niv, Math.round(w.pv), w.ch == null ? -1 : Math.round(w.ch * 10) / 10]) };
 }
-export function mursDepuis(L) { return (L || []).map(([id, j, q, r, c, porte, niv, pv, ch]) => poserBouts({ id, j, q, r, c, porte: !!porte, niv, pv, ch: ch < 0 ? null : ch })); }
+export function mursDepuis(L) { return (L || []).map(([id, j, ax, ay, bx, by, porte, niv, pv, ch]) => ({ id, j, a: { x: ax, y: ay }, b: { x: bx, y: by }, porte: !!porte, niv, pv, ch: ch < 0 ? null : ch })); }
 // grille de collisions : décor + bâtiments
 export function grilleAvecBat(S, carte) {
   const g = grilleCollisions(carte);

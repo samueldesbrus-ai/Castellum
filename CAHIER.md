@@ -3,8 +3,12 @@
 À lire en premier par toute nouvelle discussion. Décisions prises avec Samuel (décembre 2026).
 Le dépôt et l'adresse restent « Castellum » : https://samueldesbrus-ai.github.io/Castellum/
 
+## Décisions du 3 déc., 23 h
+- **Échelle C** : bâtiments ×1,25 (hexagones de 156 au lieu de 125, le socle d'une maison couvre exactement un hexagone), personnages ×0,85 (héros 99 px, villageois et soldats ~86). Appliqué au duel ; le solo suivra avec son passage sur hexagones.
+- **Palissades tracées librement au doigt** (retour à l'idée de départ : murs qui pivotent selon le tracé) : pans droits de 110 px à n'importe quel angle, portes automatiques, chemins calculés sur la grille d'hexagones, et toute enceinte fermée reçoit ses portes. Remplace les côtés d'hexagones.
+
 ## Protocole de vérification avant chaque publication
-1. **Tailles** : `python3 outils/verif_tailles.py` (serveur local lancé à la racine). Cibles : héros = 1,00 ; villageois, soldats, pillards = 0,82 à 0,95 du héros (Jeanne, la vieille dame, un peu plus petite). Le script sort en erreur au-delà de 8 % d'écart.
+1. **Tailles** : `python3 outils/verif_tailles.py` (serveur local lancé à la racine). Cibles (duel) : héros = 1,00 ; villageois, soldats, pillards = 0,82 à 0,95 du héros (Jeanne, la vieille dame, un peu plus petite). Le script sort en erreur au-delà de 8 % d'écart.
 2. **Déplacements** : simulation de 45 min contre le bot ; aucun villageois immobile, chaque enceinte a une porte.
 3. **Partie complète** : le bot doit pouvoir prendre un donjon passif ; écran de fin affiché.
 4. **Sauvegardes du solo** : rejouer une ancienne sauvegarde sur la nouvelle version.

@@ -27,17 +27,17 @@ async def main():
         await pg.goto('http://127.0.0.1:8000/'); await pg.wait_for_function("!document.getElementById('play').disabled", timeout=90000)
         k = await pg.evaluate("typeof VIL_K!=='undefined'?VIL_K:null")
         persos = [
-            ['duel', 'héros (Prince)', 'duel/heros-prince-a', 8, 7, .97],
-            ['duel', 'héros (Chasseresse)', 'duel/heros-chasseresse-a', 8, 7, .97],
-            ['duel', 'Prince stade 2', 'prince2', 8, 7, .97],
-            ['duel', 'lancier', 'duel/troupe-lancier-bleu', 8, 7, .84],
-            ['duel', 'archer', 'duel/troupe-archer-bleu', 8, 7, .84],
-            ['duel', 'pillard', 'sergent', 8, 7, .9],
+            ['duel', 'héros (Prince)', 'duel/heros-prince-a', 8, 7, .82],
+            ['duel', 'héros (Chasseresse)', 'duel/heros-chasseresse-a', 8, 7, .82],
+            ['duel', 'Prince stade 2', 'prince2', 8, 7, .82],
+            ['duel', 'lancier', 'duel/troupe-lancier-bleu', 8, 7, .71],
+            ['duel', 'archer', 'duel/troupe-archer-bleu', 8, 7, .71],
+            ['duel', 'pillard', 'sergent', 8, 7, .77],
         ]
         for i in range(1, 13):
             kk = k[i - 1] if isinstance(k, list) else 1
-            persos.append(['duel', f'villageois {i:02d}', f'vil/{i:02d}-repos', 4, 8, .86 * kk])
-        persos += [['solo', 'prince (solo)', 'seigneur', 8, 7, 1.02], ['solo', 'lancier (solo)', 'lancier', 8, 7, .92], ['solo', 'archer (solo)', 'archerA', 8, 7, .92], ['solo', 'sergent ennemi (solo)', 'sergent', 8, 7, 1.0]]
+            persos.append(['duel', f'villageois {i:02d}', f'vil/{i:02d}-repos', 4, 8, .73 * kk])
+        persos += [] if True else [['solo', 'prince (solo)', 'seigneur', 8, 7, 1.02], ['solo', 'lancier (solo)', 'lancier', 8, 7, .92], ['solo', 'archer (solo)', 'archerA', 8, 7, .92], ['solo', 'sergent ennemi (solo)', 'sergent', 8, 7, 1.0]]
         R = await pg.evaluate(JS.replace('%PERSOS%', json.dumps(persos)))
         await br.close()
     ref = next(r[3] for r in R if r[1] == 'héros (Prince)')

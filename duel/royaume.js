@@ -1,7 +1,7 @@
 // Ex Ruinis — duel, étape 2 côté navigateur : ressources, villageois, construction sur hexagones, jour et nuit.
 import { HEROS } from './monde.js';
 import { UNITES, TYPES_U, armee, armeeMax, coutU } from './combat.js';
-import { BAT, CONSTRUCTIBLES, STOCK, CYCLE, JOUR, NUIT, VIL_COUT, hexVersMonde, mondeVersHex, coinsHex, cases, centreBat, placementOk, coutPour, peutPayer, capacite, population, impotDe, donjonDe, phaseDuJour, grilleAvecBat, DIRS, MUR, coteCanon, cleCote, bouts, coteLibre, portesAuto, coutMurs, mursDepuis, indexMurs, vueBat, nomBat, RENFORT } from './regles.js';
+import { BAT, CONSTRUCTIBLES, STOCK, CYCLE, JOUR, NUIT, VIL_COUT, hexVersMonde, mondeVersHex, coinsHex, cases, centreBat, placementOk, coutPour, peutPayer, capacite, population, impotDe, donjonDe, phaseDuJour, grilleAvecBat, DIRS, MUR, SEG, panLibre, portesAuto, coutMurs, mursDepuis, indexMurs, vueBat, nomBat, RENFORT } from './regles.js';
 
 let D = null, envoyer = null;
 const NOMS_RES = { bois: 'bois', pierre: 'pierre', or: 'or' };
@@ -368,45 +368,40 @@ function majPlacement() {
 const cv0 = () => document.getElementById('c');
 function debutTrace() {
   fermerPanel(); finPlacement();
-  D.trace = { pts: [], cotes: [], doigt: false };
+  D.trace = { pts: [], doigt: false };
   rbar.classList.add('hidden'); rplace.classList.remove('hidden'); majTrace();
 }
 function finTrace() { if (!D || !D.trace) return; D.trace = null; rplace.classList.add('hidden'); if (D.actif) rbar.classList.remove('hidden'); }
-const proche = (a, b) => Math.abs(a.x - b.x) < 2 && Math.abs(a.y - b.y) < 2;
-function coinProche(w) {
-  const h = mondeVersHex(w.x, w.y); let best = null, bd = 1e9;
-  for (const p of coinsHex(h.q, h.r)) { const d = Math.hypot(p.x - w.x, (p.y - w.y) / .62); if (d < bd) { bd = d; best = p; } }
-  return { p: best, d: bd };
-}
-function coteEntre(A, B) {
-  const m = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }, h = mondeVersHex(m.x, m.y);
-  for (const [dq, dr] of [[0, 0], ...DIRS]) for (let c = 0; c < 6; c++) {
-    const [a, b] = bouts(h.q + dq, h.r + dr, c);
-    if ((proche(a, A) && proche(b, B)) || (proche(a, B) && proche(b, A))) return coteCanon(h.q + dq, h.r + dr, c);
-  }
-  return null;
+// le tracé : on pose un point au premier toucher (accroché au bout d'un mur existant s'il est proche),
+// puis un nouveau point chaque fois que le doigt s'éloigne d'un pan ; revenir en arrière efface le dernier pan
+function accroche(w) {
+  let best = null, bd = 45;
+  for (const m of D.S.murs || []) for (const p of [m.a, m.b]) { if (m.j !== D.vous) continue; const d = Math.hypot(p.x - w.x, (p.y - w.y) / .62); if (d < bd) { bd = d; best = p; } }
+  return best ? { x: best.x, y: best.y } : { x: Math.round(w.x), y: Math.round(w.y) };
 }
 function traceVers(w, debut) {
-  const T = D.trace, { p, d } = coinProche(w);
-  if (debut) { if (!T.pts.length || !proche(T.pts[T.pts.length - 1], p)) { if (T.pts.length) { /* nouveau départ : on repart de là */ T.pts = [p]; T.cotes = []; } else T.pts = [p]; } majTrace(); return; }
-  if (d > 70) return;
-  const last = T.pts[T.pts.length - 1]; if (!last || proche(last, p)) return;
-  const c = coteEntre(last, p); if (!c) return;
-  const k = cleCote(...c);
-  if (T.cotes.length && cleCote(...T.cotes[T.cotes.length - 1]) === k) { T.cotes.pop(); T.pts.pop(); }
-  else if (T.cotes.length < MUR.max && !T.cotes.some(x => cleCote(...x) === k)) { T.cotes.push(c); T.pts.push(p); }
-  majTrace();
+  const T = D.trace;
+  if (debut) { if (!T.pts.length) T.pts = [accroche(w)]; majTrace(); return; }
+  if (!T.pts.length) return;
+  if (T.pts.length >= 2) { const av = T.pts[T.pts.length - 2]; if (Math.hypot(w.x - av.x, w.y - av.y) < SEG * .45) { T.pts.pop(); majTrace(); return; } }
+  const last = T.pts[T.pts.length - 1], dx = w.x - last.x, dy = w.y - last.y, l = Math.hypot(dx, dy);
+  if (l < SEG || T.pts.length - 1 >= MUR.max) return;
+  let p = { x: Math.round(last.x + dx / l * SEG), y: Math.round(last.y + dy / l * SEG) };
+  // fermer une enceinte : le dernier point s'accroche au premier s'il est tout près
+  const a0 = T.pts[0]; if (T.pts.length > 3 && Math.hypot(p.x - a0.x, p.y - a0.y) < SEG * .6) p = { ...a0 };
+  T.pts.push(p); majTrace();
 }
+function pansTrace() { const T = D.trace, L = []; for (let i = 0; i + 1 < T.pts.length; i++) L.push([T.pts[i], T.pts[i + 1]]); return L; }
 function majTrace() {
   const T = D.trace; if (!T) return;
-  const P = portesAuto(T.cotes.length), c = coutMurs(T.cotes, P, monHeros()), r = mesRes();
-  const ok = T.cotes.length > 0 && T.cotes.every(([q, rr, cc]) => coteLibre(D.S, D.carte, D.vous, q, rr, cc));
-  const aide = !T.cotes.length ? 'Pose le doigt sur un coin d\'hexagone, puis glisse de coin en coin' : ok ? `${T.cotes.length} côté${T.cotes.length > 1 ? 's' : ''} · ${P.length} porte${P.length > 1 ? 's' : ''} automatique${P.length > 1 ? 's' : ''}` : 'Un morceau est gêné (en rouge) : reviens en arrière en glissant';
+  const L = pansTrace(), P = portesAuto(L.length), c = coutMurs(L, P, monHeros()), r = mesRes();
+  const ok = L.length > 0 && L.every(([a, b]) => panLibre(D.S, D.carte, D.vous, a, b));
+  const aide = !L.length ? 'Pose le doigt où commence ta palissade, puis glisse : elle suit ton doigt' : ok ? `${L.length} pan${L.length > 1 ? 's' : ''} · ${P.length} porte${P.length > 1 ? 's' : ''} automatique${P.length > 1 ? 's' : ''}` : 'Un morceau est gêné (en rouge) : reviens en arrière en glissant';
   const html = `<div class="aide">${aide}</div><button class="btn" id="tok" ${ok && peutPayer(r, c) ? '' : 'disabled'}>Bâtir ${coutHtml(c, r)}</button><button class="btn sec" id="tclr">Effacer</button><button class="btn sec" id="tno">Annuler</button>`;
   if (rplace.dataset.h !== html) {
     rplace.innerHTML = html; rplace.dataset.h = html;
-    document.getElementById('tok').onclick = () => { envoyer({ t: 'mur', cotes: T.cotes }); finTrace(); };
-    document.getElementById('tclr').onclick = () => { T.pts = []; T.cotes = []; majTrace(); };
+    document.getElementById('tok').onclick = () => { envoyer({ t: 'mur', pts: T.pts.map(p => [p.x, p.y]) }); finTrace(); };
+    document.getElementById('tclr').onclick = () => { T.pts = []; majTrace(); };
     document.getElementById('tno').onclick = finTrace;
   }
 }
@@ -478,10 +473,10 @@ function dessinerVil(v, col) {
   shadow(v.x, v.y, 40);
   ctx.save(); ctx.globalAlpha = .5; ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(v.x, v.y + 2, 22, 8, 0, 0, 7); ctx.stroke(); ctx.restore();
   const o = { skin: v.skin, dir: v.dir };
-  if (v.etat === 2) { const side = [0, 1, 1, 1, 0, -1, -1, -1][v.dir || 0] || 1; drawVil(o, 'repos', 0, v.x, v.y, .86, Math.max(0, Math.sin(v.animT * 8.6)) * .2 * side - .04 * side); }
-  else if (v.etat === 1) drawVil(o, 'marche', Math.floor(v.animT * 10), v.x, v.y, .86);
-  else drawVil(o, 'repos', reposFrame(v.animT), v.x, v.y, .86);
-  if (v.porte && PORTE_ICO[v.porte]) drawStatic(PORTE_ICO[v.porte], v.x + 4, v.y - 112, v.porte === 3 ? 26 : 34, { foot: .5 });
+  if (v.etat === 2) { const side = [0, 1, 1, 1, 0, -1, -1, -1][v.dir || 0] || 1; drawVil(o, 'repos', 0, v.x, v.y, .73, Math.max(0, Math.sin(v.animT * 8.6)) * .2 * side - .04 * side); }
+  else if (v.etat === 1) drawVil(o, 'marche', Math.floor(v.animT * 10), v.x, v.y, .73);
+  else drawVil(o, 'repos', reposFrame(v.animT), v.x, v.y, .73);
+  if (v.porte && PORTE_ICO[v.porte]) drawStatic(PORTE_ICO[v.porte], v.x + 4, v.y - 95, v.porte === 3 ? 26 : 34, { foot: .5 });
 }
 
 function dessinerBat(b, col) {
@@ -493,13 +488,13 @@ function dessinerBat(b, col) {
   if (b.type === 'donjon') return; // le donjon est dessiné avec le camp
   if (!B.socle || b.niv === 0) shadow(c.x, c.y, w * .7);
   if (b.niv === 0) drawStatic('chantier', c.x, c.y + 20, Math.min(240, w * .9), { a: .95 });
-  else if (B.socle) drawStatic(B.img[lvl], c.x, c.y + 80, w, { foot: .985 });
+  else if (B.socle) drawStatic(B.img[lvl], c.x, c.y + 100, w, { foot: .985 });
   else drawStatic(B.img[lvl], c.x, c.y + 30, w);
   if (b.ch != null && b.niv > 0) drawStatic('chantier', c.x + w * .28, c.y + 30, 110);
   if (b.ch != null && b.chT) bar(c.x, c.y - (b.niv ? w * .75 : 170), 70, 1 - b.ch / b.chT, '#F0A25A');
   if (b.type === 'tour' && b.niv >= 2) {
     const p = D.joueurs[b.j], sh = 'duel/troupe-archer-' + (p ? HEROS[p.heros].teinte : 'bleu'), top = c.y + 30 - w * (b.niv === 2 ? .93 : 1.0);
-    if (IMG[sh] && IMG[sh].width) for (let k = 0; k < (b.arch || 1); k++) drawCell(sh, 0, 0, c.x + (k ? 22 : (b.arch > 1 ? -18 : 0)), top, .5);
+    if (IMG[sh] && IMG[sh].width) for (let k = 0; k < (b.arch || 1); k++) drawCell(sh, 0, 0, c.x + (k ? 22 : (b.arch > 1 ? -18 : 0)), top, .5 * .85 / .74 * .74);
     else charge(sh);
   }
   if (b.niv > 0) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(c.x - w * .35, c.y - 40); ctx.lineTo(c.x - w * .35, c.y - 84); ctx.lineTo(c.x - w * .35 + 30, c.y - 74); ctx.lineTo(c.x - w * .35, c.y - 64); ctx.fill(); }
@@ -508,40 +503,38 @@ function dessinerBat(b, col) {
 // ---------------------------------------------------------------- remparts
 // Une toile par orientation et par état, dessinée une fois : des pieux debout plantés le long du côté,
 // des traverses dans la pente, et pour les portes les battants de face ou en biais.
-const toiles = new Map(), K = 2, SW = 24, SH = SW * 219 / 64;
-function toile(c, kind) {
-  const cle = c + kind; if (toiles.has(cle)) return toiles.get(cle);
-  const [A0, B0] = bouts(0, 0, c), M = { x: (A0.x + B0.x) / 2, y: (A0.y + B0.y) / 2 };
-  const A = { x: A0.x - M.x, y: A0.y - M.y }, B = { x: B0.x - M.x, y: B0.y - M.y };
-  const ox = Math.min(A.x, B.x) - 46, oy = Math.min(A.y, B.y) - 150, W = Math.abs(A.x - B.x) + 92, H = Math.abs(A.y - B.y) + 170;
+const toiles = new Map(), K = 2, SW = 21, SH = SW * 219 / 64;
+function toile(dx, dy, kind) {
+  const ang = Math.round(Math.atan2(dy, dx) / (Math.PI / 45)), cle = ang + ':' + Math.round(Math.hypot(dx, dy) / 8) + kind; if (toiles.has(cle)) return toiles.get(cle);
+  const A = { x: -dx / 2, y: -dy / 2 }, B = { x: dx / 2, y: dy / 2 };
+  const ox = Math.min(A.x, B.x) - 46, oy = Math.min(A.y, B.y) - 150, W = Math.abs(dx) + 92, H = Math.abs(dy) + 170;
   const cv = document.createElement('canvas'); cv.width = Math.ceil(W * K); cv.height = Math.ceil(H * K);
   const g = cv.getContext('2d'); g.scale(K, K); g.translate(-ox, -oy);
   const at = t => ({ x: A.x + (B.x - A.x) * t, y: A.y + (B.y - A.y) * t });
   const img = n => IMG['duel/' + n] && IMG['duel/' + n].width ? IMG['duel/' + n] : null;
-  const face = c === 1, pieu = img('pieu');
-  const pieux = (t0, t1, n) => {
+  const face = Math.abs(dy) < Math.abs(dx) * .3, pieu = img('pieu');
+  const pieux = (t0, t1) => {
     if (!pieu) return;
+    const lx = Math.abs(B.x - A.x) * (t1 - t0), ly = Math.abs(B.y - A.y) * (t1 - t0), n = Math.max(2, Math.round(Math.hypot(lx, ly * 1.6) / (SW * .82)));
     const L = []; for (let i = 0; i <= n; i++) L.push({ ...at(t0 + (t1 - t0) * i / n), i });
     L.sort((p, q) => p.y - q.y).forEach(p => { g.save(); g.translate(p.x, p.y + 3); if (p.i % 2) g.scale(-1, 1); g.drawImage(pieu, -SW / 2, -SH, SW, SH); g.restore(); });
-    // traverses : deux bandes de bois cloutées qui suivent la pente
     const a = at(t0), b = at(t1);
     for (const hh of [SH * .6, SH * .2]) {
       g.lineCap = 'round';
-      g.strokeStyle = '#5A2E14'; g.lineWidth = 8; g.beginPath(); g.moveTo(a.x, a.y - hh + 1); g.lineTo(b.x, b.y - hh + 1); g.stroke();
-      g.strokeStyle = '#9A5528'; g.lineWidth = 6; g.beginPath(); g.moveTo(a.x, a.y - hh); g.lineTo(b.x, b.y - hh); g.stroke();
-      g.strokeStyle = 'rgba(214,140,80,.8)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(a.x, a.y - hh - 2); g.lineTo(b.x, b.y - hh - 2); g.stroke();
-      for (let i = 0; i <= n; i++) { const p = at(t0 + (t1 - t0) * i / n); g.fillStyle = '#E8B33A'; g.beginPath(); g.arc(p.x, p.y - hh, 1.9, 0, 7); g.fill(); g.fillStyle = 'rgba(255,240,180,.9)'; g.beginPath(); g.arc(p.x - .5, p.y - hh - .6, .7, 0, 7); g.fill(); }
+      g.strokeStyle = '#5A2E14'; g.lineWidth = 7; g.beginPath(); g.moveTo(a.x, a.y - hh + 1); g.lineTo(b.x, b.y - hh + 1); g.stroke();
+      g.strokeStyle = '#9A5528'; g.lineWidth = 5; g.beginPath(); g.moveTo(a.x, a.y - hh); g.lineTo(b.x, b.y - hh); g.stroke();
+      g.strokeStyle = 'rgba(214,140,80,.8)'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(a.x, a.y - hh - 2); g.lineTo(b.x, b.y - hh - 2); g.stroke();
+      for (let i = 0; i <= n; i++) { const p = at(t0 + (t1 - t0) * i / n); g.fillStyle = '#E8B33A'; g.beginPath(); g.arc(p.x, p.y - hh, 1.7, 0, 7); g.fill(); }
     }
   };
-  if (kind === 'mur') pieux(0, 1, face ? 5 : 4);
+  if (kind === 'mur') pieux(0, 1);
   else if (face) {
-    const pf = img('porte-face'); const k = (Math.abs(B.x - A.x) + 18) / 407;
+    const pf = img('porte-face'); const k = (Math.abs(B.x - A.x) + 14) / 407;
     if (kind === 'ferme' && pf) g.drawImage(pf, -pf.width * k / 2, -340 * k + 4, pf.width * k, 340 * k);
-    else { const og = img('porte-ouverte-g'), od = img('porte-ouverte-d'); const xa = Math.min(A.x, B.x) - 9, xb = Math.max(A.x, B.x) + 9;
+    else { const og = img('porte-ouverte-g'), od = img('porte-ouverte-d'); const xa = Math.min(A.x, B.x) - 7, xb = Math.max(A.x, B.x) + 7;
       if (og) g.drawImage(og, xa, -343 * k + 4, 125 * k, 343 * k); if (od) g.drawImage(od, xb - 125 * k, -342 * k + 4, 125 * k, 342 * k); }
   } else {
-    // porte vue en biais : deux poteaux à torche, et les battants planche par planche
-    const po = img('poteau-torche'), ba = img('battants'), k = 141 / 407;
+    const po = img('poteau-torche'), ba = img('battants'), k = 120 / 407;
     const poteau = p => { if (po) g.drawImage(po, p.x - 30 * k, p.y - 340 * k + 4, 60 * k, 340 * k); };
     const [ar, av] = A.y < B.y ? [0, 1] : [1, 0];
     poteau(at(ar));
@@ -553,9 +546,9 @@ function toile(c, kind) {
 function dessinerMur(w) {
   const M = { x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2 };
   let kind = 'mur';
-  if (w.porte) { const amis = [D.h[w.j], ...[...D.vil.values()].filter(v => v.j === w.j)]; kind = amis.some(u => u && Math.hypot(u.x - M.x, u.y - M.y) < 150) ? 'ouverte' : 'ferme'; }
+  if (w.porte) { const amis = [D.h[w.j], ...[...D.vil.values()].filter(v => v.j === w.j), ...[...(D.uni || new Map()).values()].filter(u => u.j === w.j)]; kind = amis.some(u => u && Math.hypot(u.x - M.x, u.y - M.y) < 150) ? 'ouverte' : 'ferme'; }
   if (w.porte && w.ouv !== (kind === 'ouverte')) { if (w.ouv != null && typeof snd === 'function') snd(kind === 'ouverte' ? 'porte-ouvre' : 'porte-ferme', .4, M.x, M.y); w.ouv = kind === 'ouverte'; }
-  const t = toile(w.c, kind);
+  const t = toile(w.b.x - w.a.x, w.b.y - w.a.y, kind);
   ctx.save(); if (w.niv < 1) ctx.globalAlpha = .42;
   ctx.drawImage(t.cv, M.x + t.ox, M.y + t.oy, t.W, t.H); ctx.restore();
   if (w.niv >= 1 && w.pv < (w.porte ? MUR.pvPorte : MUR.pv)) bar(M.x, M.y - SH - 14, 50, w.pv / (w.porte ? MUR.pvPorte : MUR.pv), '#E8B33A');
@@ -563,14 +556,14 @@ function dessinerMur(w) {
 // le tracé en cours : vert (ou rouge s'il est gêné), portes marquées
 export function dessinerTrace() {
   const T = D && D.trace; if (!T) return;
-  const P = portesAuto(T.cotes.length);
+  const L = pansTrace(), P = portesAuto(L.length);
   ctx.save(); ctx.lineCap = 'round';
-  T.cotes.forEach(([q, r, c], i) => {
-    const [a, b] = bouts(q, r, c), ok = coteLibre(D.S, D.carte, D.vous, q, r, c);
+  L.forEach(([a, b], i) => {
+    const ok = panLibre(D.S, D.carte, D.vous, a, b);
     ctx.strokeStyle = ok ? 'rgba(80,220,110,.9)' : 'rgba(235,70,60,.95)'; ctx.lineWidth = 12; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-    if (P.includes(i)) { ctx.fillStyle = '#FFE2A8'; ctx.strokeStyle = '#231A36'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc((a.x + b.x) / 2, (a.y + b.y) / 2, 13, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#231A36'; ctx.font = 'bold 15px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('P', (a.x + b.x) / 2, (a.y + b.y) / 2 + 5); }
+    if (P.includes(i)) { const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; ctx.fillStyle = '#FFE2A8'; ctx.strokeStyle = '#231A36'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(mx, my, 13, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#231A36'; ctx.font = 'bold 15px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('P', mx, my + 5); }
   });
-  for (const p of T.pts) { ctx.fillStyle = '#F7EFDF'; ctx.beginPath(); ctx.arc(p.x, p.y, 7, 0, 7); ctx.fill(); }
+  for (const p of T.pts) { ctx.fillStyle = '#F7EFDF'; ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, 7); ctx.fill(); }
   ctx.restore();
 }
 
@@ -581,8 +574,8 @@ function dessinerUnite(u) {
   shadow(u.x, u.y, 36);
   if (u.j >= 0) { ctx.save(); ctx.globalAlpha = .5; ctx.strokeStyle = HEROS[p.heros].couleur; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(u.x, u.y + 2, 20, 8, 0, 0, 7); ctx.stroke(); ctx.restore(); }
   const fr = u.etat === 1 ? [1, 2, 3, 4, 5, 6][Math.floor(u.animT * 12) % 6] : 0, lunge = u.etat === 2 ? Math.max(0, Math.sin(u.animT * 9)) * 6 : 0;
-  drawCell(sh, u.dir || 0, fr, u.x, u.y - lunge, u.type === 'pillard' ? .9 : .84);
-  if (u.pv < 100) bar(u.x, u.y - 92, 40, u.pv / 100, u.j === D.vous ? '#7BC86C' : '#E8573E');
+  drawCell(sh, u.dir || 0, fr, u.x, u.y - lunge, u.type === 'pillard' ? .77 : .71);
+  if (u.pv < 100) bar(u.x, u.y - 80, 40, u.pv / 100, u.j === D.vous ? '#7BC86C' : '#E8573E');
 }
 export function dessinerFleches() {
   if (!D || !D.fleches) return;
@@ -622,7 +615,7 @@ export function niveauDonjon(j) { const d = D.S && donjonDe(D.S, j); return d ? 
 
 // grille d'hexagones pendant le placement (au sol, sous le décor)
 export function dessinerGrille(vx0, vy0, vx1, vy1) {
-  const P = D.place || (D.trace && { type: 'maison', rot: 0, q: null, r: null }); if (!P || !D.S) return;
+  const P = D.place; if (!P || !D.S) return;
   const me = D.h[D.vous]; const ctr = P.q != null ? hexVersMonde(P.q, P.r) : me ? { x: me.x, y: me.y } : { x: cam.x, y: cam.y };
   const h0 = mondeVersHex(ctr.x, ctr.y), R = 7;
   const cle = [h0.q, h0.r, P.type, P.q, P.r, P.rot, D.S.bat.length, Math.floor(D.tt * 2)].join(',');
@@ -649,7 +642,7 @@ export function dessinerGrille(vx0, vy0, vx1, vy1) {
 export function dessinerFantome() {
   const P = D.place; if (!P || P.q == null) return;
   const b = { type: P.type, q: P.q, r: P.r, rot: P.rot, niv: 1 }, c = centreBat(b), B = BAT[P.type];
-  ctx.save(); ctx.globalAlpha = .6; drawStatic(B.img[0], c.x, c.y + (B.socle ? 80 : 30), B.w[0], B.socle ? { foot: .985 } : {}); ctx.restore();
+  ctx.save(); ctx.globalAlpha = .6; drawStatic(B.img[0], c.x, c.y + (B.socle ? 100 : 30), B.w[0], B.socle ? { foot: .985 } : {}); ctx.restore();
 }
 
 // la nuit : obscurité bleutée, éclairée autour du héros, des feux et des maisons

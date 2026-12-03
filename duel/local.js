@@ -1,7 +1,7 @@
 // Ex Ruinis — duel hors ligne contre un bot : la « salle » tourne dans la page, sans serveur.
 // Mêmes messages que le serveur Cloudflare, pour tester tout le duel sans connexion.
 import { genCarte, pasHeros, heroDepart, reglagesPropres, HEROS, ORDRE_HEROS, VERSION } from './monde.js';
-import { initEco, pasEco, commande, grilleAvecBat, vilCompact, ecoCompact, STOCK, BAT, CONSTRUCTIBLES, coutPour, peutPayer, placementOk, mondeVersHex, hexVersMonde, centreBat, donjonDe, capacite, population, repousseMurs, coteLibre, DIRS, MUR } from './regles.js';
+import { initEco, pasEco, commande, grilleAvecBat, vilCompact, ecoCompact, STOCK, BAT, CONSTRUCTIBLES, coutPour, peutPayer, placementOk, mondeVersHex, hexVersMonde, centreBat, donjonDe, capacite, population, repousseMurs, panLibre, DIRS, MUR, SEG } from './regles.js';
 import { initCombat, pasCombat, commandeCombat, uniCompact } from './combat.js';
 
 const NOMS_BOT = { prince: 'Prince Aldric', chasseresse: 'Dame Ysolde', chevalier: 'Sire Gauvain', duchesse: 'Duchesse Mahaut' };
@@ -98,7 +98,7 @@ class SalleLocale {
     else if (arm.length >= 6 + Math.floor(S.t / 600)) commandeCombat(S, this.carte, j, h, { t: 'drapeau', x: adv.x, y: adv.y + 60 });
     else if (arm.length <= 2 && J.drapeau) commandeCombat(S, this.carte, j, h, { t: 'drapeau', rappel: true });
     if (a('tour').length === 0 && n >= 4 && peutPayer(res, coutPour('tour', 0, h))) { const c = centreBat(dj), e = this.carte.camps[0]; essai('tour', { x: c.x + (e.x - c.x) * .18, y: c.y + (e.y - c.y) * .18 }); return; }
-    if (!(S.murs || []).some(w => w.j === j) && res.bois > 190 && dj.niv >= 1 && a('maison').length >= 2) { const L = this.anneau(); if (L.length) commande(S, this.carte, j, h, { t: 'mur', cotes: L }); return; }
+    if (!(S.murs || []).some(w => w.j === j) && res.bois > 190 && dj.niv >= 1 && a('maison').length >= 2) { for (const pts of this.anneau()) commande(S, this.carte, j, h, { t: 'mur', pts }); return; }
     const tr = a('tour').find(b => b.niv >= 1 && b.niv < dj.niv && b.ch == null && peutPayer(res, coutPour('tour', b.niv, h)));
     if (tr && res.bois > 80) { commande(S, this.carte, j, h, { t: 'amel', id: tr.id }); return; }
     const cd = dj.ch == null && dj.niv < 3 && coutPour('donjon', dj.niv, h), epargne = cd && res.bois >= cd.bois * .7 && res.pierre >= cd.pierre * .7 ? cd.or : 0;
@@ -111,19 +111,22 @@ class SalleLocale {
     if (a('maison').length < 6 && peutPayer(res, coutPour('maison', 0, h)) && res.bois > 60) essai('maison', centreBat(dj));
   }
 
-  // une palissade autour du donjon : les côtés extérieurs de l'anneau d'hexagones à 3 pas, dans l'ordre du tour
+  // une palissade autour du donjon : une ellipse découpée en pans, en morceaux continus (les arbres font des trous)
   anneau() {
-    const S = this.s, dj = donjonDe(S, 1), R = 3, c0 = hexVersMonde(dj.q, dj.r), L = [];
-    const dist = (dq, dr) => (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2;
-    for (let dq = -R; dq <= R; dq++) for (let dr = -R; dr <= R; dr++) {
-      if (dist(dq, dr) !== R) continue;
-      const q = dj.q + dq, r = dj.r + dr;
-      for (let c = 0; c < 6; c++) if (dist(dq + DIRS[c][0], dr + DIRS[c][1]) > R && coteLibre(S, this.carte, 1, q, r, c)) {
-        const k = [hexVersMonde(q, r), hexVersMonde(q + DIRS[c][0], r + DIRS[c][1])], m = { x: (k[0].x + k[1].x) / 2, y: (k[0].y + k[1].y) / 2 };
-        L.push({ q, r, c, a: Math.atan2((m.y - c0.y) / .62, m.x - c0.x) });
-      }
+    const S = this.s, c0 = centreBat(donjonDe(S, 1)), rx = 640, ry = 640 * .62, pts = [];
+    // points également espacés le long de l'ellipse (pans tous de la même longueur)
+    const fin = []; for (let k = 0; k <= 720; k++) { const t = k / 720 * Math.PI * 2; fin.push({ x: c0.x + Math.cos(t) * rx, y: c0.y + Math.sin(t) * ry }); }
+    let per = 0; for (let k = 1; k < fin.length; k++) per += Math.hypot(fin[k].x - fin[k - 1].x, fin[k].y - fin[k - 1].y);
+    const n = Math.round(per / SEG), pas = per / n; let acc = 0, cible = 0; pts.push(fin[0]);
+    for (let k = 1; k < fin.length && pts.length < n; k++) { acc += Math.hypot(fin[k].x - fin[k - 1].x, fin[k].y - fin[k - 1].y); if (acc >= (pts.length) * pas) pts.push(fin[k]); }
+    pts.push(pts[0]);
+    const morceaux = []; let cur = [];
+    for (let i = 0; i + 1 < pts.length; i++) {
+      if (panLibre(S, this.carte, 1, pts[i], pts[i + 1])) { if (!cur.length) cur.push(pts[i]); cur.push(pts[i + 1]); }
+      else { if (cur.length > 1) morceaux.push(cur); cur = []; }
     }
-    return L.sort((x, y) => x.a - y.a).slice(0, MUR.max).map(x => [x.q, x.r, x.c]);
+    if (cur.length > 1) morceaux.push(cur);
+    return morceaux.map(m => m.map(p => [Math.round(p.x), Math.round(p.y)]));
   }
 
   proche(L, stock) {
