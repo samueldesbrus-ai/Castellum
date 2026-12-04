@@ -47,6 +47,7 @@ Ses 4 réponses avant de dormir :
 | 23 | Catapultes impossibles quand l'armée est pleine | simulation | **Tranché** : les engins de siège ont leur propre limite (3), hors armée. |
 | 24 | Villageois et soldats coincés (forêts, portes, bâtiments en deux hexagones) | testeurs + simulation | **Corrigé** : ils se faufilent entre les troncs, visent le milieu des portes, ne restent plus collés à un détour, et un soldat au contact frappe même à travers un obstacle. Un soldat ne reste plus inactif à côté d'un ennemi placé juste au-dessus de lui. |
 | 25 | Duel caché derrière `?duel` | relecture | Le bouton **Duel à deux** est visible sur l'accueil, avec « S'entraîner contre un bot ». |
+| 27 | Images du pack pas encore placées | Samuel | **Fait** : forge en ruine au hameau, relevée quand Brun est libre ; puits au chapitre 2 ; champs de blé au pied des maisons de niveau 2 et 3 (solo et duel) ; chantier en terre battue ; ruine de pierre aux brèches du fort. Laissées de côté : pièces de palissade et tuiles d'eau (doublons de ce qui marche). |
 | 26 | Ancienne campagne | Samuel | Bouton discret « Ancienne campagne » sur l'accueil, sa sauvegarde est intacte. |
 
 ## Campagne solo (nouvelle, sur le moteur du duel) — état au 4 décembre

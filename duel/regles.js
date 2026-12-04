@@ -79,6 +79,9 @@ export const BAT = {
 // bâtiments de la campagne (non constructibles) : cages des prisonniers, avant-poste du baron
 BAT.cage = { nom: 'Cage', forme: [[0, 0]], pv: [160], vue: 300, img: ['bat/cage-bois'], w: [250], socle: true, niveaux: [{}], texte: 'Un prisonnier du baron. Brise la cage pour le libérer.' };
 BAT.avantposte = { nom: 'Avant-poste du baron', forme: [[0, 0]], pv: [700], vue: 900, img: ['bat/avant-poste-bois'], w: [330], socle: true, niveaux: [{}], texte: 'La tour de guet du baron Corvin. Abats-la pour ouvrir la route de son fort.' };
+// décor de la campagne : la forge (en ruine, puis relevée quand Brun est libre) et le puits du hameau
+BAT.forge = { nom: 'Forge', forme: [[0, 0]], pv: [900, 900], vue: 300, img: ['bat/forge-ruine', 'bat/forge'], w: [312, 312], socle: true, decor: true, niveaux: [{}, {}], texte: 'La vieille forge du hameau. Seul un forgeron pourrait la rallumer.', texte2: 'Brun y forge les armures de tes soldats : ils ont un cinquième de vie en plus.' };
+BAT.puits = { nom: 'Puits', forme: [[0, 0]], pv: [900], vue: 300, img: ['bat/puits'], w: [300], socle: true, decor: true, niveaux: [{}], texte: 'Le puits du hameau : là où l\'on vient puiser l\'eau et les nouvelles.' };
 BAT.tente = { nom: 'Tente', forme: [[0, 0]], pv: [260], vue: 400, img: ['bat/tente-corvin'], w: [300], socle: true, niveaux: [{ loge: 0 }], texte: 'Un campement ennemi.' };
 export const CONSTRUCTIBLES = ['maison', 'atelier', 'carriere', 'tour', 'caserne', 'moulin', 'scierie', 'siege', 'lanterne'];
 // le moulin au bord de l'eau devient un moulin à eau

@@ -101,6 +101,8 @@ function evt2(m) {
   if (m.t2 === 'errant') { toast('Un errant te rejoint : il travaillera pour toi', 2.6); snd2('recrue', .8); if (!D.errantVu) { D.errantVu = 1; setTimeout(() => toast('Touche « Villageois » pour répartir le travail', 3), 2800); } }
   if (m.t2 === 'releve') { snd2('construit', 1); if (window.DUEL && DUEL.secousse) DUEL.secousse(8); }
   if (m.t2 === 'pont') { toast('Le pont est relevé : la route du nord est ouverte', 3); snd2('construit', .9); }
+  if (m.t2 === 'forge') toast('🔨 La forge du hameau se rallume : Brun s\'y met à l\'ouvrage', 3);
+  if (m.t2 === 'puits') toast('Les villageois creusent un puits au cœur du hameau', 2.6);
   if (m.t2 === 'repli') toast('☀️ L\'aube : les assaillants se replient', 2.6);
   if (m.t2 === 'alerte') { toast(m.ch >= 8 ? '🌙 Cette nuit, les Écorcheurs viendront. Rentre au hameau !' : m.ch <= 3 ? '🌙 Cette nuit, des pillards rôdent. Garde ton hameau !' : '🌙 Cette nuit, les hommes du baron attaquent. Prépare la défense !', 4); snd2('cloche', .6); }
   if (m.t2 === 'vague') {

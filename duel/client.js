@@ -3,7 +3,7 @@
 import { HEROS, ORDRE_HEROS, TAILLES, VERSION, genCarte, grilleCollisions, pasHeros, codeValide, nouveauCode } from './monde.js';
 import { BAT, capHeros } from './regles.js';
 import { socketLocal } from './local.js';
-import { montrerCarte, initRoyaume, montrerUI, recevoirInit, recevoirEco, recevoirEtat, recevoirEvt, recevoirChat, avancer, listeDessin, dessinerGrille, dessinerFantome, dessinerTrace, dessinerFleches, dessinerNuit, sourcesVue, nuitForce, miniCarte, niveauDonjon, traceActif } from './royaume.js';
+import { montrerCarte, initRoyaume, montrerUI, recevoirInit, recevoirEco, recevoirEtat, recevoirEvt, recevoirChat, avancer, listeDessin, dessinerChamps, dessinerGrille, dessinerFantome, dessinerTrace, dessinerFleches, dessinerNuit, sourcesVue, nuitForce, miniCarte, niveauDonjon, traceActif } from './royaume.js';
 import { repousseMurs, donjonDe, centreBat } from './regles.js';
 import { socketCampagne, infoCampagne, aubeDispo, effaceCampagne } from './campagne.js';
 import { initRecit, recevoirCampagne, borne, dessinerLimite, avancerCampagne, dessinCampagne, imageDonjon, positionDonjon, pontCasse, feuAllume, pause as pauseCampagne, brancherUI, fermerTout, nomChapitre, texteObjectif, panneauObjectifs } from './recit.js';
@@ -558,6 +558,7 @@ function dessiner() {
   const vis = (x, y) => x > vx0 - 200 && x < vx1 + 200 && y > vy0 && y < vy1 + 100;
   for (const o of D.carte.sol || []) if (!o.haut && o.x + o.w > vx0 && o.x - o.w < vx1 && o.y + o.w > vy0 && o.y - o.w < vy1) drawStatic('sol/' + o.k, o.x, o.y, o.w, { foot: .5, a: .92 });
   if (D.carte.riviere) dessinerRiviere(D.carte.riviere, vx0, vy0, vx1, vy1);
+  dessinerChamps(vx0, vy0, vx1, vy1);
   dessinerGrille(vx0, vy0, vx1, vy1);
   const L = [];
   listeDessin(L, vis, voit);

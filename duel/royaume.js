@@ -87,7 +87,7 @@ function mesRes() { return (D.S && D.S.res[D.vous]) || { bois: 0, pierre: 0, or:
 const charge = n => { if (IMG[n]) return; const i = new Image(); i.onload = () => { IMG[n] = i; toiles.clear(); }; i.src = 'a/' + n + '.webp'; IMG[n] = { width: 0 }; };
 ['duel/pieu', 'duel/porte-face', 'duel/poteau-torche', 'duel/battants', 'duel/porte-ouverte-g', 'duel/porte-ouverte-d', 'prince2', 'prince3'].forEach(charge);
 ['maison', 'atelier', 'carriere', 'donjon', 'tour', 'caserne'].forEach(t => [1, 2, 3].forEach(n => charge('bat/' + t + '-' + n)));
-['moulin-vent', 'moulin-eau', 'scierie', 'atelier-siege', 'lanterne', 'catapulte', 'ch-fondation', 'ch-echafaudage', 'ch-avance', 'ch-brule', 'ch-ruine-pierre', 'camp-tente', 'camp-chaudron', 'camp-butin'].forEach(n => charge('bat/' + n));
+['moulin-vent', 'moulin-eau', 'scierie', 'atelier-siege', 'lanterne', 'catapulte', 'ch-terre', 'ch-fondation', 'ch-echafaudage', 'forge', 'forge-ruine', 'puits', 'champ-ble', 'r-pierre-ruine', 'ch-avance', 'ch-brule', 'ch-ruine-pierre', 'camp-tente', 'camp-chaudron', 'camp-butin'].forEach(n => charge('bat/' + n));
 ['herbe-seche', 'touffe', 'fleurs', 'coquelicots', 'dalles', 'mare', 'roseaux', 'chemin'].forEach(n => charge('sol/' + n));
 ['bleu', 'vert', 'rouge', 'violet'].forEach(t => { for (const u of ['archer', 'lancier', 'cavalier']) SHEETS['duel/troupe-' + u + '-' + t] = 7; SHEETS['duel/troupe-archer-att-' + t] = 4; SHEETS['duel/troupe-lancier-att-' + t] = 4; });
 ['gourdin', 'archer', 'chef'].forEach(k => { SHEETS['duel/pillard-' + k + '-a'] = 7; SHEETS['duel/pillard-' + k + '-att'] = 3; });
@@ -218,7 +218,12 @@ export function recevoirEvt(m) {
   if (m.t === 'herosTombe') { toast(mien ? 'Ton héros est tombé ! Il se relève au donjon dans 10 s' : 'Le héros adverse est tombé !', 2.6); snd2('mort', .6); }
   if (m.t === 'herosRevient' && mien) toast('Ton héros se relève', 1.6);
   if (m.t === 'batTombe') { toast(mien ? 'Un de tes bâtiments est détruit !' : 'Bâtiment ennemi détruit !', 2); if (m.x != null) { (D.ruines || (D.ruines = [])).push({ x: m.x, y: m.y, t: 0 }); secousse(mien ? 10 : 6); } snd2('palissade', .7, m.x, m.y); }
-  if (m.t === 'murTombe') { snd2('palissade', .5, m.x, m.y); if (mien) toast('Une brèche dans ta palissade !', 2); }
+  if (m.t === 'murTombe') {
+    snd2('palissade', .5, m.x, m.y); if (mien) toast('Une brèche dans ta palissade !', 2);
+    const w = D.S && (D.S.murs || []).find(x => Math.hypot((x.a.x + x.b.x) / 2 - m.x, (x.a.y + x.b.y) / 2 - m.y) < 4);
+    if (w && w.pierre) (D.breches || (D.breches = [])).push({ x: m.x, y: m.y, flip: (w.b.y - w.a.y) * (w.b.x - w.a.x) > 0 });
+    if (m.x != null) { eclats(m.x, m.y, w && w.pierre ? 'pierre' : 'bois'); secousse(w && w.pierre ? 6 : 3); }
+  }
   if (m.t === 'raid' && mien) { toast('Des pillards approchent de ton royaume !', 3); snd2('cor-ennemi', .7); setTimeout(() => carte('raid'), 1500); }
   if (m.t === 'butin' && mien) snd2('piece', .4, m.x, m.y);
   if (m.t === 'coffre' && D.S) { (D.S.coffres || (D.S.coffres = []))[m.i] = m.j + 1; if (mien) { toast('Coffre trouvé : +' + m.n + ' or', 2.2); if (typeof snd === 'function') snd('bourse', .7); } }
@@ -403,6 +408,7 @@ function menuBatiment(id) {
     ouvrirPanel(h, 'bat'); const x = document.getElementById('rrel'); if (x) x.onclick = () => { envoyer({ t: 'amel', id: b.id }); toast('Reste près de la ruine : tu la rebâtis', 2.6); };
     return;
   }
+  if (B.decor) { ouvrirPanel(`<h3>${b.type === 'forge' && b.niv < 2 ? 'Forge en ruine' : B.nom}</h3><p>${b.niv >= 2 && B.texte2 ? B.texte2 : B.texte}</p>`, 'bat'); return; }
   let h = `<h3>${nomBat(b)}${b.niv ? ' · niveau ' + b.niv : ''}</h3><p>${B.texte}</p>`;
   if (!mien && D.mode === 'campagne') { h += `<p>${b.type === 'cage' ? 'Mène ton armée jusqu\'ici : touche 🚩 puis la cage.' : 'Touche 🚩 puis ce bâtiment : ton armée l\'attaque.'}</p>`; ouvrirPanel(h, 'bat'); return; }
   if (!mien) { h += `<p>Appartient à ${D.joueurs[b.j] ? D.joueurs[b.j].nom : 'l\'adversaire'}.</p>`; ouvrirPanel(h, 'bat'); return; }
@@ -620,7 +626,7 @@ function dessinerBat(b, col) {
     if (b.niv && nuitForce() > .2) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .35 * nuitForce(); const g = ctx.createRadialGradient(c.x + 18, c.y - 150, 0, c.x + 18, c.y - 150, 70); g.addColorStop(0, '#FFD27A'); g.addColorStop(1, 'rgba(255,180,80,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c.x + 18, c.y - 150, 70, 0, 7); ctx.fill(); ctx.restore(); }
     return;
   }
-  ctx.save(); ctx.globalAlpha = .3; ctx.fillStyle = col;
+  ctx.save(); ctx.globalAlpha = B.decor ? 0 : .3; ctx.fillStyle = col;
   for (const [q, r] of cases(b.type, b.q, b.r, b.rot)) { const k = coinsHex(q, r); ctx.beginPath(); k.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.fill(); }
   ctx.restore();
   // un de mes chantiers : la zone où mon héros peut le bâtir lui-même (comme dans Kingshot)
@@ -628,7 +634,7 @@ function dessinerBat(b, col) {
   if (b.type === 'donjon') return; // le donjon est dessiné avec le camp
   if (!B.socle && b.niv > 0) shadow(c.x, c.y, w * .7);
   // un chantier qui monte : fondations, échafaudage, puis presque fini
-  if (b.niv === 0) { const p = b.chT ? 1 - b.ch / b.chT : 0, im = p < .34 ? 'bat/ch-fondation' : p < .67 ? 'bat/ch-echafaudage' : 'bat/ch-avance'; const ww = B.forme.length > 1 ? 330 : B.forme.length > 2 ? 380 : 300; drawStatic(IMG[im] && IMG[im].width ? im : 'chantier', c.x, c.y + 100, ww, { foot: .985 }); }
+  if (b.niv === 0) { const p = b.chT ? 1 - b.ch / b.chT : 0, im = p < .12 ? 'bat/ch-terre' : p < .34 ? 'bat/ch-fondation' : p < .67 ? 'bat/ch-echafaudage' : 'bat/ch-avance'; const ww = B.forme.length > 1 ? 330 : B.forme.length > 2 ? 380 : 300; drawStatic(IMG[im] && IMG[im].width ? im : 'chantier', c.x, c.y + 100, ww, { foot: .985 }); }
   else if (B.socle) { const n = imgBat(b, D.carte); if (!IMG[n]) charge(n); drawStatic(n, c.x, c.y + 100, w, { foot: .985 }); }
   else drawStatic(B.img[lvl], c.x, c.y + 30, w);
   if (b.ch != null && b.niv > 0) drawStatic('chantier', c.x + w * .28, c.y + 30, 110);
@@ -641,7 +647,7 @@ function dessinerBat(b, col) {
     if (IMG[sh] && IMG[sh].width) for (let k = 0; k < (b.arch || 1); k++) drawCell(sh, 0, 0, c.x + (k ? 22 : (b.arch > 1 ? -18 : 0)), top, .5 * .85 / .74 * .74);
     else charge(sh);
   }
-  if (b.niv > 0) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(c.x - w * .35, c.y - 40); ctx.lineTo(c.x - w * .35, c.y - 84); ctx.lineTo(c.x - w * .35 + 30, c.y - 74); ctx.lineTo(c.x - w * .35, c.y - 64); ctx.fill(); }
+  if (b.niv > 0 && !B.decor) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(c.x - w * .35, c.y - 40); ctx.lineTo(c.x - w * .35, c.y - 84); ctx.lineTo(c.x - w * .35 + 30, c.y - 74); ctx.lineTo(c.x - w * .35, c.y - 64); ctx.fill(); }
 }
 
 // ---------------------------------------------------------------- remparts
@@ -781,6 +787,7 @@ export function listeDessin(L, vis, voit) {
   if (!D.S) return;
   if (D.uni) for (const u of D.uni.values()) { if (!vis(u.x, u.y)) continue; if (u.j !== D.vous && !voit(u.x, u.y)) continue; L.push([u.y, () => dessinerUnite(u)]); }
   for (const m of D.morts || []) if (vis(m.x, m.y) && (m.j === D.vous || voit(m.x, m.y))) L.push([m.y, () => dessinerUnite(m, m.t / .8)]);
+  for (const r of D.breches || []) if (vis(r.x, r.y)) L.push([r.y + 1, () => drawStatic('bat/r-pierre-ruine', r.x, r.y + 14, 130, { foot: .9, flip: r.flip })]);
   for (const r of D.ruines || []) if (vis(r.x, r.y)) L.push([r.y - 1, () => drawStatic('bat/ch-brule', r.x, r.y + 100, 300, { foot: .985, a: Math.min(1, (25 - r.t) / 4) })]);
   // les camps de pillards près des filons (tente, chaudron, butin) tant qu'ils sont gardés
   (D.carte.filons || []).forEach((f, i) => { if (!D.S.camps || !D.S.camps[i] || !vis(f.x, f.y) || !voit(f.x, f.y)) return; L.push([f.y - 120, () => { drawStatic('bat/camp-tente', f.x - 160, f.y - 30, 200, { foot: .9 }); }]); L.push([f.y + 150, () => { drawStatic('bat/camp-chaudron', f.x + 150, f.y + 140, 170, { foot: .9 }); drawStatic('bat/camp-butin', f.x - 10, f.y + 200, 150, { foot: .9 }); }]); });
@@ -805,6 +812,23 @@ export function listeDessin(L, vis, voit) {
 }
 
 export function niveauDonjon(j) { const d = D.S && donjonDe(D.S, j); return d ? d.niv : 1; }
+
+// des champs de blé au pied des maisons qui grandissent (niveau 2 : un champ, niveau 3 : deux), posés au sol
+export function dessinerChamps(vx0, vy0, vx1, vy1) {
+  if (!D.S) return;
+  const pris = new Set(); for (const b of D.S.bat) for (const [q, r] of cases(b.type, b.q, b.r, b.rot || 0)) pris.add(q + ',' + r);
+  for (const b of D.S.bat) {
+    if (b.type !== 'maison' || b.niv < 2 || !voitBat(b)) continue;
+    let n = b.niv - 1;
+    for (let k = 0; k < 6 && n > 0; k++) {
+      const d = DIRS[(b.id + k * 2 + (k > 2 ? 1 : 0)) % 6], q = b.q + d[0], r = b.r + d[1]; if (pris.has(q + ',' + r)) continue;
+      const c = hexVersMonde(q, r); if (D.arbres.some(t => t.wood > 0 && Math.hypot(t.x - c.x, t.y - c.y) < 140)) continue;
+      pris.add(q + ',' + r); n--;
+      if (c.x < vx0 - 200 || c.x > vx1 + 200 || c.y < vy0 - 100 || c.y > vy1 + 200) continue;
+      drawStatic('bat/champ-ble', c.x, c.y + 90, 280, { foot: .985 });
+    }
+  }
+}
 
 // grille d'hexagones pendant le placement (au sol, sous le décor)
 export function dessinerGrille(vx0, vy0, vx1, vy1) {

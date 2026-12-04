@@ -97,7 +97,7 @@ function ennemis(S, j) {
   S.joueurs.forEach((J, i) => { if (i !== j && !J.mort && !J.absent) L.push({ hero: i, x: J.x, y: J.y }); });
   return L;
 }
-function batiments(S, j) { return S.bat.filter(b => b.j !== j && b.j >= 0 && (b.niv > 0 || b.ch != null) && !(S.mode === 'campagne' && j === -1 && b.j === 1)); }
+function batiments(S, j) { return S.bat.filter(b => b.j !== j && b.j >= 0 && !BAT[b.type].decor && (b.niv > 0 || b.ch != null) && !(S.mode === 'campagne' && j === -1 && b.j === 1)); }
 function plusProche(p, L, R) { let best = null, bd = R; for (const o of L) { const d = d2(p, o); if (d < bd) { bd = d; best = o; } } return best; }
 function frappe(S, cible, deg, j, evts, type) {
   if (type && cible.type && BONUS[type] && BONUS[type][cible.type]) deg *= BONUS[type][cible.type];

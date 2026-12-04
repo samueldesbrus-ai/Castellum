@@ -3,7 +3,7 @@
 // au-delà du fleuve. Un « metteur en scène » déroule les chapitres, les objectifs, les nuits d'attaque.
 // La salle tourne dans la page, comme le duel contre un bot ; elle se sauvegarde dans le navigateur.
 import { genCarte, heroDepart, VERSION, distRiviere } from './monde.js';
-import { initEco, grilleAvecBat, vilCompact, ecoCompact, STOCK, BAT, centreBat, donjonDe, mondeVersHex, hexVersMonde, indexMurs, population, CYCLE, JOUR, assurePortes, SEG, MUR, cases } from './regles.js';
+import { placementOk, initEco, grilleAvecBat, vilCompact, ecoCompact, STOCK, BAT, centreBat, donjonDe, mondeVersHex, hexVersMonde, indexMurs, population, CYCLE, JOUR, assurePortes, SEG, MUR, cases } from './regles.js';
 import { initCombat, uniCompact, nouvelle, UNITES } from './combat.js';
 import { pasPartie, commandeJoueur, COMMANDES } from './partie.js';
 
@@ -112,7 +112,10 @@ export class SalleCampagne {
     const { carte, reglages } = carteCampagne(this.graine);
     this.carte = carte;
     if (!sv) this.nouvelle(reglages);
-    const S = this.s; S.eau = carte.eau; S.murGrid = null; indexMurs(S); if (!S.ponts) S.ponts = carte.riviere ? carte.riviere.ponts.map(b => ({ x: b.x, y: b.y, larg: carte.riviere.larg })) : [];
+    const S = this.s;
+    if (!S.bat.some(b => b.type === 'forge')) this.poseDecor('forge', -1, S.forge ? 2 : 1);
+    if (S.ch >= 2 && !S.bat.some(b => b.type === 'puits')) this.poseDecor('puits', 1, 1);
+    S.eau = carte.eau; S.murGrid = null; indexMurs(S); if (!S.ponts) S.ponts = carte.riviere ? carte.riviere.ponts.map(b => ({ x: b.x, y: b.y, larg: carte.riviere.larg })) : [];
     if (S.pontsCasses) S.eauPonts = this.segmentsPonts();
     this.grille = grilleAvecBat(S, carte);
     this.envoi({ t: 'init', v: VERSION, mode: 'campagne', code: 'SOLO', graine: this.graine, reglages: S.reglages, vous: 0, phase: 'jeu', tt: S.t, joueurs: this.liste(), etat: this.etat(), v: vilCompact(S), eco: ecoCompact(S), n: this.noeudsChanges(), camp: this.campInfo() });
@@ -174,6 +177,15 @@ export class SalleCampagne {
       const g = qui === 'elia' ? ['pillard', 'pillard', 'pillardArcher'] : qui === 'brun' ? ['sergent', 'sergent', 'arbaletrier'] : ['sergent', 'sergent', 'capitaine', 'arbaletrier', 'arbaletrier'];
       g.forEach((t, k) => { const a = k / g.length * Math.PI * 2 + .4, x = p.x + Math.cos(a) * 260, y = p.y + 40 + Math.sin(a) * 200; if (t.startsWith('pillard')) S.unites.push(nouvelle(S, -1, t, x, y, { garde: { x, y, f: -1 } })); else garde(t, x, y); });
     }
+  }
+
+  // un bâtiment de décor sur un hexagone libre près du donjon (côté ouest : -1, est : 1)
+  poseDecor(type, cote, niv) {
+    const S = this.s, carte = this.carte, d = donjonDe(S, 0), c = centreBat(d), L = [];
+    for (let dq = -4; dq <= 4; dq++) for (let dr = -4; dr <= 4; dr++) { const q = d.q + dq, r = d.r + dr, p = hexVersMonde(q, r), dist = Math.hypot(p.x - c.x, (p.y - c.y) / .62); if (dist < 420 || dist > 900) continue; L.push({ q, r, s: dist + (p.x - c.x) * -cote * .8 + Math.abs(p.y - c.y) * .5 }); }
+    L.sort((a, b) => a.s - b.s);
+    for (const h of L) if (placementOk(S, carte, 0, type, h.q, h.r, 0).every(Boolean)) { S.bat.push({ id: S.nid++, type, j: 0, q: h.q, r: h.r, rot: 0, niv, pv: BAT[type].pv[niv - 1] }); return true; }
+    return false;
   }
 
   segmentsPonts() {
@@ -326,7 +338,7 @@ export class SalleCampagne {
   libere(qui) {
     const S = this.s, p = LIEUX.cages[qui]; S.st.libres.push(qui);
     S.unites.push(nouvelle(S, 0, qui, p.x, p.y + 60));
-    if (qui === 'brun') S.forge = true;
+    if (qui === 'brun') { S.forge = true; const f = S.bat.find(b => b.type === 'forge'); if (f) f.niv = 2; this.envoi({ t: 'evt', t2: 'forge' }); }
     if (qui === 'aldric') S.bonusArmee = 6;
     const R = { elia: ['carte-chasseresse', 'Elia est libre', 'La chasseresse ramasse son arc. « Je te dois la vie, prince. Tant que le baron vivra, mes flèches sont à toi. » Elia suit désormais ton armée.'], brun: ['carte-forgeron', 'Brun est libre', '« Des armures, tu dis ? J\'en forgerai pour chacun de tes hommes. » Tes soldats ont désormais un cinquième de vie en plus.'], aldric: ['carte-vieux-capitaine', 'Aldric est libre', '« Ton père serait fier. » Le vieux capitaine rallie des vétérans : ton armée peut compter 6 soldats de plus.'] };
     this.recit(...R[qui]); this.envoieEco();
@@ -354,6 +366,7 @@ export class SalleCampagne {
 
   chapitreSuivant() {
     const S = this.s; S.ch++;
+    if (S.ch === 2 && !S.bat.some(b => b.type === 'puits') && this.poseDecor('puits', 1, 1)) { this.grille = grilleAvecBat(S, this.carte); this.envoi({ t: 'evt', t2: 'puits' }); }
     this.histoire(true); this.envoieEco(); this.sauve();
   }
 
