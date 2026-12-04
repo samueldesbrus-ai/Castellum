@@ -20,7 +20,8 @@ css.textContent = `
 @media (max-width:420px){#rbar{gap:7px;width:max-content;max-width:98vw}#rbar .btn{font-size:16px;padding:9px 12px}#rbar .btn.ico{padding:3px 6px}#rbar .btn.ico img{width:34px;height:34px}}
 #rbar .btn.sec{background:#45386A;color:#F7EFDF}
 .rpanel{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 76px);width:min(520px,94vw);max-height:58vh;overflow-y:auto;background:rgba(35,26,54,.95);border-radius:20px;padding:14px 16px;z-index:7;color:#F7EFDF;box-shadow:0 10px 30px rgba(0,0,0,.5)}
-.rpanel h3{margin:0 0 6px;font-size:20px;color:#FFE2A8}
+.rpanel h3{margin:0 0 6px;font-size:20px;color:#FFE2A8;padding-right:44px}
+.rpanel .rx{position:sticky;float:right;top:0;margin:-4px -6px 0 8px;width:40px;height:40px;border-radius:50%;border:0;background:#45386A;color:#F7EFDF;font-size:20px;font-weight:700;cursor:pointer;z-index:2}
 .rpanel p{margin:4px 0;font-size:14px;color:#D9CCE8}
 .rpanel .bl{display:flex;align-items:center;gap:10px;padding:8px;border-radius:14px;background:#2E2448;margin:6px 0;cursor:pointer;border:2px solid transparent;width:100%;font:inherit;color:inherit;text-align:left}
 .rpanel .bl:disabled{opacity:.45;cursor:not-allowed}
@@ -351,11 +352,14 @@ function recopie(a, b) {
   for (let i = 0; i < a.childNodes.length; i++) recopie(a.childNodes[i], b.childNodes[i]);
 }
 function ouvrirPanel(html, ui) {
+  html = '<button class="rx" aria-label="Fermer">✕</button>' + html;
   const t = document.createElement('div'); t.innerHTML = html;
   if (D.ui === ui && !panel.classList.contains('hidden') && memeForme(panel, t)) for (let i = 0; i < panel.childNodes.length; i++) recopie(panel.childNodes[i], t.childNodes[i]);
   else panel.innerHTML = html;
   panel.classList.remove('hidden'); D.ui = ui;
+  const x = panel.querySelector('.rx'); if (x) x.onclick = e => { e.stopPropagation(); fermerPanel(); };
 }
+export function fermerPanneau() { if (D && D.ui) fermerPanel(); }
 const ouvrirPanelF = Object.assign((h, u) => ouvrirPanel(h, u), { fermer: () => fermerPanel() });
 function rafraichirPanel() { if (D.ui === 'vil') menuVillageois(); else if (D.ui === 'bat' && D.sel) menuBatiment(D.sel); else if (D.ui === 'cons') menuConstruire(); }
 
@@ -430,9 +434,9 @@ function menuBatiment(id) {
     const bloque = plaf || (b.type !== 'donjon' && b.niv >= dj.niv);
     const plus = b.type === 'maison' ? `impôt ${N.impot}, loge ${N.loge}` : b.type === 'donjon' ? `bâtiments jusqu'au niveau ${b.niv + 1}, loge ${N.loge}, villageois portent ${N.charge}` : N.charge ? `porte ${N.charge}` : b.type === 'tour' ? BAT.tour.noms[b.niv] + (N.archers ? ', livrée avec un archer' : '') : '';
     h += `<p>Niveau ${b.niv + 1} : ${plus} · ${N.t} s de chantier</p>`;
-    h += `<div class="act"><button class="btn" id="ramel" ${bloque || !peutPayer(r, c) ? 'disabled' : ''}>Améliorer ${coutHtml(c, r)}</button></div>` + (bloque ? '' : manque(c, r));
-    if (plaf) h += '<p>Pas encore : l\'histoire t\'attend ailleurs. Le niveau suivant viendra avec un prochain chapitre.</p>';
-    else if (bloque) h += '<p>Améliore d\'abord ton donjon pour aller plus haut.</p>';
+    if (plaf) h += `<p class="il-manque">🔒 Le niveau ${b.niv + 1} du donjon se débloque ${D.plafondCh ? 'au chapitre « ' + D.plafondCh + ' »' : 'plus tard dans l\'histoire'}. Suis les objectifs en haut à gauche.</p>`;
+    else h += `<div class="act"><button class="btn" id="ramel" ${bloque || !peutPayer(r, c) ? 'disabled' : ''}>Améliorer ${coutHtml(c, r)}</button></div>` + (bloque ? '' : manque(c, r));
+    if (bloque && !plaf) h += '<p>Améliore d\'abord ton donjon pour aller plus haut.</p>';
   } else h += '<p>Niveau maximum.</p>';
   if (b.type === 'donjon') h += `<div class="act"><button class="btn sec" id="rbvil">👥 Villageois</button></div>`;
   if ((b.type === 'caserne' || b.type === 'siege') && b.niv >= 1) {
@@ -527,6 +531,7 @@ function toucher(sx, sy) {
   }
   if (D.drapeauMode) { D.drapeauMode = false; envoyer({ t: 'drapeau', x: Math.round(w.x), y: Math.round(w.y) }); toast('Drapeau planté : ton armée y marche', 2); if (typeof snd === 'function') snd('c-cor', .5); return; }
   if (D.place) { const h = mondeVersHex(w.x, w.y); D.place.q = h.q; D.place.r = h.r; majPlacement(); return; }
+  if (D.ui) { fermerPanel(); return; }
   // une de mes recrues sous le doigt ? (villageois ou soldat, au plus près)
   let rec = null, bd = 46;
   for (const v of D.vil.values()) if (v.j === D.vous) { const d = Math.hypot(v.x - w.x, v.y - 45 - w.y); if (d < bd) { bd = d; rec = { id: v.id, x: v.x, y: v.y, vil: true }; } }

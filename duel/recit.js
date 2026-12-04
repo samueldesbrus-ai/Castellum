@@ -74,6 +74,7 @@ export function recevoirCampagne(m) {
   if (m.camp) D.camp = m.camp;
   if (m.t === 'histoire') {
     D.ch = m.ch; D.permis = m.permis || null; D.plafond = m.plafond || null;
+    { const k = CHAPITRES.findIndex((C, i) => C && i > m.ch && C.plafond > (m.plafond || 0)); D.plafondCh = k > 0 ? CHAPITRES[k].titre : null; }
     D.objs = m.objs || []; D.objVus = D.objs.map(o => o.fait);
     if (m.libre) { D.objs = []; return true; }
     if (m.nouveau && m.recit) {

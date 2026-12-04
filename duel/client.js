@@ -3,7 +3,7 @@
 import { HEROS, ORDRE_HEROS, TAILLES, VERSION, genCarte, grilleCollisions, pasHeros, codeValide, nouveauCode } from './monde.js';
 import { BAT, capHeros } from './regles.js';
 import { socketLocal } from './local.js';
-import { montrerCarte, initRoyaume, montrerUI, recevoirInit, recevoirEco, recevoirEtat, recevoirEvt, recevoirChat, avancer, listeDessin, dessinerChamps, dessinerGrille, dessinerFantome, dessinerTrace, dessinerFleches, dessinerNuit, sourcesVue, nuitForce, miniCarte, niveauDonjon, traceActif } from './royaume.js';
+import { montrerCarte, initRoyaume, montrerUI, recevoirInit, recevoirEco, recevoirEtat, recevoirEvt, recevoirChat, avancer, listeDessin, dessinerChamps, dessinerGrille, dessinerFantome, dessinerTrace, dessinerFleches, dessinerNuit, sourcesVue, nuitForce, miniCarte, niveauDonjon, traceActif, fermerPanneau } from './royaume.js';
 import { repousseMurs, donjonDe, centreBat } from './regles.js';
 import { socketCampagne, infoCampagne, aubeDispo, effaceCampagne } from './campagne.js';
 import { initRecit, recevoirCampagne, borne, dessinerLimite, avancerCampagne, dessinCampagne, imageDonjon, positionDonjon, pontCasse, feuAllume, pause as pauseCampagne, brancherUI, fermerTout, nomChapitre, texteObjectif, panneauObjectifs } from './recit.js';
@@ -417,6 +417,8 @@ function image(dt) {
   if (me && me.mort) { me.x = me.sx; me.y = me.sy; me.bouge = false; me.animT += dt; }
   else if (me) {
     me.ix = v.x; me.iy = v.y;
+    if ((v.x || v.y) && !D.bougeait) fermerPanneau(); // le héros repart : le panneau se range
+    D.bougeait = !!(v.x || v.y);
     pasHeros(me, dt, D.grille, D.carte);
     if (D.S) repousseMurs(D.S, me, D.vous);
     if (D.mode === 'campagne') borne(me);
