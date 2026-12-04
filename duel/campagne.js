@@ -194,7 +194,7 @@ export class SalleCampagne {
   }
 
   liste() { return [{ heros: 'prince', nom: 'Le Prince', enLigne: true }, { heros: 'corvin', nom: this.s.ch >= 8 ? 'Les Écorcheurs' : 'Baron Corvin', enLigne: true }]; }
-  campInfo() { const S = this.s; return { feu: !!S.st.feu, errants: S.errants, ruine: !!S.ruine, ponts: S.pontsCasses || null, imgDonjon: S.imgDonjon || null, limite: this.limite(), cages: S.cages, forge: !!S.forge }; }
+  campInfo() { const S = this.s; return { feu: !!S.st.feu, errants: S.errants, ruine: !!S.ruine, ponts: S.pontsCasses || null, imgDonjon: S.imgDonjon || null, limite: this.limite(), cages: S.cages, forge: !!S.forge, badruk: S.badruk ? { x: Math.round(S.badruk.x), y: Math.round(S.badruk.y), etat: S.badruk.etat } : null }; }
   limite() { const L = LIM[this.s.ch]; return L ? { x: LIEUX.camp.x + 900, y: LIEUX.camp.y, rx: L[0], ry: L[1] } : (this.s.ch <= 7 ? { x: 0, y: 0, rx: 0, ry: 0, yMin: 2300 } : null); }
   noeudsChanges() { const L = [], N = this.s.noeuds, base = { a: STOCK.bois, r: STOCK.pierre, f: STOCK.or }; for (const k in N) N[k].forEach((v, i) => { if (v !== base[k]) L.push([k, i, v]); }); return L; }
   etat() { return this.s.joueurs.map(J => [Math.round(J.x), Math.round(J.y), J.dir | 0, J.bouge ? 1 : J.travail ? 2 : 0, ...(J.charge ? [J.charge.bois, J.charge.pierre, J.charge.or] : [0, 0, 0]), Math.round((J.pv == null ? 1 : J.pv / J.pvMax) * 100), Math.ceil(J.mort || 0), J.drapeau ? Math.round(J.drapeau.x) : -1, J.drapeau ? Math.round(J.drapeau.y) : -1]); }
@@ -208,6 +208,55 @@ export class SalleCampagne {
     S.plafond = C.plafond; S.permis = C.permis ? PERMIS[C.permis] : null;
     this.envoi({ t: 'histoire', ch: S.ch, acte: C.acte, titre: C.titre, nouveau: !!nouveau, recit: nouveau ? C.recit : null, objs: C.objs.map(o => ({ txt: o[0], aide: o[1], fait: !!o[2](S), prog: o[3] ? o[3](S) : '' })), permis: S.permis, plafond: S.plafond, camp: this.campInfo() });
   }
+  // Badruk : un petit homme à cape rousse qui passe quand il veut, parle par énigmes,
+  // et laisse parfois un cadeau ou un coup de main (un secret de la campagne)
+  badruk(dt) {
+    const S = this.s, J = S.joueurs[0], R = Math.random, au = L => L[Math.floor(R() * L.length)];
+    if (!S.st.feu || S.ch >= 10 && !S.badruk) return;
+    if (S.badrukT == null) S.badrukT = S.t + 200 + R() * 220;
+    let B = S.badruk;
+    if (!B) {
+      if (S.t < S.badrukT || J.mort || this.pause || this.pauseJoueur) return;
+      S.badrukT = S.t + 260 + R() * 380;
+      if (R() < .3) return; // certains jours, il ne vient pas
+      const a = R() * Math.PI * 2;
+      B = S.badruk = { x: Math.max(200, Math.min(this.carte.w - 200, J.x + Math.cos(a) * 640)), y: Math.max(200, Math.min(this.carte.h - 200, J.y + Math.sin(a) * 430)), etat: 'vient', t: 0 };
+      this.envoi({ t: 'evt', t2: 'badruk', e: 'vient', x: Math.round(B.x), y: Math.round(B.y) });
+      return;
+    }
+    B.t += dt;
+    if (B.etat === 'vient') {
+      const dx = J.x - B.x, dy = J.y - B.y, l = Math.hypot(dx, dy) || 1;
+      if (l < 130) {
+        B.etat = 'parle'; B.t = 0;
+        const o = this.cadeauBadruk(au);
+        if (!S.st.badrukVu) { S.st.badrukVu = 1; this.recit('carte-badruk', 'Badruk', '« Badruk. C\'est mon nom, et le tien n\'a pas d\'importance aujourd\'hui. » Un petit homme à la cape rousse, sorti de nulle part. Il sent la pluie et la cannelle.'); }
+        this.envoi({ t: 'evt', t2: 'badruk', e: 'parle', x: Math.round(B.x), y: Math.round(B.y), ...o });
+      } else if (B.t > 30) { B.etat = 'part'; B.t = 0; this.envoi({ t: 'evt', t2: 'badruk', e: 'part', rate: 1 }); }
+      else { B.x += dx / l * 150 * dt; B.y += dy / l * 150 * dt; }
+    } else if (B.etat === 'parle') { if (B.t > 7) { B.etat = 'part'; B.t = 0; this.envoi({ t: 'evt', t2: 'badruk', e: 'part' }); } }
+    else { const dx = B.x - J.x, dy = B.y - J.y, l = Math.hypot(dx, dy) || 1; B.x += dx / l * 190 * dt; B.y += dy / l * 190 * dt; if (B.t > 5) { S.badruk = null; this.envoi({ t: 'evt', t2: 'badruk', e: 'fin' }); } }
+  }
+  cadeauBadruk(au) {
+    const S = this.s, J = S.joueurs[0], R = Math.random, r = R();
+    if (r < .4) { // un cadeau
+      const k = au(['or', 'or', 'bois', 'pierre']), n = k === 'or' ? 25 + Math.floor(R() * 26) : k === 'bois' ? 40 + Math.floor(R() * 31) : 30 + Math.floor(R() * 21);
+      S.res[0][k] += n;
+      return { genre: 'cadeau', k, n, phrase: au(['Tu as laissé tomber ça. Enfin, quelqu\'un l\'a laissé tomber. Peut-être toi, plus tard.', 'Les pierres m\'ont prié de te rendre ceci. Ne leur dis pas que je l\'ai porté.', 'Prends. Ne compte pas. Les rois qui comptent finissent comptés.', 'Ce n\'est pas un cadeau. C\'est une dette que demain te paie d\'avance.', 'Trouvé sous une racine qui poussait vers le bas. Ça ne s\'invente pas.']) };
+    }
+    if (r < .7) { // un coup de main
+      const ch = S.bat.find(b => b.j === 0 && b.ch != null && !b.releve);
+      if (ch && R() < .5) { ch.ch = Math.min(ch.ch, .1); return { genre: 'aide', aide: 'chantier', phrase: 'Ce mur voulait déjà être debout. Je l\'ai seulement convaincu.' }; }
+      if (S.bat.some(b => b.j === 0 && b.type === 'caserne' && b.niv >= 1) && R() < .6) {
+        for (let k = 0; k < 2; k++) S.unites.push(nouvelle(S, 0, 'lancier', J.x - 60 + k * 120, J.y + 90));
+        return { genre: 'aide', aide: 'renfort', phrase: 'Deux hommes perdus cherchaient un chemin. Je leur ai dit que c\'était toi.' };
+      }
+      J.pv = J.pvMax || J.pv; for (const u of S.unites) if (u.j === 0) u.pv = u.max || u.pv;
+      return { genre: 'aide', aide: 'soin', phrase: 'Tes blessures parlent trop fort. Chut. Voilà.' };
+    }
+    return { genre: 'bizarre', phrase: au(['As-tu déjà vu une rivière reculer ? Moi non plus. Mais j\'attends.', 'Le baron a peur des escargots. Tu ne le tiens pas de moi.', 'Je suis passé hier. Ou demain. Les jours se ressemblent quand on marche de travers.', 'Ne regarde pas la lune trop longtemps : elle regarde aussi.', 'Ton donjon ronfle. Je l\'ai entendu depuis la colline.', 'Un jour tu seras roi, et tu auras toujours ce caillou dans la botte.', 'Les corbeaux disent que tu marches bien. Les corbeaux mentent souvent.', 'Il y a trois chemins. Le quatrième est le bon.', 'Garde ta cape sèche et tes secrets mouillés. Ou l\'inverse.']) };
+  }
+
   recit(img, titre, texte) { this.pause++; this.envoi({ t: 'recit', img, titre, texte }); }
 
   recu(data) {
@@ -259,6 +308,7 @@ export class SalleCampagne {
   // ---------------------------------------------------------------- le metteur en scène
   metteurEnScene(dt, evts) {
     const S = this.s, J = S.joueurs[0], carte = this.carte, st = S.st;
+    this.badruk(dt);
     for (const e of evts) {
       if (e.t === 'depot' && e.j === 0) st.bois += e.bois || 0;
       if (e.t === 'impot' && e.j === 0) {

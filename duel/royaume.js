@@ -369,7 +369,7 @@ function ouvrirPanel(html, ui) {
 export function fermerPanneau() { if (D && D.ui) fermerPanel(); }
 const ouvrirPanelF = Object.assign((h, u) => ouvrirPanel(h, u), { fermer: () => fermerPanel() });
 // des icônes qui volent d'un point de la carte jusqu'à la réserve en haut de l'écran
-function voler(k, x, y, n) {
+export function voler(k, x, y, n) {
   const i = ['bois', 'pierre', 'or'].indexOf(k), cible = rhud.children[i]; if (!cible || !n) return;
   const z = ZOOM * .92 * (D.zk || 1), sx = (x - cam.x) * z + VW / 2, sy = (y - cam.y) * z + VH / 2, r = cible.getBoundingClientRect();
   for (let q = 0; q < n; q++) setTimeout(() => {

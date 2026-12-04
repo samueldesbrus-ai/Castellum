@@ -52,6 +52,8 @@ Ses 4 réponses avant de dormir :
 
 | 28 | Audit externe (4 déc., ChatGPT) | Samuel | **Fait** : prénoms des statistiques réservés à la clé `STATS_CLE` (secret Cloudflare), chiffres seuls en public ; « Retour » après « S'entraîner contre un bot » rend le vrai menu du duel ; chargement en deux temps (« Jouer » actif en 1,4 s au lieu de 11,7 s à 10 Mbit/s) ; flèche vers le feu et « Glisse le doigt… » au tout début ; objectif et mini-carte séparés à 320 px ; le clavier reste dans les cartes de récit ; mort subite à 13 min. **Gardé** : la demande de prénom au lancement de la campagne (souhait de Samuel), facultative, désormais invisible du public. |
 
+| 29 | Badruk | Samuel (planche du 4 déc.) | **Fait** : héros imprévisible de la campagne. Passe tous les 4 à 10 min environ (parfois pas du tout), marche vers le prince, son nom est toujours affiché. Au contact : un cadeau (or, bois ou pierre, pièces qui volent), un coup de main (chantier fini, deux lanciers, soins) ou une phrase étrange. S'il n'est pas rejoint en 30 s, il repart. Première rencontre : carte de récit « Badruk ». |
+
 ## Campagne solo (nouvelle, sur le moteur du duel) — état au 4 décembre
 - `duel/campagne.js` : la salle de campagne (chapitres, objectifs, cages, avant-poste, fort de Corvin à palissades de pierre, sortie du baron, acte II avec ponts effondrés, lanternes, moulin à eau, repaire des Écorcheurs, mode libre). Sauvegarde automatique + sauvegarde de l'aube.
 - `duel/recit.js` : l'écran de la campagne (cartes de récit qui mettent en pause, bandeau de chapitre, objectifs discrets dans un coin, ruine à relever, errants à leurs feux, limites des terres connues, pause, victoire).

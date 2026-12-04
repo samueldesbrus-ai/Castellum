@@ -3,7 +3,8 @@
 // La partie elle-même tourne dans duel/campagne.js (SalleCampagne), sur le même moteur que le duel.
 import { LIEUX, CHAPITRES } from './campagne.js';
 import { donjonDe, centreBat, skinErrant } from './regles.js';
-import { montrerCarte } from './royaume.js';
+import { montrerCarte, voler } from './royaume.js';
+import { dirCol } from './monde.js';
 
 let D = null, envoyer = null, ui = null;
 const snd2 = (k, v, x, y) => { if (typeof snd === 'function') snd(k, v, x, y); };
@@ -107,6 +108,7 @@ function evt2(m) {
   if (m.t2 === 'errant') { toast('Un errant te rejoint : il travaillera pour toi', 2.6); snd2('recrue', .8); if (!D.errantVu) { D.errantVu = 1; setTimeout(() => toast('Touche « Villageois » pour répartir le travail', 3), 2800); } }
   if (m.t2 === 'releve') { snd2('construit', 1); if (window.DUEL && DUEL.secousse) DUEL.secousse(8); }
   if (m.t2 === 'pont') { toast('Le pont est relevé : la route du nord est ouverte', 3); snd2('construit', .9); }
+  if (m.t2 === 'badruk') { badrukEvt(m); return; }
   if (m.t2 === 'forge') toast('🔨 La forge du hameau se rallume : Brun s\'y met à l\'ouvrage', 3);
   if (m.t2 === 'puits') toast('Les villageois creusent un puits au cœur du hameau', 2.6);
   if (m.t2 === 'repli') toast('☀️ L\'aube : les assaillants se replient', 2.6);
@@ -159,12 +161,13 @@ export function dessinerLimite(vx0, vy0, vx1, vy1) {
   ctx.beginPath(); ctx.ellipse(L.x, L.y, L.rx + 10, L.ry + 10, 0, 0, 7); ctx.setLineDash([26, 22]); ctx.lineDashOffset = -G.t * 12; ctx.strokeStyle = 'rgba(255,226,168,.45)'; ctx.lineWidth = 5; ctx.stroke();
   ctx.restore();
 }
-export function avancerCampagne(dt) { if (D.limT > 0) D.limT -= dt; }
+export function avancerCampagne(dt) { if (D.limT > 0) D.limT -= dt; avancerBadruk(dt); }
 
 // ---------------------------------------------------------------- décor de la campagne
 // les errants autour de leurs feux, la ruine du donjon, les ponts effondrés
 export function dessinCampagne(L, vis, voit) {
   if (!D.camp) return;
+  dessinerBadruk(L);
   const E = D.camp.errants || [];
   LIEUX.errants.forEach((p, i) => {
     if (!E[i] || !vis(p.x, p.y) || !voit(p.x, p.y)) return;
@@ -220,3 +223,50 @@ function finCampagne(gagne, m) {
   document.getElementById('cfa').onclick = () => { el.classList.add('hidden'); if (ui && ui.quitter) ui.quitter(); };
 }
 export function fermerTout() { for (const id of ['crecit', 'cpause', 'cfin']) { const e = document.getElementById(id); if (e) e.classList.add('hidden'); } file.length = 0; }
+
+// ---------------------------------------------------------------- Badruk (le secret de la campagne)
+{ const i = new Image(); i.onload = () => { IMG.badruk = i; }; i.src = 'a/badruk.webp'; if (typeof SHEETS !== 'undefined') SHEETS.badruk = 7; }
+function badrukEvt(m) {
+  if (m.e === 'vient') { D.badruk = { x: m.x, y: m.y, etat: 'vient', t: 0, dir: 0, anim: 0 }; if (!D.badrukVu) toast('Quelqu\'un approche…', 2); else toast('Badruk est dans les parages…', 2.2); snd2('carte', .4); return; }
+  const B = D.badruk || (D.badruk = { x: m.x || 0, y: m.y || 0, dir: 0, anim: 0 }); B.t = 0;
+  if (m.e === 'parle') {
+    B.etat = 'parle'; if (m.x != null) { B.x = m.x; B.y = m.y; } B.phrase = m.phrase; D.badrukVu = true;
+    if (m.genre === 'cadeau') { setTimeout(() => { voler(m.k, B.x, B.y - 60, Math.min(10, Math.ceil(m.n / 5))); toast('Badruk te laisse ' + m.n + ' ' + m.k, 2.6); }, 900); }
+    if (m.genre === 'aide') toast(m.aide === 'chantier' ? 'Badruk a fini ton chantier' : m.aide === 'renfort' ? 'Deux lanciers rejoignent ton armée' : 'Badruk soigne tes blessures', 2.6);
+    snd2('decouverte', .6);
+  }
+  if (m.e === 'part') { B.etat = 'part'; B.phrase = m.rate ? 'Trop lent, prince. Une autre fois, peut-être.' : null; if (m.rate) toast('Badruk s\'éloigne…', 2); }
+  if (m.e === 'fin') D.badruk = null;
+}
+function avancerBadruk(dt) {
+  if (D.camp && D.camp.badruk && !D.badruk) D.badruk = { ...D.camp.badruk, t: 0, dir: 0, anim: 0 };
+  const B = D.badruk, me = D.h && D.h[D.vous]; if (!B || !me) return;
+  B.t += dt; B.anim += dt; const dx = me.x - B.x, dy = me.y - B.y, l = Math.hypot(dx, dy) || 1;
+  if (B.etat === 'vient' && l > 125) { B.x += dx / l * 150 * dt; B.y += dy / l * 150 * dt; B.dir = dirCol(dx, dy); B.bouge = true; }
+  else if (B.etat === 'part') { B.x -= dx / l * 190 * dt; B.y -= dy / l * 190 * dt; B.dir = dirCol(-dx, -dy); B.bouge = true; B.a = Math.max(0, 1 - Math.max(0, B.t - 3.5) / 1.5); }
+  else { B.bouge = false; B.dir = dirCol(dx, dy); }
+}
+function dessinerBadruk(L) {
+  const B = D.badruk; if (!B) return;
+  L.push([B.y, () => {
+    ctx.save(); if (B.a != null) ctx.globalAlpha = B.a;
+    shadow(B.x, B.y, 46);
+    drawCell('badruk', B.dir || 0, B.bouge ? 1 + Math.floor(B.anim * 10) % 6 : 0, B.x, B.y, .66);
+    ctx.font = 'bold 16px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(35,26,54,.9)'; ctx.fillStyle = '#F0A25A';
+    ctx.strokeText('Badruk', B.x, B.y + 28); ctx.fillText('Badruk', B.x, B.y + 28);
+    if (B.phrase) { const me = D.h && D.h[D.vous], k = 1 / (ZOOM * .92 * (D.zk || 1)); bulle(B.x, Math.min(B.y, me ? me.y : B.y) - 118, B.phrase.replace(/ ([?!:;»])/g, '\u00a0$1').replace(/« /g, '«\u00a0'), k); }
+    ctx.restore();
+  }]);
+}
+function bulle(x, y, txt, k) {
+  // la bulle garde la même taille à l'écran quel que soit le zoom
+  ctx.save(); ctx.translate(x, y); ctx.scale(k, k); x = 0; y = 0;
+  ctx.font = '600 15px Trebuchet MS, sans-serif'; const mots = txt.split(' '), lignes = []; let l = '';
+  for (const m of mots) { const t = l ? l + ' ' + m : m; if (ctx.measureText(t).width > 230 && l) { lignes.push(l); l = m; } else l = t; }
+  if (l) lignes.push(l);
+  const w = Math.max(...lignes.map(t => ctx.measureText(t).width)) + 24, h = lignes.length * 19 + 16, x0 = x - w / 2, y0 = y - h;
+  ctx.fillStyle = 'rgba(247,239,223,.97)'; ctx.strokeStyle = '#8A3A1E'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x0, y0, w, h, 12) : ctx.rect(x0, y0, w, h); ctx.moveTo(x - 9, y0 + h); ctx.lineTo(x, y0 + h + 12); ctx.lineTo(x + 9, y0 + h); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#231A36'; ctx.textAlign = 'center'; lignes.forEach((t, i) => ctx.fillText(t, x, y0 + 22 + i * 19));
+  ctx.restore();
+}
