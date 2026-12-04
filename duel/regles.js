@@ -94,8 +94,9 @@ export const RENFORT = { or: 8 };
 export const JOUR = 95, NUIT = 40, CYCLE = JOUR + NUIT;
 export const VIL_COUT = { or: 8 }, VIL_T = 9, VIL_VITESSE = 150;
 export const RECOLTE = { bois: 1.0, pierre: 1.5, or: 2.0 }; // secondes par unité
-// le temps du duel : à 10 min le cor de guerre (impôt et formations doublés), à 15 min la mort subite
-export const COR = 600, SUBITE = 900;
+// le temps du duel : à 9 min le cor de guerre (impôt et formations doublés), à 13 min la mort subite :
+// les duels finissent entre 12 et 15 minutes (avant : 10 et 15 min, des parties jusqu'à 17 min)
+export const COR = 540, SUBITE = 780;
 export const tempo = S => (S.mode === 'duel' && S.t >= COR ? 2 : 1);
 export const STOCK = { bois: 12, pierre: 18, or: 60 };      // par arbre / rocher / filon
 

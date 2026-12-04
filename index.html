@@ -164,10 +164,17 @@ const IMG={};
 const PSTAGE=[['prince1','prince1b'],['prince2','prince2b'],['prince3','prince3b']];
 function loadOptional(){PSTAGE.flat().forEach(n=>{const i=new Image();i.onload=()=>{IMG[n]=i;};i.src='a/'+n+'.webp';});}
 function heroSheet(base){const st=(G&&G.pstage)||0;if(!st)return base;const n=PSTAGE[Math.min(3,st)-1][base==='seigneur'?0:1];return IMG[n]&&IMG[n].width?n:base;}
-function loadAll(){loadOptional();
-  const ps=FILES.map(n=>new Promise(r=>{const i=new Image();i.onload=r;i.onerror=()=>{console.warn('image manquante',n);r()};i.src='a/'+n+'.webp';IMG[n]=i;}));
+// chargement en deux temps : l'essentiel du premier écran de jeu d'abord (« Jouer » s'active), le reste ensuite en tâche de fond
+const ESSENTIEL=['sapin-l','sapin-s','pin-l','chene-l','chene-s','bouleau-l','souche-l','rocher-l','rocher-s','rocher-fissure','rocher-casse','gravats','filon','feu-bois','feu-eteint','feu-errant','ruine1','chantier','fougere','buisson-fleurs'];
+const ENSUITE=['errant',...VILN.flatMap((_,i)=>['vil/'+String(i+1).padStart(2,'0')+'-marche','vil/'+String(i+1).padStart(2,'0')+'-repos']),'chasseresse','forgeron','vieux-capitaine','corvin','sergent','capitaine','archerE','fumee1','fumee2','fumee3','fumee4','flammes1','flammes2','flammes3','poussiere1','poussiere2','poussiere3','poussiere4','eclat-bois1','eclat-bois2','eclat-bois3','eclat-pierre1','eclat-pierre2','eclat-pierre3'];
+function charge1(n){return new Promise(r=>{const i=new Image();i.onload=r;i.onerror=()=>{console.warn('image manquante',n);delete IMG[n];r()};i.src='a/'+n+'.webp';IMG[n]=i;});}
+let TOUT_CHARGE=null;
+function loadAll(){
+  const ps=ESSENTIEL.map(charge1);
   ps.push(new Promise(res=>{const i=new Image();i.onload=res;i.onerror=res;i.src='a/herbe.jpg';IMG.herbe=i;}));
-  return Promise.all(ps);
+  const essentiel=Promise.all(ps);
+  TOUT_CHARGE=essentiel.then(async()=>{loadOptional();const reste=[...ENSUITE,...FILES.filter(n=>!ESSENTIEL.includes(n)&&!ENSUITE.includes(n))];for(let k=0;k<reste.length;k+=6)await Promise.all(reste.slice(k,k+6).map(charge1));});
+  return essentiel;
 }
 // ---------- outils ----------
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
@@ -1385,7 +1392,7 @@ $('bfree').onclick=()=>{$('end').classList.add('hidden');G.over=false;G.free=tru
 $('bdawn2').onclick=()=>{if(window.CAMPAGNE){sndInit();return CAMPAGNE.reprendreAube();}try{const s=localStorage.getItem('castellum-aube');if(s)localStorage.setItem(SAVE_KEY,s);}catch(e){}sndInit();resume();};
 $('bdawn').onclick=()=>{try{const s=localStorage.getItem('castellum-aube');if(s)localStorage.setItem(SAVE_KEY,s);}catch(e){}$('end').classList.add('hidden');resume();};
 $('play').onclick=()=>{sndInit();if(window.CAMPAGNE){if(CAMPAGNE.info())return CAMPAGNE.continuer();if(!seenIntro())return playIntro(()=>CAMPAGNE.nouvelle());return CAMPAGNE.nouvelle();}if(savedInfo())resume();else if(!seenIntro())playIntro(begin);else begin();};
-$('bold').onclick=()=>{sndInit();if(savedInfo())resume();else begin();};$('again').onclick=begin;
+$('bold').onclick=()=>{sndInit();const go=()=>{if(savedInfo())resume();else begin();};if(!TOUT_CHARGE)return go();$('bold').textContent='Chargement…';TOUT_CHARGE.then(()=>{refreshStart();go();});};$('again').onclick=begin;
 $('bnew').onclick=()=>{const b=$('bnew');if(!b.dataset.sure){b.dataset.sure='1';b.textContent='Sûr ? La partie en cours sera effacée';return;}sndInit();if(window.CAMPAGNE)return playIntro(()=>CAMPAGNE.nouvelle());clearSave();if(!seenIntro())playIntro(begin);else begin();};
 refreshStart();
 $('bintro').onclick=()=>{sndInit();playIntro(()=>{});};

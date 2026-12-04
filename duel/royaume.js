@@ -15,9 +15,11 @@ css.textContent = `
 #rhud .chip img{width:24px;height:24px}
 #rjour{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 96px);z-index:5;pointer-events:none;font-size:14px}
 #robj{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 132px);z-index:5;font-size:14px;max-width:min(260px,62vw);cursor:pointer;text-align:left;line-height:1.25}
+@media (max-width:600px){#robj{max-width:min(260px,calc(100vw - 152px))}}
 #rbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 14px);display:flex;gap:10px;z-index:6}
 #rbar .btn{margin:0;font-size:18px;padding:10px 18px}
-@media (max-width:420px){#rbar{gap:7px;width:max-content;max-width:98vw}#rbar .btn{font-size:16px;padding:9px 12px}#rbar .btn.ico{padding:3px 6px}#rbar .btn.ico img{width:34px;height:34px}}
+@media (max-width:420px){#rbar{gap:7px;width:max-content;max-width:98vw}#rbar .btn{white-space:nowrap;font-size:16px;padding:9px 12px}#rbar .btn.ico{padding:3px 6px}#rbar .btn.ico img{width:34px;height:34px}}
+@media (max-width:350px){#rbar{gap:5px}#rbar .btn{font-size:14px;padding:8px 9px}}
 #rbar .btn.sec{background:#45386A;color:#F7EFDF}
 .rpanel{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 76px);width:min(520px,94vw);max-height:58vh;overflow-y:auto;background:rgba(35,26,54,.95);border-radius:20px;padding:14px 16px;z-index:7;color:#F7EFDF;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .rpanel h3{margin:0 0 6px;font-size:20px;color:#FFE2A8;padding-right:44px}

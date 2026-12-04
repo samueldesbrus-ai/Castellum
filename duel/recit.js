@@ -52,6 +52,10 @@ function suivant() {
   el.classList.remove('hidden');
   snd2('carte', .6);
   if (!o.pauseServeur) envoyer({ t: 'pause', on: true });
+  // le clavier reste dans la fenêtre : le focus va sur le bouton et y revient (Tab ne traverse pas vers le jeu)
+  const bt = el.querySelector('.btn'); setTimeout(() => { try { bt.focus({ preventScroll: true }); } catch (e) {} }, 50);
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+  el.onkeydown = e => { if (e.key === 'Tab') { e.preventDefault(); bt.focus(); } };
   el.querySelector('.btn').onclick = () => {
     el.classList.add('hidden'); file.shift();
     if (o.pauseServeur) envoyer({ t: 'reprendre' }); else envoyer({ t: 'pause', on: false });

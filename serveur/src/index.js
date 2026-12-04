@@ -182,9 +182,11 @@ export class Salle {
 const EVTS = ['visite', 'campagne', 'duel', 'chapitre', 'victoire'];
 const jour = t => new Date(t).toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' }); // AAAA-MM-JJ, heure de Paris
 export class Stats {
-  constructor(state) { this.st = state.storage; }
+  constructor(state, env) { this.st = state.storage; this.env = env; }
   async fetch(req) {
     const url = new URL(req.url);
+    // les prénoms ne s'affichent qu'avec la clé secrète STATS_CLE (réglée dans Cloudflare) : ?cle=…
+    const admin = !!(this.env && this.env.STATS_CLE && url.searchParams.get('cle') === this.env.STATS_CLE);
     if (url.pathname === '/stats/evt' && req.method === 'POST') {
       let o; try { const t = await req.text(); if (t.length > 300) return json({ ok: false }, 413); o = JSON.parse(t); } catch (e) { return json({ ok: false }, 400); }
       const id = String(o.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 12), e = String(o.e || '');
@@ -204,18 +206,18 @@ export class Stats {
     const L = [];
     for (let i = 0; i < 30; i++) { const d = jour(Date.now() - i * 86400e3), J = await this.st.get('j:' + d); if (J) L.push({ jour: d, joueurs: J.joueurs.length, visites: J.visites, campagne: J.campagne, duel: J.duel, victoire: J.victoire || 0, chapitres: J.chapitres }); }
     const total = (await this.st.get('total')) || 0;
-    const P = [...(await this.st.list({ prefix: 'p:' })).values()].sort((a, b) => b.vu - a.vu).slice(0, 60);
+    const P = admin ? [...(await this.st.list({ prefix: 'p:' })).values()].sort((a, b) => b.vu - a.vu).slice(0, 60) : [];
     const quand = t => { const m = (Date.now() - t) / 60000; return m < 60 ? `il y a ${Math.max(1, Math.round(m))} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : new Date(t).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit' }); };
-    if (url.pathname === '/stats.json') return json({ joueursDifferents: total, jours: L, joueurs: P });
+    if (url.pathname === '/stats.json') return json({ joueursDifferents: total, jours: L.map(({ jour, joueurs, visites, campagne, duel, victoire, chapitres }) => ({ jour, joueurs, visites, campagne, duel, victoire, chapitres })), ...(admin ? { joueurs: P } : {}) });
     const ch = o => Object.entries(o || {}).sort((a, b) => a[0] - b[0]).map(([c, n]) => `<span>ch.${c}&nbsp;:&nbsp;${n}</span>`).join(' ') || '–';
     const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ex Ruinis — fréquentation</title>
 <style>body{margin:0;background:#231A36;color:#F7EFDF;font-family:Trebuchet MS,sans-serif;padding:18px}h1{color:#FFE2A8;margin:0 0 4px;font-size:26px}p{color:#D9CCE8;margin:4px 0 14px}
 .k{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 18px}.k div{background:#352A55;border-radius:14px;padding:10px 14px}.k b{display:block;font-size:26px;color:#FFE2A8}
 table{border-collapse:collapse;width:100%;font-size:14px}.w{overflow-x:auto}th,td{padding:8px 6px;border-bottom:1px solid #45386A;text-align:right}th:first-child,td:first-child{text-align:left}th{color:#F0A25A;font-weight:700}td span{display:inline-block;margin-left:6px;font-size:13px;color:#D9CCE8}</style></head><body>
-<h1>Ex Ruinis — fréquentation</h1><p>Un identifiant tiré au hasard par appareil, et le prénom si le joueur l'a donné. Heure de Paris.</p>
+<h1>Ex Ruinis — fréquentation</h1><p>Un identifiant tiré au hasard par appareil${admin ? ", et le prénom si le joueur l'a donné" : ''}. Heure de Paris.</p>
 <div class="k"><div><b>${total}</b>appareils différents depuis le début</div><div><b>${L[0] && L[0].jour === jour(Date.now()) ? L[0].joueurs : 0}</b>aujourd'hui</div><div><b>${L.reduce((a, j) => a + j.duel, 0)}</b>duels lancés (30 j)</div><div><b>${L.reduce((a, j) => a + j.victoire, 0)}</b>campagnes gagnées (30 j)</div></div>
-<h2 style="color:#FFE2A8;font-size:20px;margin:18px 0 6px">Les joueurs</h2><div class="w"><table><tr><th>Prénom</th><th>Vu</th><th>Chapitre</th><th>Duels</th></tr>
-${P.map(p => `<tr><td>${p.nom || '<i style="opacity:.6">sans prénom</i>'}${p.victoires ? ' 👑' : ''}</td><td>${quand(p.vu)}</td><td>${p.ch || '–'}</td><td>${p.duels}</td></tr>`).join('') || '<tr><td colspan="4">Personne pour l\'instant.</td></tr>'}</table></div>
+${admin ? `<h2 style="color:#FFE2A8;font-size:20px;margin:18px 0 6px">Les joueurs</h2><div class="w"><table><tr><th>Prénom</th><th>Vu</th><th>Chapitre</th><th>Duels</th></tr>
+${P.map(p => `<tr><td>${p.nom || '<i style="opacity:.6">sans prénom</i>'}${p.victoires ? ' 👑' : ''}</td><td>${quand(p.vu)}</td><td>${p.ch || '–'}</td><td>${p.duels}</td></tr>`).join('') || '<tr><td colspan="4">Personne pour l\'instant.</td></tr>'}</table></div>` : `<p style="margin-top:16px">🔒 Le détail par joueur (prénoms) est réservé : ajoute <b>?cle=</b> suivi de ta clé à l'adresse.</p>`}
 <h2 style="color:#FFE2A8;font-size:20px;margin:18px 0 6px">Jour par jour</h2><div class="w"><table><tr><th>Jour</th><th>Joueurs</th><th>Ouvert.</th><th>Camp.</th><th>Duels</th><th>Chapitres</th></tr>
 ${L.map(j => `<tr><td>${j.jour.slice(8, 10)}/${j.jour.slice(5, 7)}</td><td>${j.joueurs}</td><td>${j.visites}</td><td>${j.campagne}</td><td>${j.duel}</td><td>${ch(j.chapitres)}</td></tr>`).join('') || '<tr><td colspan="6">Pas encore de visite.</td></tr>'}
 </table></div><p style="margin-top:14px">Joueurs : appareils différents du jour · Ouvert. : ouvertures du jeu · Camp. : campagnes lancées ou reprises · Chapitres : chapitres commencés.</p></body></html>`;

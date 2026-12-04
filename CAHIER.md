@@ -22,7 +22,7 @@ Ses 4 réponses avant de dormir :
 | # | Point | Origine | Arbitrage |
 |---|---|---|---|
 | 1 | Le cahier disait « remparts sur côtés d'hexagones » | décision du 3 déc. après-midi | **Caduc** : palissades tracées librement (décision de 23 h). |
-| 2 | Duel « ~45 min » | décision initiale | **12 à 15 min** (réponse du 4 déc.) : économie accélérée, cor de guerre à 10 min, mort subite à 15 min, départage à 17 min. |
+| 2 | Duel « ~45 min » | décision initiale | **12 à 15 min** (réponse du 4 déc.) : économie accélérée, cor de guerre à 9 min, mort subite à 13 min (ajusté le 4 déc. après audit : des parties allaient jusqu'à 17 min), départage à 17 min. |
 | 3 | « Bloquant : secret Cloudflare absent » | cahier | **Réglé** (clé posée le 3 déc., serveur redéployé à chaque publication). |
 | 4 | Chasseresse du duel ≠ Chasseresse du solo (Elia) | audit | **Archère des Lisières** dans le duel ; Elia reste la prisonnière du solo. |
 | 5 | Le prince porte sa couronne alors qu'il la perd dans la cinématique | session solo | Les stades du prince (chef du hameau → seigneur → reconquête) racontent la remontée ; on garde. |
@@ -49,6 +49,8 @@ Ses 4 réponses avant de dormir :
 | 25 | Duel caché derrière `?duel` | relecture | Le bouton **Duel à deux** est visible sur l'accueil, avec « S'entraîner contre un bot ». |
 | 27 | Images du pack pas encore placées | Samuel | **Fait** : forge en ruine au hameau, relevée quand Brun est libre ; puits au chapitre 2 ; champs de blé au pied des maisons de niveau 2 et 3 (solo et duel) ; chantier en terre battue ; ruine de pierre aux brèches du fort. Laissées de côté : pièces de palissade et tuiles d'eau (doublons de ce qui marche). |
 | 26 | Ancienne campagne | Samuel | Bouton discret « Ancienne campagne » sur l'accueil, sa sauvegarde est intacte. |
+
+| 28 | Audit externe (4 déc., ChatGPT) | Samuel | **Fait** : prénoms des statistiques réservés à la clé `STATS_CLE` (secret Cloudflare), chiffres seuls en public ; « Retour » après « S'entraîner contre un bot » rend le vrai menu du duel ; chargement en deux temps (« Jouer » actif en 1,4 s au lieu de 11,7 s à 10 Mbit/s) ; flèche vers le feu et « Glisse le doigt… » au tout début ; objectif et mini-carte séparés à 320 px ; le clavier reste dans les cartes de récit ; mort subite à 13 min. **Gardé** : la demande de prénom au lancement de la campagne (souhait de Samuel), facultative, désormais invisible du public. |
 
 ## Campagne solo (nouvelle, sur le moteur du duel) — état au 4 décembre
 - `duel/campagne.js` : la salle de campagne (chapitres, objectifs, cages, avant-poste, fort de Corvin à palissades de pierre, sortie du baron, acte II avec ponts effondrés, lanternes, moulin à eau, repaire des Écorcheurs, mode libre). Sauvegarde automatique + sauvegarde de l'aube.

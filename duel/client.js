@@ -22,7 +22,7 @@ export function signal(e, extra) {
 try { if (!sessionStorage.getItem('exr-vu')) { sessionStorage.setItem('exr-vu', '1'); setTimeout(() => signal('visite'), 1500); } } catch (x) {}
 window.EXR_SIGNAL = signal;
 const LIEN = location.origin + location.pathname;
-let LOCAL = Q.has('bot') || !!window.DUEL_BOT; // duel hors ligne contre un bot (aussi : « S'entraîner contre un bot »)
+const LOCAL0 = Q.has('bot') || !!window.DUEL_BOT; let LOCAL = LOCAL0; // duel hors ligne contre un bot (aussi : « S'entraîner contre un bot »)
 
 const memo = {
   get(k, d) { try { const v = localStorage.getItem('exruinis-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -141,6 +141,7 @@ function ouvrir() { el.classList.remove('hidden'); }
 function fermer() { el.classList.add('hidden'); }
 
 function ecranAccueil() {
+  LOCAL = LOCAL0; // revenir à l'accueil du duel annule « S'entraîner contre un bot »
   if (LOCAL) {
     box.innerHTML = '<h2>⚔️ Duel contre un bot</h2><p class="sous">Pour tester le duel sans connexion : un adversaire automatique bâtit son royaume en face de toi.</p>';
     box.appendChild(bouton('Préparer le duel', ecranCreer)); box.appendChild(document.createElement('br'));
@@ -429,7 +430,7 @@ function image(dt) {
   else if (me) {
     me.ix = v.x; me.iy = v.y;
     if ((v.x || v.y) && !D.bougeait) fermerPanneau(); // le héros repart : le panneau se range
-    D.bougeait = !!(v.x || v.y);
+    D.bougeait = !!(v.x || v.y); if (D.bougeait) D.aMarche = true;
     pasHeros(me, dt, D.grille, D.carte);
     if (D.S) repousseMurs(D.S, me, D.vous);
     if (D.mode === 'campagne') borne(me);
@@ -609,6 +610,12 @@ function dessiner() {
   dessinerNuit();
   vignette();
   if (joy.on) { ctx.globalAlpha = .35; ctx.fillStyle = '#F7EFDF'; ctx.beginPath(); ctx.arc(joy.ox, joy.oy, 48, 0, 7); ctx.fill(); ctx.globalAlpha = .7; const dx = joy.x - joy.ox, dy = joy.y - joy.oy, m = Math.min(48, Math.hypot(dx, dy)) / (Math.hypot(dx, dy) || 1); ctx.beginPath(); ctx.arc(joy.ox + dx * m, joy.oy + dy * m, 22, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+  // campagne, tout début : tant que le feu est éteint, une flèche vers lui et le geste à faire
+  if (D.mode === 'campagne' && D.camp && D.camp.feu === false && me) {
+    const c0 = D.carte.camps[D.vous], fx = (c0.x + 150 - me.x), fy = (c0.y + 110 - me.y), a = Math.atan2(fy, fx), r = 110 + Math.sin(G.t * 5) * 8;
+    if (Math.hypot(fx, fy) > 160) { const hx = VW / 2 + (me.x - cam.x) * z, hy = VH / 2 + (me.y - 60 - cam.y) * z; ctx.save(); ctx.translate(hx + Math.cos(a) * r, hy + Math.sin(a) * r); ctx.rotate(a); ctx.fillStyle = '#FFD25A'; ctx.strokeStyle = '#231A36'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(24, 0); ctx.lineTo(-12, -16); ctx.lineTo(-4, 0); ctx.lineTo(-12, 16); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
+    if (!D.aMarche) { const t = VW < 400 ? 'Glisse le doigt jusqu\'au feu' : 'Glisse le doigt pour marcher jusqu\'au feu', y = VH - 150; ctx.save(); ctx.font = `bold ${VW < 360 ? 15 : 17}px Trebuchet MS, sans-serif`; ctx.textAlign = 'center'; const w = ctx.measureText(t).width + 30; ctx.fillStyle = 'rgba(35,26,54,.88)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(VW / 2 - w / 2, y - 24, w, 38, 19) : ctx.rect(VW / 2 - w / 2, y - 24, w, 38); ctx.fill(); ctx.fillStyle = '#FFE2A8'; ctx.fillText(t, VW / 2, y + 2); const k = (G.t % 1.6) / 1.6; ctx.globalAlpha = 1 - k; ctx.fillStyle = '#F7EFDF'; ctx.beginPath(); ctx.arc(VW / 2 - 40 + k * 80, y + 50, 12, 0, 7); ctx.fill(); ctx.restore(); }
+  }
   // flèche vers mon donjon quand il est hors de l'écran
   const camp = D.carte.camps[D.vous];
   const dkx = camp.x - cam.x, dky = camp.y - cam.y;
