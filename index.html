@@ -978,8 +978,10 @@ function drawSlot(s,layer){
 }
 function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
 function seeThrough(o,w,h){const H=G.hero;return !H.dead&&Math.abs(o.x-H.x)<w*.55&&H.y<o.y-6&&H.y>o.y-h;}
+// largeur de la souche selon l'arbre : son tronc a la même épaisseur que celui de l'arbre (tronc de la souche ≈ 53 % de son image)
+const SOUCHE={'sapin-l':.37,'sapin-s':.37,'pin-l':.24,'chene-l':.33,'chene-s':.31,'bouleau-l':.33};
 function drawTree(t){if(t.thorn){if(t.wood<=0){if(!t.hides)drawStatic('ronce-coupee',t.x,t.y,t.w*.6);return;}const sh=t.shake>0?Math.sin(t.shake*60)*.04:0;drawStatic(t.k,t.x,t.y,t.w,{rot:sh});return;}
-  if(t.wood<=0){if(t.cutT==null)t.cutT=G.t;const al=1-(G.t-t.cutT-40)/3;if(al<=0){t.gone=true;return;}drawStatic('souche-l',t.x,t.y,t.w*.55,{a:Math.min(1,al)});return;}shadow(t.x,t.y,t.w*.7);const sh=t.shake>0?Math.sin(t.shake*60)*.03:0;drawStatic(t.k,t.x,t.y,t.w,{rot:sh,a:seeThrough(t,t.w,t.w*1.25)?.38:1});}
+  if(t.wood<=0){if(t.cutT==null)t.cutT=G.t;const al=1-(G.t-t.cutT-40)/3;if(al<=0){t.gone=true;return;}drawStatic('souche-l',t.x,t.y,t.w*(SOUCHE[t.k]||.35),{a:Math.min(1,al)});return;}shadow(t.x,t.y,t.w*.7);const sh=t.shake>0?Math.sin(t.shake*60)*.03:0;drawStatic(t.k,t.x,t.y,t.w,{rot:sh,a:seeThrough(t,t.w,t.w*1.25)?.38:1});}
 function drawRock(r){if(r.stone<=0){drawStatic('gravats',r.x,r.y,110);return;}shadow(r.x,r.y,130);const f=r.stone/r.max;const k=r.filon?'filon':f>.67?'rocher-l':f>.34?'rocher-fissure':'rocher-casse';const sh=r.shake>0?Math.sin(r.shake*70)*3:0;drawStatic(k,r.x+sh,r.y,r.filon?150:135);}
 function drawPost(n){drawStatic(G.age?'pilier':'poteau',n.x,n.y+3,G.age?54:38);}
 const TOWERS=[['tour-bois1',140,.25],['tour-pierre',140,.27],['tour-chateau',118,.5]];
