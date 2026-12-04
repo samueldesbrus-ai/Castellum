@@ -189,6 +189,11 @@ export class Stats {
       let o; try { const t = await req.text(); if (t.length > 300) return json({ ok: false }, 413); o = JSON.parse(t); } catch (e) { return json({ ok: false }, 400); }
       const id = String(o.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 12), e = String(o.e || '');
       if (id.length < 6 || !EVTS.includes(e)) return json({ ok: false }, 400);
+      // la fiche du joueur : son prénom s'il l'a donné, sa dernière visite, le chapitre le plus loin, ses duels
+      const nom = String(o.nom || '').replace(/[<>&"]/g, '').trim().slice(0, 18), pk = 'p:' + id, P = (await this.st.get(pk)) || { nom: '', premier: Date.now(), vu: 0, ch: 0, duels: 0, victoires: 0 };
+      if (nom) P.nom = nom; P.vu = Date.now();
+      if (e === 'chapitre') P.ch = Math.max(P.ch, Math.min(10, +o.ch || 1)); if (e === 'duel') P.duels++; if (e === 'victoire') P.victoires++;
+      await this.st.put(pk, P);
       const d = jour(Date.now()), k = 'j:' + d, J = (await this.st.get(k)) || { joueurs: [], visites: 0, campagne: 0, duel: 0, victoire: 0, chapitres: {} };
       if (e === 'visite') { J.visites++; if (!J.joueurs.includes(id) && J.joueurs.length < 5000) J.joueurs.push(id); if (!(await this.st.get('id:' + id))) { await this.st.put('id:' + id, d); await this.st.put('total', ((await this.st.get('total')) || 0) + 1); } }
       else if (e === 'chapitre') { const c = Math.max(1, Math.min(10, +o.ch || 1)); J.chapitres[c] = (J.chapitres[c] || 0) + 1; }
@@ -199,15 +204,19 @@ export class Stats {
     const L = [];
     for (let i = 0; i < 30; i++) { const d = jour(Date.now() - i * 86400e3), J = await this.st.get('j:' + d); if (J) L.push({ jour: d, joueurs: J.joueurs.length, visites: J.visites, campagne: J.campagne, duel: J.duel, victoire: J.victoire || 0, chapitres: J.chapitres }); }
     const total = (await this.st.get('total')) || 0;
-    if (url.pathname === '/stats.json') return json({ joueursDifferents: total, jours: L });
+    const P = [...(await this.st.list({ prefix: 'p:' })).values()].sort((a, b) => b.vu - a.vu).slice(0, 60);
+    const quand = t => { const m = (Date.now() - t) / 60000; return m < 60 ? `il y a ${Math.max(1, Math.round(m))} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : new Date(t).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit' }); };
+    if (url.pathname === '/stats.json') return json({ joueursDifferents: total, jours: L, joueurs: P });
     const ch = o => Object.entries(o || {}).sort((a, b) => a[0] - b[0]).map(([c, n]) => `<span>ch.${c}&nbsp;:&nbsp;${n}</span>`).join(' ') || '–';
     const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ex Ruinis — fréquentation</title>
 <style>body{margin:0;background:#231A36;color:#F7EFDF;font-family:Trebuchet MS,sans-serif;padding:18px}h1{color:#FFE2A8;margin:0 0 4px;font-size:26px}p{color:#D9CCE8;margin:4px 0 14px}
 .k{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 18px}.k div{background:#352A55;border-radius:14px;padding:10px 14px}.k b{display:block;font-size:26px;color:#FFE2A8}
 table{border-collapse:collapse;width:100%;font-size:14px}.w{overflow-x:auto}th,td{padding:8px 6px;border-bottom:1px solid #45386A;text-align:right}th:first-child,td:first-child{text-align:left}th{color:#F0A25A;font-weight:700}td span{display:inline-block;margin-left:6px;font-size:13px;color:#D9CCE8}</style></head><body>
-<h1>Ex Ruinis — fréquentation</h1><p>Comptage anonyme : un identifiant tiré au hasard par appareil. Heure de Paris.</p>
+<h1>Ex Ruinis — fréquentation</h1><p>Un identifiant tiré au hasard par appareil, et le prénom si le joueur l'a donné. Heure de Paris.</p>
 <div class="k"><div><b>${total}</b>appareils différents depuis le début</div><div><b>${L[0] && L[0].jour === jour(Date.now()) ? L[0].joueurs : 0}</b>aujourd'hui</div><div><b>${L.reduce((a, j) => a + j.duel, 0)}</b>duels lancés (30 j)</div><div><b>${L.reduce((a, j) => a + j.victoire, 0)}</b>campagnes gagnées (30 j)</div></div>
-<div class="w"><table><tr><th>Jour</th><th>Joueurs</th><th>Ouvert.</th><th>Camp.</th><th>Duels</th><th>Chapitres</th></tr>
+<h2 style="color:#FFE2A8;font-size:20px;margin:18px 0 6px">Les joueurs</h2><div class="w"><table><tr><th>Prénom</th><th>Vu</th><th>Chapitre</th><th>Duels</th></tr>
+${P.map(p => `<tr><td>${p.nom || '<i style="opacity:.6">sans prénom</i>'}${p.victoires ? ' 👑' : ''}</td><td>${quand(p.vu)}</td><td>${p.ch || '–'}</td><td>${p.duels}</td></tr>`).join('') || '<tr><td colspan="4">Personne pour l\'instant.</td></tr>'}</table></div>
+<h2 style="color:#FFE2A8;font-size:20px;margin:18px 0 6px">Jour par jour</h2><div class="w"><table><tr><th>Jour</th><th>Joueurs</th><th>Ouvert.</th><th>Camp.</th><th>Duels</th><th>Chapitres</th></tr>
 ${L.map(j => `<tr><td>${j.jour.slice(8, 10)}/${j.jour.slice(5, 7)}</td><td>${j.joueurs}</td><td>${j.visites}</td><td>${j.campagne}</td><td>${j.duel}</td><td>${ch(j.chapitres)}</td></tr>`).join('') || '<tr><td colspan="6">Pas encore de visite.</td></tr>'}
 </table></div><p style="margin-top:14px">Joueurs : appareils différents du jour · Ouvert. : ouvertures du jeu · Camp. : campagnes lancées ou reprises · Chapitres : chapitres commencés.</p></body></html>`;
     return new Response(html, { headers: { ...CORS, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });

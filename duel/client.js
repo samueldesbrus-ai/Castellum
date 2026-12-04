@@ -16,7 +16,7 @@ export function signal(e, extra) {
   try {
     if (Q.has('bot') || window.DUEL_BOT || /^(localhost|127\.)/.test(location.hostname)) return;
     let id = localStorage.getItem('exr-id'); if (!id) { id = Math.random().toString(36).slice(2, 12); localStorage.setItem('exr-id', id); }
-    navigator.sendBeacon(SERVEUR + '/stats/evt', JSON.stringify({ id, e, ...(extra || {}) }));
+    navigator.sendBeacon(SERVEUR + '/stats/evt', JSON.stringify({ id, e, nom: memo.get('nom', ''), ...(extra || {}) }));
   } catch (x) {}
 }
 try { if (!sessionStorage.getItem('exr-vu')) { sessionStorage.setItem('exr-vu', '1'); setTimeout(() => signal('visite'), 1500); } } catch (x) {}
@@ -701,10 +701,21 @@ brancherUI({
   objectifs: () => { const b = document.getElementById('robj'); if (b) b.click(); },
 });
 document.getElementById('dpause').onclick = () => { if (D.mode === 'campagne' && D.actif) pauseCampagne(); };
+// le prénom du joueur, demandé une fois (il sert au duel et à savoir qui joue)
+function demanderNom(suite) {
+  if (memo.get('nom', '') || memo.get('nomDemande', false)) return suite();
+  memo.set('nomDemande', true);
+  let el = document.getElementById('cnom'); if (!el) { el = document.createElement('div'); el.id = 'cnom'; document.body.appendChild(el); }
+  el.style.cssText = 'position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(20,14,34,.8)';
+  el.innerHTML = '<div style="background:#2E2448;border-radius:22px;padding:20px;width:min(340px,88vw);text-align:center;color:#F7EFDF"><h2 style="margin:0 0 6px;color:#FFE2A8">Comment t\'appelles-tu ?</h2><p style="margin:0 0 12px;opacity:.85">Ton prénom s\'affiche dans les duels, et Samuel saura qui joue.</p><input id="cnomin" maxlength="18" placeholder="Ton prénom" style="width:100%;box-sizing:border-box;font-size:18px;padding:10px 12px;border-radius:12px;border:2px solid #6B5A92;background:#F7EFDF;color:#231A36"><button class="btn" id="cnomok" style="display:block;width:100%;margin:12px 0 4px">C\'est parti</button><button class="btn" id="cnomnon" style="display:block;width:100%;background:transparent;color:#D9CCE8;box-shadow:none;font-size:15px">Passer</button></div>';
+  const fin = () => { el.remove(); suite(); };
+  document.getElementById('cnomok').onclick = () => { const v = document.getElementById('cnomin').value.replace(/[<>]/g, '').trim().slice(0, 18); if (v) { memo.set('nom', v); choix.nom = v; signal('visite'); } fin(); };
+  document.getElementById('cnomnon').onclick = fin;
+}
 window.CAMPAGNE = {
   info: infoCampagne, aube: aubeDispo,
-  nouvelle: () => { effaceCampagne(); lancerCampagne({}); },
-  continuer: () => lancerCampagne({ reprise: true }),
+  nouvelle: () => demanderNom(() => { effaceCampagne(); lancerCampagne({}); }),
+  continuer: () => demanderNom(() => lancerCampagne({ reprise: true })),
   reprendreAube: () => lancerCampagne({ reprise: true, aube: true }),
 };
 
