@@ -563,7 +563,7 @@ function finDuel(f) {
 function dessiner() {
   const me = D.h[D.vous];
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = '#1b4d48'; ctx.fillRect(0, 0, VW, VH);
-  const z = ZOOM * .92, sx = D.sec ? (Math.random() - .5) * D.sec : 0, sy = D.sec ? (Math.random() - .5) * D.sec : 0;
+  const z = ZOOM * .92 * (D.zk || 1), sx = D.sec ? (Math.random() - .5) * D.sec : 0, sy = D.sec ? (Math.random() - .5) * D.sec : 0;
   ctx.setTransform(DPR * z, 0, 0, DPR * z, DPR * (VW / 2 - cam.x * z + sx), DPR * (VH / 2 - cam.y * z + sy));
   const vx0 = cam.x - VW / 2 / z - 50, vx1 = cam.x + VW / 2 / z + 50, vy0 = cam.y - VH / 2 / z - 50, vy1 = cam.y + VH / 2 / z + 300;
   if (!D.pat && IMG.herbe && IMG.herbe.width) D.pat = ctx.createPattern(IMG.herbe, 'repeat');
@@ -582,7 +582,13 @@ function dessiner() {
   for (const t of D.arbres) if (vis(t.x, t.y)) L.push([t.y, () => drawTree(t)]);
   for (const r of D.rochers) if (vis(r.x, r.y)) L.push([r.y, () => drawRock(r)]);
   for (const r of D.filons) if (vis(r.x, r.y)) L.push([r.y, () => drawRock(r)]);
-  (D.carte.coffres || []).forEach((c, i) => { if (!vis(c.x, c.y) || !voit(c.x, c.y)) return; const ouvert = D.S && D.S.coffres && D.S.coffres[i]; L.push([c.y, () => { shadow(c.x, c.y, 60); drawStatic(ouvert ? 'coffre-ouvert' : 'coffre', c.x, c.y, 82); }]); });
+  // un coffre ouvert reste visible un instant, puis disparaît (comme tout ce qui a servi)
+  (D.carte.coffres || []).forEach((c, i) => {
+    if (!vis(c.x, c.y) || !voit(c.x, c.y)) return; const ouvert = D.S && D.S.coffres && D.S.coffres[i], t0 = D.coffreT && D.coffreT[i];
+    if (ouvert && (t0 == null || G.t - t0 > 3)) return;
+    const a = ouvert ? Math.max(0, 1 - Math.max(0, G.t - t0 - 1.8) / 1.2) : 1;
+    L.push([c.y, () => { ctx.save(); ctx.globalAlpha = a; shadow(c.x, c.y, 60); drawStatic(ouvert ? 'coffre-ouvert' : 'coffre', c.x, c.y, 82, { s: ouvert ? 1 + (G.t - t0) * .05 : 1 + Math.sin(G.t * 2.4 + i) * .03 }); ctx.restore(); }]);
+  });
   D.carte.camps.forEach((c, i) => { if (vis(c.x, c.y)) L.push(...dessinerCamp(c, i)); });
   D.h.forEach((H, i) => {
     const p = D.joueurs[i]; if (!p || p.heros === 'corvin') return;
@@ -689,6 +695,18 @@ function dessinerMini() {
 
 initRoyaume(D, envoyer);
 initRecit(D, envoyer);
+document.addEventListener('gesturestart', e => e.preventDefault()); // iPhone : pas de zoom de la page entière
+// zoom : deux doigts sur la carte (ou la molette), entre une vue large et une vue rapprochée
+D.zk = Math.min(1.6, Math.max(.55, +memo.get('zoom', 1) || 1));
+{
+  const doigts = new Map(), cvz = document.getElementById('c');
+  const ecart = () => { const [a, b] = [...doigts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  cvz.addEventListener('pointerdown', e => { if (!D.actif) return; doigts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (doigts.size === 2) { D.pince = { d0: ecart(), z0: D.zk }; if (typeof joy !== 'undefined') joy.on = false; } }, true);
+  addEventListener('pointermove', e => { if (!doigts.has(e.pointerId)) return; doigts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (D.pince && doigts.size >= 2) { D.zk = Math.min(1.6, Math.max(.55, D.pince.z0 * ecart() / Math.max(20, D.pince.d0))); if (typeof joy !== 'undefined') joy.on = false; } });
+  const fin = e => { if (!doigts.delete(e.pointerId)) return; if (D.pince && doigts.size < 2) { D.pince = null; D.pinceT = performance.now() + 350; memo.set('zoom', Math.round(D.zk * 100) / 100); if (typeof joy !== 'undefined') joy.on = false; } };
+  addEventListener('pointerup', fin); addEventListener('pointercancel', fin);
+  cvz.addEventListener('wheel', e => { if (!D.actif) return; e.preventDefault(); D.zk = Math.min(1.6, Math.max(.55, D.zk * (e.deltaY > 0 ? .9 : 1.1))); memo.set('zoom', Math.round(D.zk * 100) / 100); }, { passive: false });
+}
 D.texteObj = texteObjectif; D.panObj = panneauObjectifs;
 
 // ---------------------------------------------------------------- la campagne solo (même moteur que le duel)

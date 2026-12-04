@@ -22,6 +22,9 @@ css.textContent = `
 @media (max-width:350px){#rbar{gap:5px}#rbar .btn{font-size:14px;padding:8px 9px}}
 #rbar .btn.sec{background:#45386A;color:#F7EFDF}
 .rpanel{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 76px);width:min(520px,94vw);max-height:58vh;overflow-y:auto;background:rgba(35,26,54,.95);border-radius:20px;padding:14px 16px;z-index:7;color:#F7EFDF;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.vole{position:fixed;left:0;top:0;width:28px;height:28px;z-index:40;pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}
+#rchoix{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 82px);z-index:9;width:min(440px,92vw);box-sizing:border-box;background:rgba(35,26,54,.94);border:2px solid #FFD25A;border-radius:16px;padding:10px 12px;color:#F7EFDF;font-size:15px;line-height:1.3;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+#rchoix b{color:#FFE2A8}#rchoix button{display:block;margin:8px auto 0;border:0;border-radius:12px;background:#45386A;color:#F7EFDF;font-size:15px;padding:7px 18px}
 .rpanel h3{margin:0 0 6px;font-size:20px;color:#FFE2A8;padding-right:44px}
 .rpanel .rx{position:sticky;float:right;top:0;margin:-4px -6px 0 8px;width:40px;height:40px;border-radius:50%;border:0;background:#45386A;color:#F7EFDF;font-size:20px;font-weight:700;cursor:pointer;z-index:2}
 .rpanel p{margin:4px 0;font-size:14px;color:#D9CCE8}
@@ -161,6 +164,7 @@ export function initRoyaume(etat, envoi) {
   cv.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
   cv.addEventListener('pointerup', e => {
     if (!down || !D.actif) return;
+    if (D.pince || D.pinceT > performance.now()) { down = null; return; }
     const court = performance.now() - down.t < 350 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 14; down = null;
     if (court) toucher(e.clientX, e.clientY);
   });
@@ -204,7 +208,7 @@ function unites(L) {
 }
 export function recevoirEvt(m) {
   const mien = m.j === D.vous;
-  if (m.t === 'impot' && mien) { toast('L\'aube se lève : +' + m.n + ' or d\'impôt', 2.6); if (typeof snd === 'function') snd('bourse', .6); setTimeout(() => carte('impot'), 1200); }
+  if (m.t === 'impot' && mien) { const dj = donjonDe(D.S, D.vous); if (dj) { const c = centreBat(dj); voler('or', c.x, c.y - 160, Math.min(10, Math.ceil(m.n / 3))); } toast('L\'aube se lève : +' + m.n + ' or d\'impôt', 2.6); if (typeof snd === 'function') snd('bourse', .6); setTimeout(() => carte('impot'), 1200); }
   if (m.t === 'fini' && mien && m.type === 'caserne' && m.niv === 1) setTimeout(() => carte('caserne'), 800);
   if (m.t === 'fini' && mien && m.type === 'siege') setTimeout(() => carte('siege'), 800);
   if (m.t === 'fini' && mien && m.type === 'moulin' && m.niv === 1) setTimeout(() => carte('moulin'), 800);
@@ -228,11 +232,12 @@ export function recevoirEvt(m) {
     if (m.x != null) { eclats(m.x, m.y, w && w.pierre ? 'pierre' : 'bois'); secousse(w && w.pierre ? 6 : 3); }
   }
   if (m.t === 'raid' && mien) { toast('Des pillards approchent de ton royaume !', 3); snd2('cor-ennemi', .7); setTimeout(() => carte('raid'), 1500); }
-  if (m.t === 'butin' && mien) snd2('piece', .4, m.x, m.y);
-  if (m.t === 'coffre' && D.S) { (D.S.coffres || (D.S.coffres = []))[m.i] = m.j + 1; if (mien) { toast('Coffre trouvé : +' + m.n + ' or', 2.2); if (typeof snd === 'function') snd('bourse', .7); } }
+  if (m.t === 'butin' && mien) { snd2('piece', .4, m.x, m.y); if (m.x != null) voler('or', m.x, m.y - 40, Math.min(5, Math.ceil(m.n / 2))); }
+  if (m.t === 'coffre' && D.S) { (D.S.coffres || (D.S.coffres = []))[m.i] = m.j + 1; (D.coffreT || (D.coffreT = {}))[m.i] = G.t; if (mien) { toast('Coffre trouvé : +' + m.n + ' or', 2.2); if (typeof snd === 'function') snd('bourse', .7); const c = D.carte.coffres[m.i]; if (c) voler('or', c.x, c.y - 40, Math.min(10, Math.ceil(m.n / 3))); } }
   if (m.t === 'vil' && mien) { toast('Un nouveau villageois rejoint ton royaume', 2.2); if (typeof snd === 'function') snd('niveau', .35); }
   if (m.t === 'murs' && mien) { toast('Palissade terminée : tes gens passent par les portes', 2.4); if (typeof snd === 'function') snd('palissade', .5); }
   if (m.t === 'plein' && mien) toast('Ton héros est chargé : rapporte tout au donjon', 2.2);
+  if (m.t === 'depot' && mien && m.x != null) for (const k of ['bois', 'pierre', 'or']) if (m[k]) voler(k, m.x, m.y - 60, Math.min(4, m[k]));
   if (m.t === 'depot' && mien) { const L = ['bois', 'pierre', 'or'].filter(k => m[k]).map(k => m[k] + ' ' + k); toast('Déposé : ' + L.join(', '), 1.8); if (typeof snd === 'function') snd('bourse', .4); }
 }
 function noeuds(L) {
@@ -363,6 +368,25 @@ function ouvrirPanel(html, ui) {
 }
 export function fermerPanneau() { if (D && D.ui) fermerPanel(); }
 const ouvrirPanelF = Object.assign((h, u) => ouvrirPanel(h, u), { fermer: () => fermerPanel() });
+// des icônes qui volent d'un point de la carte jusqu'à la réserve en haut de l'écran
+function voler(k, x, y, n) {
+  const i = ['bois', 'pierre', 'or'].indexOf(k), cible = rhud.children[i]; if (!cible || !n) return;
+  const z = ZOOM * .92 * (D.zk || 1), sx = (x - cam.x) * z + VW / 2, sy = (y - cam.y) * z + VH / 2, r = cible.getBoundingClientRect();
+  for (let q = 0; q < n; q++) setTimeout(() => {
+    const im = document.createElement('img'); im.src = ICO[k]; im.className = 'vole'; document.body.appendChild(im);
+    const dx = (Math.random() - .5) * 60, a = im.animate([{ transform: `translate(${sx - 14}px,${sy - 14}px) scale(.6)`, opacity: 0 }, { transform: `translate(${sx - 14 + dx}px,${sy - 60}px) scale(1.1)`, opacity: 1, offset: .25 }, { transform: `translate(${r.left + 6}px,${r.top + r.height / 2 - 14}px) scale(.8)`, opacity: 1 }], { duration: 750 + q * 20, easing: 'cubic-bezier(.4,.1,.6,1)' });
+    a.onfinish = () => { im.remove(); cible.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 180 }); if (typeof snd === 'function' && q === n - 1) snd('piece', .35); };
+  }, q * 70);
+}
+// le bandeau qui reste affiché tant qu'une recrue attend sa destination
+function bandeauChoix() {
+  let el = document.getElementById('rchoix');
+  if (!D.choix) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'rchoix'; document.body.appendChild(el); }
+  const c = D.choix;
+  el.innerHTML = c.vil ? '<b>Où l\'envoyer ?</b> Touche un 🌲 arbre, un 🪨 rocher, un ⛏️ filon ou un 🔨 chantier. Touche ton donjon pour le laisser choisir seul.' : `<b>${c.ids.length > 1 ? c.ids.length + ' soldats' : 'Soldat'} : où ?</b> Touche un lieu à garder, ou une tour pour y poster un archer.`;
+  const b = document.createElement('button'); b.textContent = 'Annuler'; b.onclick = e => { e.stopPropagation(); D.choix = null; bandeauChoix(); }; el.appendChild(b);
+}
 function rafraichirPanel() { if (D.ui === 'vil') menuVillageois(); else if (D.ui === 'bat' && D.sel) menuBatiment(D.sel); else if (D.ui === 'cons') menuConstruire(); }
 
 function menuConstruire() {
@@ -384,11 +408,11 @@ function menuVillageois() {
   const j = D.vous, R = D.S.rep[j], pop = population({ vil: [...D.vil.values()] }, j), cap = capacite(D.S, j);
   const occupes = R.bois + R.pierre + R.or, file = D.S.form[j] || [];
   const ch = D.S.bat.filter(b => b.j === j && b.ch != null).length;
-  let h = `<h3>Villageois · ${pop}/${cap}</h3><p>Répartis le travail. Chacun va à la ressource la plus proche et rapporte au dépôt le plus proche.${ch ? ` ${ch} chantier${ch > 1 ? 's' : ''} en cours : un villageois par chantier quitte sa tâche.` : ''}</p>`;
+  let h = `<h3>Villageois · ${pop}/${cap}</h3><p>Choisis combien vont à chaque ressource. Chacun va à la plus proche et rapporte au dépôt le plus proche.${ch ? ` ${ch} chantier${ch > 1 ? 's' : ''} en cours : un villageois par chantier quitte sa tâche.` : ''}</p>`;
   for (const k of ['bois', 'pierre', 'or']) {
     h += `<div class="ligne"><span><img src="${ICO[k]}" alt="" style="width:22px;vertical-align:middle"> ${k === 'or' ? 'Or (filons éloignés, risqué)' : k[0].toUpperCase() + k.slice(1)}</span><span class="pm"><button data-k="${k}" data-d="-1">−</button><b>${R[k]}</b><button data-k="${k}" data-d="1">+</button></span></div>`;
   }
-  h += `<p>${Math.max(0, pop - occupes)} au repos près du donjon.</p>`;
+  { const libres = Math.max(0, pop - occupes); h += `<p>${libres ? `${libres} villageois sans consigne travaille${libres > 1 ? 'nt' : ''} tout seul${libres > 1 ? 's' : ''}, là où il manque le plus de bois ou de pierre.` : 'Chaque villageois suit ta consigne.'} Pour en envoyer un à un endroit précis : touche-le, puis touche l'arbre, le rocher, le filon ou le chantier.</p>`; }
   const plein = pop + file.length >= cap;
   h += `<div class="act"><button class="btn" id="rform" ${plein || !peutPayer(mesRes(), VIL_COUT) || file.length >= 3 ? 'disabled' : ''}>Former un villageois ${coutHtml(VIL_COUT, mesRes())}</button></div>`;
   if (file.length) h += `<p>En formation : ${file.length} (prochain dans ${Math.ceil(file[0])} s)</p>`;
@@ -525,13 +549,13 @@ function majTrace() {
 }
 export function traceActif() { return !!(D && D.trace); }
 
-function ecranVersMonde(sx, sy) { const z = ZOOM * .92; return { x: cam.x + (sx - VW / 2) / z, y: cam.y + (sy - VH / 2) / z }; }
+function ecranVersMonde(sx, sy) { const z = ZOOM * .92 * (D.zk || 1); return { x: cam.x + (sx - VW / 2) / z, y: cam.y + (sy - VH / 2) / z }; }
 
 function toucher(sx, sy) {
   const w = ecranVersMonde(sx, sy);
   if (D.trace) return;
   if (D.choix) {
-    const c = D.choix; D.choix = null;
+    const c = D.choix; D.choix = null; bandeauChoix();
     if (Math.hypot(w.x - c.x, w.y - c.y) > 50) { envoyer({ t: 'ordre', ids: c.ids, x: Math.round(w.x), y: Math.round(w.y) }); D.ordreFx = { x: w.x, y: w.y, t: 0 }; if (typeof snd === 'function') snd('touche', .4); toast(c.vil ? 'En route !' : 'À vos ordres !', 1.4); }
     return;
   }
@@ -546,8 +570,7 @@ function toucher(sx, sy) {
     // les soldats voisins viennent avec (même groupe)
     rec.ids = [rec.id];
     if (!rec.vil) for (const u of D.uni.values()) if (u.j === D.vous && u.id !== rec.id && UNITES[u.type].siege === UNITES[D.uni.get(rec.id).type].siege && Math.hypot(u.x - rec.x, u.y - rec.y) < 170) rec.ids.push(u.id);
-    D.choix = rec; fermerPanel();
-    toast(rec.vil ? 'Touche un lieu : arbre, rocher, chantier… (ou ton donjon pour la rendre au panneau)' : (rec.ids.length > 1 ? rec.ids.length + ' soldats' : 'Soldat') + ' : touche un lieu à garder, ou une tour pour y poster un archer', 3.2);
+    D.choix = rec; fermerPanel(); bandeauChoix();
     if (typeof snd === 'function') snd('touche', .4); carte('ordre');
     return;
   }
@@ -792,6 +815,18 @@ function dessinerUnite(u, mort) {
 export function dessinerFleches() {
   if (!D) return;
   for (const f of D.boulets || []) { const t = Math.min(1, f.t), x = f.a[0] + (f.b[0] - f.a[0]) * t, y = f.a[1] + (f.b[1] - f.a[1]) * t - Math.sin(t * Math.PI) * 260; ctx.fillStyle = '#5A5048'; ctx.beginPath(); ctx.arc(x, y, 11, 0, 7); ctx.fill(); ctx.fillStyle = '#8A8078'; ctx.beginPath(); ctx.arc(x - 3, y - 3, 5, 0, 7); ctx.fill(); }
+  // une recrue attend sa destination : un cercle autour d'elle, et les lieux possibles qui clignotent doucement
+  if (D.choix) {
+    const c = D.choix, o = c.vil ? D.vil.get(c.id) : D.uni && D.uni.get(c.id), p = Math.sin(G.t * 6) * .5 + .5;
+    if (o) { ctx.save(); ctx.strokeStyle = '#FFD25A'; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(o.x, o.y + 2, 34 + p * 6, 13 + p * 2, 0, 0, 7); ctx.stroke(); ctx.restore(); }
+    if (c.vil && o) {
+      const z = ZOOM * .92 * (D.zk || 1), R = Math.max(VW, VH) / z * .7, cible = (x, y) => { if (Math.abs(x - cam.x) > R || Math.abs(y - cam.y) > R) return; ctx.beginPath(); ctx.ellipse(x, y + 4, 30, 11, 0, 0, 7); ctx.stroke(); };
+      ctx.save(); ctx.strokeStyle = `rgba(255,226,168,${.35 + p * .45})`; ctx.lineWidth = 3; ctx.setLineDash([8, 6]);
+      for (const a of D.arbres) if (a.wood > 0) cible(a.x, a.y); for (const r of D.rochers) if (r.stone > 0) cible(r.x, r.y); for (const r of D.filons) if (r.stone > 0) cible(r.x, r.y);
+      for (const b of D.S.bat) if (b.j === D.vous && b.ch != null) { const q = centreBat(b); cible(q.x, q.y + 60); }
+      ctx.restore();
+    }
+  }
   if (D.ordreFx) { const f = D.ordreFx, k = f.t / .8; ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#FFE2A8'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(f.x, f.y, 20 + k * 50, (20 + k * 50) * .4, 0, 0, 7); ctx.stroke(); ctx.restore(); }
   if (!D.fleches) return;
   ctx.save(); ctx.strokeStyle = '#3A2A1A'; ctx.lineWidth = 3; ctx.lineCap = 'round';
@@ -889,7 +924,7 @@ export function dessinerNuit() {
   const f = nuitForce(); if (f <= 0.01 || !D.S) return;
   if (!nuitC) nuitC = document.createElement('canvas');
   if (nuitC.width !== Math.ceil(VW / 2) || nuitC.height !== Math.ceil(VH / 2)) { nuitC.width = Math.ceil(VW / 2); nuitC.height = Math.ceil(VH / 2); }
-  const n = nuitC.getContext('2d'), z = ZOOM * .92, s = .5;
+  const n = nuitC.getContext('2d'), z = ZOOM * .92 * (D.zk || 1), s = .5;
   n.globalCompositeOperation = 'source-over'; n.clearRect(0, 0, nuitC.width, nuitC.height);
   n.fillStyle = `rgba(16,18,52,${.62 * f})`; n.fillRect(0, 0, nuitC.width, nuitC.height);
   n.globalCompositeOperation = 'destination-out';

@@ -597,8 +597,10 @@ export function pasEco(S, carte, grille, dt, heros, evts) {
   for (let j = 0; j < S.res.length; j++) {
     const L = S.vil.filter(v => v.j === j && !v.chantier && !v.ordre), R = S.rep[j];
     let i = 0;
-    for (const res of ['bois', 'pierre', 'or']) for (let k = 0; k < R[res] && i < L.length; k++) L[i++].tache = res;
-    for (; i < L.length; i++) L[i].tache = null;
+    for (const res of ['bois', 'pierre', 'or']) for (let k = 0; k < R[res] && i < L.length; k++) { L[i].auto = false; L[i++].tache = res; }
+    // les villageois sans consigne ne restent pas les bras croisés : ils vont où la réserve est la plus basse (bois ou pierre)
+    const n = { bois: R.bois, pierre: R.pierre }, r = S.res[j];
+    for (; i < L.length; i++) { const k = r.bois + n.bois * 25 <= r.pierre + n.pierre * 25 ? 'bois' : 'pierre'; n[k]++; L[i].auto = true; L[i].tache = L[i].tache === 'bois' || L[i].tache === 'pierre' ? (Math.abs((r.bois + n.bois * 25) - (r.pierre + n.pierre * 25)) < 60 ? L[i].tache : k) : k; }
     for (const v of S.vil) if (v.j === j && v.ordre && !v.chantier) v.tache = v.ordre.res || null;
   }
   for (const v of S.vil) {
@@ -684,7 +686,7 @@ function recolteHeros(S, carte, dt, evts) {
         J.depT = (J.depT || 0) - dt;
         if (J.depT <= 0) {
           J.depT = .025; C[k]--; const n = 1 + bonusDepot(S, ou, k, 1); S.res[j][k] += n; J.dep = J.dep || { bois: 0, pierre: 0, or: 0 }; J.dep[k] += n;
-          if (!chargeHeros(J)) { evts.push({ t: 'depot', j, ...J.dep }); J.dep = null; }
+          if (!chargeHeros(J)) { evts.push({ t: 'depot', j, ...J.dep, x: Math.round(J.x), y: Math.round(J.y) }); J.dep = null; }
         }
       }
     }
