@@ -1,7 +1,7 @@
 // Ex Ruinis — duel, étape 2 côté navigateur : ressources, villageois, construction sur hexagones, jour et nuit.
 import { HEROS } from './monde.js';
 import { UNITES, TYPES_U, RECRUES, armee, armeeMax, coutU, engins, MAX_SIEGE } from './combat.js';
-import { orientable, orientVers, orientDe, BAT, CONSTRUCTIBLES, STOCK, CYCLE, JOUR, NUIT, VIL_COUT, hexVersMonde, mondeVersHex, coinsHex, cases, centreBat, placementOk, coutPour, peutPayer, capacite, population, impotDe, donjonDe, phaseDuJour, grilleAvecBat, DIRS, MUR, SEG, panLibre, portesAuto, coutMurs, mursDepuis, indexMurs, vueBat, nomBat, RENFORT, imgBat, COR, SUBITE, zoneChantier } from './regles.js';
+import { orientable, orientVers, orientDe, BAT, CONSTRUCTIBLES, STOCK, CYCLE, JOUR, NUIT, VIL_COUT, hexVersMonde, mondeVersHex, coinsHex, cases, centreBat, placementOk, coutPour, peutPayer, capacite, population, impotDe, donjonDe, phaseDuJour, grilleAvecBat, DIRS, MUR, SEG, panLibre, portesAuto, coutMurs, mursDepuis, indexMurs, vueBat, nomBat, RENFORT, valeurVente, imgBat, COR, SUBITE, zoneChantier } from './regles.js';
 
 let D = null, envoyer = null;
 const NOMS_RES = { bois: 'bois', pierre: 'pierre', or: 'or' };
@@ -21,6 +21,7 @@ css.textContent = `
 @media (max-width:420px){#rbar{gap:7px;width:max-content;max-width:98vw}#rbar .btn{white-space:nowrap;font-size:16px;padding:9px 12px}#rbar .btn.ico{padding:3px 6px}#rbar .btn.ico img{width:34px;height:34px}}
 @media (max-width:350px){#rbar{gap:5px}#rbar .btn{font-size:14px;padding:8px 9px}}
 #rbar .btn.sec{background:#45386A;color:#F7EFDF}
+.rpanel .act.vente{margin-top:10px;border-top:1px dashed rgba(0,0,0,.18);padding-top:10px}.rpanel .btn.vend{background:#8A5A2B;color:#F7EFDF}.rpanel .btn.vend.sur{background:#C0392B}.rpanel .pvente{font-size:13px;opacity:.75;margin-top:4px}
 .rpanel{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 76px);width:min(520px,94vw);max-height:58vh;overflow-y:auto;background:rgba(35,26,54,.95);border-radius:20px;padding:14px 16px;z-index:7;color:#F7EFDF;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .vole{position:fixed;left:0;top:0;width:28px;height:28px;z-index:40;pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}
 #rchoix{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 82px);z-index:9;width:min(440px,92vw);box-sizing:border-box;background:rgba(35,26,54,.94);border:2px solid #FFD25A;border-radius:16px;padding:10px 12px;color:#F7EFDF;font-size:15px;line-height:1.3;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.5)}
@@ -224,6 +225,10 @@ export function recevoirEvt(m) {
   if (m.t === 'soldat' && mien) { toast(UNITES[m.type].nom + ' prêt : il suit ton héros', 1.8); snd2('epee', .4); D.nbSoldats = (D.nbSoldats || 0) + 1; if (D.nbSoldats === 2) setTimeout(() => carte('soldat'), 600); if (D.nbSoldats === 4) setTimeout(() => carte('ordre'), 600); }
   if (m.t === 'herosTombe') { toast(mien ? 'Ton héros est tombé ! Il se relève au donjon dans 10 s' : 'Le héros adverse est tombé !', 2.6); snd2('mort', .6); }
   if (m.t === 'herosRevient' && mien) toast('Ton héros se relève', 1.6);
+  if (m.t === 'vente') {
+    if (mien) { const L = ['bois', 'pierre', 'or'].filter(k => m[k] > 0); toast(L.length ? 'Vendu : ' + L.map(k => '+' + m[k] + ' ' + k).join(', ') : 'Démoli', 2); L.forEach((k, i) => setTimeout(() => voler(k, m.x, m.y - 60, Math.min(6, Math.ceil(m[k] / 8))), i * 160)); }
+    eclats(m.x, m.y, 'bois'); snd2('palissade', .45, m.x, m.y); return;
+  }
   if (m.t === 'batTombe') { toast(mien ? 'Un de tes bâtiments est détruit !' : 'Bâtiment ennemi détruit !', 2); if (m.x != null) { (D.ruines || (D.ruines = [])).push({ x: m.x, y: m.y, t: 0 }); secousse(mien ? 10 : 6); } snd2('palissade', .7, m.x, m.y); }
   if (m.t === 'murTombe') {
     snd2('palissade', .5, m.x, m.y); if (mien) toast('Une brèche dans ta palissade !', 2);
@@ -474,11 +479,21 @@ function menuBatiment(id) {
     if (b.type === 'caserne') h += (b.niv < 3 ? `<p>${b.niv < 2 ? 'Archers : caserne niveau 2. ' : ''}Cavaliers : caserne niveau 3.</p>` : '') + '<p>Les lanciers arrêtent les cavaliers, les cavaliers fondent sur les archers, les archers usent les lanciers. Ton armée suit ton héros ; avec le drapeau, elle marche seule.</p>';
     else h += '<p>' + UNITES.catapulte.texte + '</p>';
   }
+  const vv = valeurVente(b, monHeros());
+  const sur = D.venteSur === b.id && performance.now() - D.venteT < 3000, libV = b.ch != null && !b.niv ? 'Annuler le chantier' : 'Vendre';
+  if (vv) h += `<div class="act vente"><button class="btn vend${sur ? ' sur' : ''}" id="rvend">${sur ? 'Sûr ? Touche encore' : libV} <span class="cout">${Object.entries(vv).filter(([, n]) => n > 0).map(([k, n]) => `<span><img src="${ICO[k]}" alt="">+${n}</span>`).join('') || '<span>+0</span>'}</span></button></div><p class="pvente">${b.ch != null && !b.niv ? 'Tout ce que tu as payé te revient.' : 'Rapporte la moitié de ce qu\'il a coûté' + (b.pv < (b.max || B.pv[Math.max(0, b.niv - 1)]) * .98 ? ', moins s\'il est abîmé' : '') + ', et libère la place.'}</p>`;
   if (b.type === 'tour' && b.niv >= 2 && (b.arch || 1) < 2) h += `<div class="act"><button class="btn sec" id="rrenf" ${peutPayer(r, RENFORT) ? '' : 'disabled'}>🏹 Poster un 2e archer en renfort ${coutHtml(RENFORT, r)}</button></div>`;
   ouvrirPanel(h, 'bat');
   const a = document.getElementById('ramel'); if (a) a.onclick = () => envoyer({ t: 'amel', id: b.id });
   const v = document.getElementById('rbvil'); if (v) v.onclick = () => menuVillageois();
   const rf = document.getElementById('rrenf'); if (rf) rf.onclick = () => envoyer({ t: 'renfort', id: b.id });
+  // vendre en deux touches, pour ne jamais vendre par mégarde
+  const vd = document.getElementById('rvend');
+  if (vd) vd.onclick = () => {
+    if (!(D.venteSur === b.id && performance.now() - D.venteT < 3000)) { D.venteSur = b.id; D.venteT = performance.now(); menuBatiment(b.id); setTimeout(() => { if (D.venteSur === b.id && D.ui === 'bat' && D.sel === b.id) menuBatiment(b.id); }, 3050); return; }
+    D.venteSur = null; envoyer({ t: 'vente', id: b.id }); fermerPanneau();
+  };
+
   panel.querySelectorAll('[data-u]').forEach(x => x.onclick = () => envoyer({ t: 'recrue', type: x.dataset.u }));
 }
 

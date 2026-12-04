@@ -106,6 +106,18 @@ export function coutPour(type, niv, heros) {
   for (const r in n.cout) c[r] = Math.ceil(n.cout[r] * k);
   return c;
 }
+// vendre un bâtiment : la moitié de tout ce qu'il a coûté (moins s'il est abîmé), et tout le chantier en cours
+export const VENTE = .5;
+export function valeurVente(b, heros) {
+  const B = BAT[b.type]; if (!B || !CONSTRUCTIBLES.includes(b.type)) return null;
+  const v = { bois: 0, pierre: 0, or: 0 }, pvMax = b.max || B.pv[Math.max(0, b.niv - 1)] || 1;
+  const etat = b.niv ? Math.max(.3, Math.min(1, b.pv / pvMax)) : 1;
+  for (let n = 0; n < b.niv; n++) { const c = coutPour(b.type, n, heros) || {}; for (const k in c) v[k] += c[k] * VENTE * etat; }
+  if (b.ch != null) { const c = coutPour(b.type, b.niv, heros) || {}; for (const k in c) v[k] += c[k]; }
+  if ((b.arch || 0) >= 2) v.or += RENFORT.or * VENTE;
+  for (const k in v) v[k] = Math.floor(v[k]);
+  return v;
+}
 export function peutPayer(res, c) { return !!c && Object.entries(c).every(([k, v]) => (res[k] || 0) >= v); }
 export function payer(res, c) { for (const k in c) res[k] -= c[k]; }
 
@@ -421,6 +433,16 @@ export function commande(S, carte, j, heros, m) {
     b.ch = b.chT = BAT[b.type].niveaux[b.niv].t; b.amel = true;
     return null;
   }
+  if (m.t === 'vente') {
+    const b = S.bat.find(x => x.id === m.id && x.j === j); if (!b) return 'Bâtiment introuvable';
+    const v = valeurVente(b, heros); if (!v) return 'Ce bâtiment ne se vend pas';
+    for (const k in v) res[k] += v[k];
+    for (const o of S.vil) if (o.chantier === b.id) { o.chantier = null; if (o.ordre && o.ordre.bat) o.ordre = null; }
+    S.bat = S.bat.filter(x => x !== b); S.batChange = true;
+    const c = centreBat(b);
+    (S.evtsCmd || (S.evtsCmd = [])).push({ t: 'vente', j, type: b.type, x: Math.round(c.x), y: Math.round(c.y), ...v });
+    return null;
+  }
   if (m.t === 'form') {
     if (population(S, j) + S.form[j].length >= capacite(S, j)) return 'Plus de place : construis une maison';
     if (S.form[j].length >= 4) return 'File de formation pleine';
@@ -554,6 +576,7 @@ function marche(v, p, arret, dt, grille, carte, S) {
 }
 
 export function pasEco(S, carte, grille, dt, heros, evts) {
+  if (S.evtsCmd) { evts.push(...S.evtsCmd); S.evtsCmd = null; }
   recolteHeros(S, carte, dt, evts);
   // jour, nuit, impôt à l'aube
   const cyc = Math.floor(S.t / CYCLE);

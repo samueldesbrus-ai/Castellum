@@ -4,7 +4,7 @@ import { pasHeros } from './monde.js';
 import { pasEco, commande, grilleAvecBat, repousseMurs } from './regles.js';
 import { initCombat, pasCombat, commandeCombat } from './combat.js';
 
-export const COMMANDES = ['cons', 'amel', 'form', 'rep', 'mur', 'renfort', 'recrue', 'drapeau', 'ordre'];
+export const COMMANDES = ['cons', 'amel', 'form', 'rep', 'mur', 'renfort', 'recrue', 'drapeau', 'ordre', 'vente'];
 
 export function commandeJoueur(S, carte, j, m) {
   const heros = S.joueurs[j].heros;
