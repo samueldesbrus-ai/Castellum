@@ -11,6 +11,16 @@ import { initRecit, recevoirCampagne, borne, dessinerLimite, avancerCampagne, de
 const Q = new URLSearchParams(location.search);
 const SERVEUR = Q.get('serveur') || (/^(localhost|127\.)/.test(location.hostname) ? 'http://127.0.0.1:8787' : 'https://ex-ruinis.samuel-desbrus.workers.dev');
 const WS = SERVEUR.replace(/^http/, 'ws');
+// fréquentation anonyme (voir /stats sur le serveur) : un identifiant tiré au hasard, gardé sur l'appareil
+export function signal(e, extra) {
+  try {
+    if (Q.has('bot') || window.DUEL_BOT || /^(localhost|127\.)/.test(location.hostname)) return;
+    let id = localStorage.getItem('exr-id'); if (!id) { id = Math.random().toString(36).slice(2, 12); localStorage.setItem('exr-id', id); }
+    navigator.sendBeacon(SERVEUR + '/stats/evt', JSON.stringify({ id, e, ...(extra || {}) }));
+  } catch (x) {}
+}
+try { if (!sessionStorage.getItem('exr-vu')) { sessionStorage.setItem('exr-vu', '1'); setTimeout(() => signal('visite'), 1500); } } catch (x) {}
+window.EXR_SIGNAL = signal;
 const LIEN = location.origin + location.pathname;
 let LOCAL = Q.has('bot') || !!window.DUEL_BOT; // duel hors ligne contre un bot (aussi : « S'entraîner contre un bot »)
 
@@ -333,6 +343,7 @@ const BROUILLARD = 160, VUE_HEROS = 950, VUE_CAMP = 1250;
 let fogC = null;
 
 function entrerJeu() {
+  if (D.mode !== 'campagne' && !LOCAL && D.code) { try { const k = 'exr-duel-compte-' + D.code; if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, '1'); signal('duel'); } } catch (x) {} }
   fermer();
   D.actif = true;
   running = false;
@@ -678,6 +689,7 @@ function lancerCampagne(opts) {
   quitter(true); fermerTout();
   D.mode = 'campagne'; D.code = 'SOLO'; D.volontaire = false; D.refus = false; D.ch = 1; D.objs = []; D.camp = null; D.permis = null; D.plafond = null;
   D.optsCampagne = opts || {};
+  signal('campagne');
   if (typeof sndInit === 'function') sndInit();
   $('start').classList.add('hidden');
   ouvrirSocket();

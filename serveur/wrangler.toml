@@ -7,6 +7,14 @@ workers_dev = true
 name = "SALLE"
 class_name = "Salle"
 
+[[durable_objects.bindings]]
+name = "STATS"
+class_name = "Stats"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Salle"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Stats"]

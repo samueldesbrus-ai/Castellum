@@ -77,6 +77,7 @@ export function recevoirCampagne(m) {
     { const k = CHAPITRES.findIndex((C, i) => C && i > m.ch && C.plafond > (m.plafond || 0)); D.plafondCh = k > 0 ? CHAPITRES[k].titre : null; }
     D.objs = m.objs || []; D.objVus = D.objs.map(o => o.fait);
     if (m.libre) { D.objs = []; return true; }
+    if (m.nouveau && window.EXR_SIGNAL) window.EXR_SIGNAL('chapitre', { ch: m.ch });
     if (m.nouveau && m.recit) {
       const [img, titre, texte] = m.recit;
       bandeau(nomChapitre(m.ch), m.titre);
@@ -203,6 +204,7 @@ function finCampagne(gagne, m) {
   if (gagne) {
     el.innerHTML = `<div class="c"><img src="a/ico-couronne.webp" alt="" style="width:110px;margin:-6px auto 2px;display:block"><h2 style="color:#FFE2A8">Victoire !</h2><p>Corvin est tombé, les Écorcheurs sont dispersés : la vallée est libre. Parti d'une ruine, le prince a rebâti un royaume en ${m.jours} jour${m.jours > 1 ? 's' : ''}.</p><p class="q">« Ce n'est pas le nom ou les richesses qui font un prince, mais la grandeur de son âme. »</p><button class="btn" id="cfc">Continuer dans ton fief</button><button class="btn" id="cfa" style="background:#45386A;color:#F7EFDF">Retour à l'accueil</button></div>`;
     try { localStorage.setItem('castellum-victoire', '1'); } catch (e) {}
+    if (window.EXR_SIGNAL) window.EXR_SIGNAL('victoire');
     if (typeof musicNow === 'function') musicNow('victoire');
   } else {
     el.innerHTML = `<div class="c"><h2 style="color:#FF9C8A">Le donjon est tombé…</h2><p>Les hommes du baron ont pris ton donjon. Mais un prince se relève : reprends à l'aube du dernier jour.</p><button class="btn" id="cfd">Reprendre à l'aube</button><button class="btn" id="cfa" style="background:#45386A;color:#F7EFDF">Retour à l'accueil</button></div>`;
