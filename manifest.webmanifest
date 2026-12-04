@@ -1,2 +1,32 @@
-{"name":"Ex Ruinis — la reconquête du prince","short_name":"Ex Ruinis","start_url":"./","scope":"./","display":"fullscreen","orientation":"any","background_color":"#231A36","theme_color":"#231A36","lang":"fr",
- "icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"}]}
+{
+ "name": "Ex Ruinis — la reconquête du prince",
+ "short_name": "Ex Ruinis",
+ "description": "Un prince déchu. Une ruine. Un royaume à rebâtir.",
+ "start_url": "./",
+ "scope": "./",
+ "display": "fullscreen",
+ "orientation": "any",
+ "background_color": "#231A36",
+ "theme_color": "#231A36",
+ "lang": "fr",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
