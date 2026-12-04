@@ -14,12 +14,12 @@ JS = """async (K) => {
 async def main():
     import os; os.makedirs(OUT, exist_ok=True)
     async with async_playwright() as p:
-        br = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
+        br = await p.chromium.launch(**({'executable_path':'/usr/bin/google-chrome'} if __import__('os').path.exists('/usr/bin/google-chrome') else {}))
         pg = await (await br.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True)).new_page()
         errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and '404' not in m.text else None)
-        await pg.add_init_script("localStorage.setItem('castellum-intro','1')")
+        await pg.add_init_script("localStorage.setItem('castellum-intro','1');localStorage.setItem('exruinis-nomDemande','true')")
         await pg.goto('http://127.0.0.1:8000/'); await pg.wait_for_function("!document.getElementById('play').disabled", timeout=90000)
         await pg.click('#play'); await pg.wait_for_timeout(1500)
         await pg.evaluate(JS, K)

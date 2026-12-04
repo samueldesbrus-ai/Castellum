@@ -3,7 +3,7 @@
 // au-delà du fleuve. Un « metteur en scène » déroule les chapitres, les objectifs, les nuits d'attaque.
 // La salle tourne dans la page, comme le duel contre un bot ; elle se sauvegarde dans le navigateur.
 import { genCarte, heroDepart, VERSION, distRiviere } from './monde.js';
-import { placementOk, initEco, grilleAvecBat, vilCompact, ecoCompact, STOCK, BAT, centreBat, donjonDe, mondeVersHex, hexVersMonde, indexMurs, population, CYCLE, JOUR, assurePortes, SEG, MUR, cases } from './regles.js';
+import { placementOk, initEco, grilleAvecBat, vilCompact, ecoCompact, STOCK, BAT, centreBat, donjonDe, mondeVersHex, hexVersMonde, indexMurs, population, CYCLE, JOUR, assurePortes, SEG, MUR, cases, skinErrant } from './regles.js';
 import { initCombat, uniCompact, nouvelle, UNITES } from './combat.js';
 import { pasPartie, commandeJoueur, COMMANDES } from './partie.js';
 
@@ -291,7 +291,7 @@ export class SalleCampagne {
       if (!S.errants[i] || Math.hypot(J.x - p.x, (J.y - p.y) * 1.2) > 190) return;
       if (population(S, 0) >= this.capa()) { if (!this.plein || this.plein < S.t - 8) { this.plein = S.t; this.envoi({ t: 'msg', txt: 'Plus de place pour lui : construis une maison' }); } return; }
       S.errants[i] = 0; st.errants++;
-      S.vil.push({ id: S.nid++, j: 0, x: p.x + 40, y: p.y + 30, dir: 0, etat: 'repos', tache: null, cible: null, charge: 0, porte: null, t: 0, chantier: null });
+      S.vil.push({ id: S.nid++, j: 0, x: p.x + 40, y: p.y + 30, dir: 0, etat: 'repos', tache: null, cible: null, charge: 0, porte: null, t: 0, chantier: null, skin: skinErrant(i) });
       this.envoi({ t: 'evt', t2: 'errant', x: p.x, y: p.y }); this.envoieEco();
     });
     // la nuit : les attaques selon le chapitre (une nuit sur deux, de plus en plus fortes)

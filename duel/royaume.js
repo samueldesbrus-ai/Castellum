@@ -1,7 +1,7 @@
 // Ex Ruinis — duel, étape 2 côté navigateur : ressources, villageois, construction sur hexagones, jour et nuit.
 import { HEROS } from './monde.js';
 import { UNITES, TYPES_U, RECRUES, armee, armeeMax, coutU, engins, MAX_SIEGE } from './combat.js';
-import { BAT, CONSTRUCTIBLES, STOCK, CYCLE, JOUR, NUIT, VIL_COUT, hexVersMonde, mondeVersHex, coinsHex, cases, centreBat, placementOk, coutPour, peutPayer, capacite, population, impotDe, donjonDe, phaseDuJour, grilleAvecBat, DIRS, MUR, SEG, panLibre, portesAuto, coutMurs, mursDepuis, indexMurs, vueBat, nomBat, RENFORT, imgBat, COR, SUBITE, zoneChantier } from './regles.js';
+import { orientable, orientVers, orientDe, BAT, CONSTRUCTIBLES, STOCK, CYCLE, JOUR, NUIT, VIL_COUT, hexVersMonde, mondeVersHex, coinsHex, cases, centreBat, placementOk, coutPour, peutPayer, capacite, population, impotDe, donjonDe, phaseDuJour, grilleAvecBat, DIRS, MUR, SEG, panLibre, portesAuto, coutMurs, mursDepuis, indexMurs, vueBat, nomBat, RENFORT, imgBat, COR, SUBITE, zoneChantier } from './regles.js';
 
 let D = null, envoyer = null;
 const NOMS_RES = { bois: 'bois', pierre: 'pierre', or: 'or' };
@@ -245,10 +245,10 @@ function noeuds(L) {
 }
 function villageois(L, force) {
   const vus = new Set();
-  for (const [id, j, x, y, dir, etat, porte] of L) {
+  for (const [id, j, x, y, dir, etat, porte, , sk] of L) {
     vus.add(id);
     let v = D.vil.get(id);
-    if (!v) { v = { id, j, x, y, dir, animT: Math.random() * 2, skin: id % 12 }; D.vil.set(id, v); }
+    if (!v) { v = { id, j, x, y, dir, animT: Math.random() * 2, skin: sk >= 0 ? sk : id % 12 }; D.vil.set(id, v); }
     const now = performance.now(), dts = v.t0 ? (now - v.t0) / 1000 : 0;
     if (dts > .03 && dts < .6 && v.sx != null) { v.vx = (x - v.sx) / dts; v.vy = (y - v.sy) / dts; } else if (v.sx == null) { v.vx = 0; v.vy = 0; }
     v.t0 = now; v.sx = x; v.sy = y; v.dir = dir; v.etat = etat; v.porte = porte;
@@ -461,10 +461,12 @@ function menuBatiment(id) {
 // ---------------------------------------------------------------- placement sur les hexagones
 function debutPlacement(type) {
   fermerPanel();
-  D.place = { type, rot: 0, q: null, r: null };
+  D.place = { type, rot: 0, q: null, r: null, o: null };
   majPlacement();
   rplace.classList.remove('hidden'); rbar.classList.add('hidden');
 }
+// l'orientation du bâtiment en cours de pose : vers le donjon, tant que le joueur ne l'a pas changée
+const oriPlace = P => P.o != null ? P.o : orientVers(D.S, D.vous, { type: P.type, q: P.q, r: P.r, rot: P.rot });
 function finPlacement() { if (!D) return; D.place = null; rplace.classList.add('hidden'); if (D.actif) rbar.classList.remove('hidden'); }
 function majPlacement() {
   const P = D.place; if (!P) return;
@@ -472,9 +474,11 @@ function majPlacement() {
   const ok = P.q != null && placementOk(D.S, D.carte, D.vous, P.type, P.q, P.r, P.rot).every(Boolean);
   rplace.innerHTML = `<div class="aide">${P.q == null ? 'Touche la carte là où tu veux poser : ' + B.nom.toLowerCase() : ok ? 'Emplacement libre ✓' : 'Emplacement gêné (en rouge) ou hors de ton territoire'}</div>` +
     (B.forme.length > 1 ? '<button class="btn sec" id="prot">↻ Tourner</button>' : '') +
+    (orientable(P.type) && P.q != null ? '<button class="btn sec" id="pori">⇆ Façade</button>' : '') +
     `<button class="btn" id="pok" ${ok && peutPayer(r, c) ? '' : 'disabled'}>Poser ${coutHtml(c, r)}</button><button class="btn sec" id="pno">Annuler</button>`;
   const t = document.getElementById('prot'); if (t) t.onclick = () => { P.rot = (P.rot + 1) % 6; majPlacement(); };
-  document.getElementById('pok').onclick = () => { envoyer({ t: 'cons', type: P.type, q: P.q, r: P.r, rot: P.rot }); finPlacement(); };
+  const fo = document.getElementById('pori'); if (fo) fo.onclick = () => { P.o = (oriPlace(P) + 1) % 4; majPlacement(); };
+  document.getElementById('pok').onclick = () => { envoyer({ t: 'cons', type: P.type, q: P.q, r: P.r, rot: P.rot, ...(orientable(P.type) ? { o: oriPlace(P) } : {}) }); finPlacement(); };
   document.getElementById('pno').onclick = finPlacement;
 }
 
@@ -625,6 +629,13 @@ function dessinerVil(v, col) {
   if (v.porte && PORTE_ICO[v.porte]) drawStatic(PORTE_ICO[v.porte], v.x + 4, v.y - 95, v.porte === 3 ? 26 : 34, { foot: .5 });
 }
 
+// l'image d'un bâtiment selon son orientation (vue de dos « -dos » quand elle existe, sinon la face retournée)
+const DOS = new Set([]); // les bâtiments dont la vue de dos existe (a/bat/<nom>-dos.webp)
+function imageOrientee(n, o) {
+  if (o & 2) { const d = n + '-dos'; if (DOS.has(n)) { if (!IMG[d]) charge(d); if (IMG[d] && IMG[d].width) return { n: d, flip: !!(o & 1) }; } return { n, flip: !(o & 1) }; }
+  return { n, flip: !!(o & 1) };
+}
+
 function dessinerBat(b, col) {
   const B = BAT[b.type], c = centreBat(b);
   const lvl = Math.max(0, b.niv - 1), w = B.w[lvl];
@@ -639,10 +650,11 @@ function dessinerBat(b, col) {
   // un de mes chantiers : la zone où mon héros peut le bâtir lui-même (comme dans Kingshot)
   if (b.ch != null && b.j === D.vous) { const me = D.h[D.vous], R = zoneChantier(b), dedans = me && Math.hypot(c.x - me.x, (c.y + 60 - me.y) * 1.2) <= R; ctx.save(); ctx.setLineDash([18, 12]); ctx.lineDashOffset = -G.t * 20; ctx.strokeStyle = dedans ? 'rgba(255,214,120,.9)' : 'rgba(255,226,168,.5)'; ctx.lineWidth = dedans ? 5 : 3; ctx.beginPath(); ctx.ellipse(c.x, c.y + 60, R, R / 1.2, 0, 0, 7); ctx.stroke(); ctx.restore(); }
   if (b.type === 'donjon') return; // le donjon est dessiné avec le camp
+  let cote = -1; // côté du fanion (suit le miroir)
   if (!B.socle && b.niv > 0) shadow(c.x, c.y, w * .7);
   // un chantier qui monte : fondations, échafaudage, puis presque fini
   if (b.niv === 0) { const p = b.chT ? 1 - b.ch / b.chT : 0, im = p < .12 ? 'bat/ch-terre' : p < .34 ? 'bat/ch-fondation' : p < .67 ? 'bat/ch-echafaudage' : 'bat/ch-avance'; const ww = B.forme.length > 1 ? 330 : B.forme.length > 2 ? 380 : 300; drawStatic(IMG[im] && IMG[im].width ? im : 'chantier', c.x, c.y + 100, ww, { foot: .985 }); }
-  else if (B.socle) { const n = imgBat(b, D.carte); if (!IMG[n]) charge(n); drawStatic(n, c.x, c.y + 100, w, { foot: .985 }); }
+  else if (B.socle) { const n0 = imgBat(b, D.carte); if (!IMG[n0]) charge(n0); const im = orientable(b.type) ? imageOrientee(n0, orientDe(D.S, b)) : { n: n0, flip: false }; cote = im.flip ? 1 : -1; drawStatic(im.n, c.x, c.y + 100, w, { foot: .985, flip: im.flip }); }
   else drawStatic(B.img[lvl], c.x, c.y + 30, w);
   if (b.ch != null && b.niv > 0) drawStatic('chantier', c.x + w * .28, c.y + 30, 110);
   // un bâtiment abîmé fume
@@ -654,7 +666,7 @@ function dessinerBat(b, col) {
     if (IMG[sh] && IMG[sh].width) for (let k = 0; k < (b.arch || 1); k++) drawCell(sh, 0, 0, c.x + (k ? 22 : (b.arch > 1 ? -18 : 0)), top, .5 * .85 / .74 * .74);
     else charge(sh);
   }
-  if (b.niv > 0 && !B.decor) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(c.x - w * .35, c.y - 40); ctx.lineTo(c.x - w * .35, c.y - 84); ctx.lineTo(c.x - w * .35 + 30, c.y - 74); ctx.lineTo(c.x - w * .35, c.y - 64); ctx.fill(); }
+  if (b.niv > 0 && !B.decor) { const fx = c.x + cote * w * .35; ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(fx, c.y - 40); ctx.lineTo(fx, c.y - 84); ctx.lineTo(fx - cote * 30, c.y - 74); ctx.lineTo(fx, c.y - 64); ctx.fill(); }
 }
 
 // ---------------------------------------------------------------- remparts
@@ -866,7 +878,8 @@ export function dessinerGrille(vx0, vy0, vx1, vy1) {
 export function dessinerFantome() {
   const P = D.place; if (!P || P.q == null) return;
   const b = { type: P.type, q: P.q, r: P.r, rot: P.rot, niv: 1 }, c = centreBat(b), B = BAT[P.type];
-  ctx.save(); ctx.globalAlpha = .6; drawStatic(B.img[0], c.x, c.y + (B.socle ? 100 : 30), B.w[0], B.socle ? { foot: .985 } : {}); ctx.restore();
+  const im = orientable(P.type) ? imageOrientee(B.img[0], oriPlace(P)) : { n: B.img[0], flip: false };
+  ctx.save(); ctx.globalAlpha = .6; drawStatic(im.n, c.x, c.y + (B.socle ? 100 : 30), B.w[0], B.socle ? { foot: .985, flip: im.flip } : { flip: im.flip }); ctx.restore();
 }
 
 // la nuit : obscurité bleutée, éclairée autour du héros, des feux et des maisons

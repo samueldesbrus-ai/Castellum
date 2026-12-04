@@ -2,7 +2,7 @@
 // les ponts effondrés, les limites des terres connues, la pause, la victoire et la défaite.
 // La partie elle-même tourne dans duel/campagne.js (SalleCampagne), sur le même moteur que le duel.
 import { LIEUX, CHAPITRES } from './campagne.js';
-import { donjonDe, centreBat } from './regles.js';
+import { donjonDe, centreBat, skinErrant } from './regles.js';
 import { montrerCarte } from './royaume.js';
 
 let D = null, envoyer = null, ui = null;
@@ -170,7 +170,7 @@ export function dessinCampagne(L, vis, voit) {
     if (!E[i] || !vis(p.x, p.y) || !voit(p.x, p.y)) return;
     L.push([p.y - 5, () => { shadow(p.x + 40, p.y, 70); drawStatic('feu-errant', p.x + 40, p.y + 4, 120); }]);
     L.push([p.y + 30, () => {
-      const o = { skin: (i * 5 + 3) % 12, dir: 2 }, t = G.t + i;
+      const o = { skin: skinErrant(i), dir: 2 }, t = G.t + i;
       if (typeof drawVil === 'function' && drawVil(o, 'repos', reposFrame(t), p.x - 30, p.y + 30, .73)) {} else drawCell('errant', 2, 0, p.x - 30, p.y + 30, .82);
       const me = D.h[D.vous];
       if (me && Math.hypot(me.x - p.x, me.y - p.y) < 520) { const y = p.y - 105 - Math.abs(Math.sin(G.t * 3)) * 6; ctx.fillStyle = 'rgba(35,26,54,.86)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(p.x - 104, y - 26, 148, 30, 10) : ctx.rect(p.x - 104, y - 26, 148, 30); ctx.fill(); ctx.fillStyle = '#F7D9A8'; ctx.font = 'bold 14px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Approche-toi', p.x - 30, y - 6); }

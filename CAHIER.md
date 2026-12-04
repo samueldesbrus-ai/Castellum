@@ -72,6 +72,11 @@ Ses 4 réponses avant de dormir :
 - Le dessin de base (planches, arbres, feu, son, cartes) reste dans `index.html`, partagé par les deux modes.
 - Chaque nouveau mécanisme est expliqué par une carte pédagogique la première fois (principe hérité de Mala Luna).
 
+## Orientation des bâtiments (4 déc.)
+- 4 orientations : face, face en miroir, dos, dos en miroir (`o` = 0 à 3 dans `S.bat`). Par défaut tournés vers le donjon ; bouton « ⇆ Façade » à la pose.
+- Vues de dos : `a/bat/<nom>-dos.webp`, déclarées dans `DOS` (`duel/royaume.js`). Sans vue de dos, la face est retournée. Cahier des charges : `outils/VUES-DE-DOS.md`.
+- Un errant garde son apparence en devenant villageois (`skinErrant`, transmis dans `vilCompact`).
+
 ## Ordres aux recrues (décidé le 3 déc., solo et duel)
 - On touche une recrue (villageois ou soldat), puis un lieu ou un bâtiment.
 - Arrivée selon l'endroit : arbre/rocher/filon → elle y récolte ; chantier → elle construit ; tour → elle s'y poste ; ailleurs → elle garde l'endroit.

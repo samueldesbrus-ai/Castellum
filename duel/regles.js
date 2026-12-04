@@ -114,6 +114,15 @@ export function centreBat(b) {
   const L = cases(b.type, b.q, b.r, b.rot || 0).map(([q, r]) => hexVersMonde(q, r));
   return { x: L.reduce((s, p) => s + p.x, 0) / L.length, y: L.reduce((s, p) => s + p.y, 0) / L.length };
 }
+// L'orientation d'un bâtiment dessiné en trois-quarts : o = 0 face (entrée vers le bas-gauche), 1 face en miroir (bas-droite),
+// 2 de dos (entrée vers le haut-droite), 3 de dos en miroir (haut-gauche). Par défaut, il regarde vers le donjon.
+export const orientable = type => !!BAT[type] && BAT[type].socle && !BAT[type].decor && type !== 'donjon';
+export function orientVers(S, j, b) {
+  const d = S && donjonDe(S, j); if (!d || d === b) return 0;
+  const c = centreBat(b), k = centreBat(d), dx = k.x - c.x, dy = k.y - c.y;
+  return dy >= -40 ? (dx > 0 ? 1 : 0) : (dx < 0 ? 3 : 2);
+}
+export const orientDe = (S, b) => b.o == null ? orientVers(S, b.j, b) : b.o & 3;
 
 // ---------------------------------------------------------------- remparts tracés librement
 // Une palissade suit le doigt : une suite de pans droits d'environ SEG de long, à n'importe quel angle.
@@ -393,7 +402,9 @@ export function commande(S, carte, j, heros, m) {
     if (!placementOk(S, carte, j, type, q, r, rot).every(Boolean)) return 'Emplacement occupé ou hors de ton territoire';
     const c = coutPour(type, 0, heros); if (!peutPayer(res, c)) return 'Pas assez de ressources';
     payer(res, c);
-    S.bat.push({ id: S.nid++, type, j, q, r, rot, niv: 0, pv: Math.round(BAT[type].pv[0] * .3), ch: BAT[type].niveaux[0].t, chT: BAT[type].niveaux[0].t });
+    const nb = { id: S.nid++, type, j, q, r, rot, niv: 0, pv: Math.round(BAT[type].pv[0] * .3), ch: BAT[type].niveaux[0].t, chT: BAT[type].niveaux[0].t };
+    if (orientable(type)) nb.o = m.o == null ? orientVers(S, j, nb) : (m.o | 0) & 3;
+    S.bat.push(nb);
     S.batChange = true;
     return null;
   }
@@ -703,9 +714,11 @@ function recolteHeros(S, carte, dt, evts) {
 
 // vue compacte des villageois pour le réseau
 const ETATS = { repos: 0, marche: 1, travail: 2 }, PORTE = { bois: 1, pierre: 2, or: 3 };
-export function vilCompact(S) { return S.vil.map(v => [v.id, v.j, Math.round(v.x), Math.round(v.y), v.dir | 0, ETATS[v.etat] || 0, v.charge ? PORTE[v.porte] : 0, v.ordre ? 1 : 0]); }
+export function vilCompact(S) { return S.vil.map(v => [v.id, v.j, Math.round(v.x), Math.round(v.y), v.dir | 0, ETATS[v.etat] || 0, v.charge ? PORTE[v.porte] : 0, v.ordre ? 1 : 0, v.skin == null ? -1 : v.skin]); }
+// l'apparence d'un errant (et du villageois qu'il devient) : la même partout
+export const skinErrant = i => (i * 5 + 3) % 12;
 export function ecoCompact(S) {
-  return { res: S.res, rep: S.rep, form: S.form.map(f => f.map(x => Math.round(x * 10) / 10)), bat: S.bat.map(b => ({ id: b.id, type: b.type, j: b.j, q: b.q, r: b.r, rot: b.rot || 0, niv: b.niv, pv: b.pv, ch: b.ch == null ? null : Math.round(b.ch * 10) / 10, chT: b.chT || null, arch: b.arch || 0, ...(b.max ? { max: b.max } : {}), ...(b.cache ? { cache: 1 } : {}) })),
+  return { res: S.res, rep: S.rep, form: S.form.map(f => f.map(x => Math.round(x * 10) / 10)), bat: S.bat.map(b => ({ id: b.id, type: b.type, j: b.j, q: b.q, r: b.r, rot: b.rot || 0, ...(b.o != null ? { o: b.o } : {}), niv: b.niv, pv: b.pv, ch: b.ch == null ? null : Math.round(b.ch * 10) / 10, chT: b.chT || null, arch: b.arch || 0, ...(b.max ? { max: b.max } : {}), ...(b.cache ? { cache: 1 } : {}) })),
     coffres: S.coffres || [], camps: S.camps || [], formU: (S.formU || []).map(F => F.map(f => [f.type, Math.round(f.t * 10) / 10])),
     murs: (S.murs || []).map(w => [w.id, w.j, w.a.x, w.a.y, w.b.x, w.b.y, w.porte ? 1 : 0, w.niv, Math.round(w.pv), w.ch == null ? -1 : Math.round(w.ch * 10) / 10, w.pierre ? 1 : 0]) };
 }
