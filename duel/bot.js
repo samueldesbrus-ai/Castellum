@@ -16,17 +16,24 @@ export class Bot {
     const men = (S.unites || []).find(u => u.j !== j && Math.hypot(u.x - dj.x, u.y - dj.y) < 900);
     if (men) but = { x: men.x, y: men.y };
     else if (J.drapeau && (S.unites || []).filter(u => u.j === j).length >= 4) but = { x: J.drapeau.x + (j ? 120 : -120), y: J.drapeau.y + 80 };
-    else if (chargeHeros(J) >= capHeros(S, j) - 1) but = { x: dj.x, y: dj.y + 200 };
+    else if (chargeHeros(J) >= capHeros(S, j) - 1 || (this.retour && chargeHeros(J) > 0)) { this.retour = true; but = { x: dj.x, y: dj.y + 200 }; }
     else {
+      this.retour = false;
       if (!this.arbre || S.noeuds.a[this.arbre.i] <= 0) {
-        let best = null, bd = 1e9; carte.arbres.forEach((a, i) => { if (S.noeuds.a[i] <= 0) return; const d = Math.hypot(a.x - dj.x, a.y - dj.y); if (d < bd && d > 300) { bd = d; best = { i, x: a.x, y: a.y } } });
+        let best = null, bd = 1e9; carte.arbres.forEach((a, i) => { if (S.noeuds.a[i] <= 0 || (this.evite && this.evite.has(i))) return; const d = Math.hypot(a.x - dj.x, a.y - dj.y); if (d < bd && d > 300) { bd = d; best = { i, x: a.x, y: a.y } } });
         this.arbre = best;
       }
-      if (this.arbre) but = { x: this.arbre.x + (this.arbre.x < dj.x ? 55 : -55), y: this.arbre.y + 20 };
+      if (this.arbre) but = { x: this.arbre.x + (this.arbre.x < dj.x ? 50 : -50), y: this.arbre.y + 12, arbre: this.arbre };
     }
     if (!but) { J.ix = 0; J.iy = 0; return; }
+    // coincé (un rocher, un tronc) : un pas de côté, puis on change d'arbre
+    this.chk = (this.chk || 0) + dt;
+    if (this.chk > 1.5) { this.chk = 0; const p = this.pos; this.pos = { x: J.x, y: J.y }; if (p && Math.hypot(J.x - p.x, J.y - p.y) < 25 && (J.ix || J.iy)) { this.cote = -(this.cote || 1); this.det = { t: .8, x: -J.iy * this.cote, y: J.ix * this.cote }; if (but.arbre) { (this.evite || (this.evite = new Set())).add(but.arbre.i); this.arbre = null; } } }
+    if (this.det && this.det.t > 0) { this.det.t -= dt; J.ix = this.det.x; J.iy = this.det.y; return; }
     const dx = but.x - J.x, dy = but.y - J.y, l = Math.hypot(dx, dy);
-    if (l < 30) { J.ix = 0; J.iy = 0; return; }
+    // assez près de l'arbre pour couper (même portée que la récolte du héros)
+    if (but.arbre && Math.hypot(but.arbre.x - J.x, (but.arbre.y - J.y) * 1.4) < 72) { J.ix = 0; J.iy = 0; return; }
+    if (l < (but.arbre ? 8 : 30)) { J.ix = 0; J.iy = 0; return; }
     J.ix = dx / l * .9; J.iy = dy / l * .9;
   }
 
@@ -38,47 +45,50 @@ export class Bot {
     const n = population(S, j), dj = donjonDe(S, j), cdj = centreBat(dj);
     const a = t => S.bat.filter(b => b.j === j && b.type === t);
     const fini = t => a(t).some(b => b.niv >= 1);
+    const ok = t => !S.permis || S.permis.includes(t); // la campagne débloque les bâtiments chapitre après chapitre
     let change = false;
     const essai = (type, pres) => { const p = this.place(S, carte, type, pres); if (p && !commande(S, carte, j, h, { t: 'cons', type, ...p })) { change = true; return true; } return false; };
     const amel = b => !commande(S, carte, j, h, { t: 'amel', id: b.id });
     // répartition : du bois d'abord, puis de la pierre, un peu d'or si les filons sont sûrs
     // la part de pierre suit les besoins : prochain donjon, atelier de siège, catapultes
     const besoin = { bois: 120, pierre: 30 };
-    const cdn = dj.niv < 3 && coutPour('donjon', dj.niv, h); if (cdn) { besoin.bois += cdn.bois; besoin.pierre += cdn.pierre; }
+    const plaf = S.plafond || 3, cdn = dj.niv < plaf && coutPour('donjon', dj.niv, h); if (cdn) { besoin.bois += cdn.bois; besoin.pierre += cdn.pierre; }
     if (dj.niv >= 2) { besoin.pierre += 60; besoin.bois += 120; }
     const db = Math.max(0, besoin.bois - res.bois), dp = Math.max(0, besoin.pierre - res.pierre);
     const fp = db + dp > 0 ? Math.max(.12, Math.min(.6, dp / (db + dp))) : .2;
     const pierre = Math.min(n - 1, Math.round(n * fp)), or = n >= 7 && !S.reglagesPillards ? 1 : 0;
     commande(S, carte, j, h, { t: 'rep', bois: n - pierre - or, pierre, or });
     const pop = n + S.form[j].length, cap = capacite(S, j);
-    const cd = dj.ch == null && dj.niv < 3 && coutPour('donjon', dj.niv, h);
+    const cd = dj.ch == null && dj.niv < plaf && coutPour('donjon', dj.niv, h);
     // l'or du donjon est mis de côté dès que le bois et la pierre sont presque là
     const garde = cd && res.bois >= cd.bois * .6 && res.pierre >= cd.pierre * .6 ? cd.or : 0;
-    const peut = c => c && peutPayer({ ...res, or: res.or - garde }, c);
+    // en campagne, l'objectif d'abord : on met de côté tout le prochain donjon
+    const g2 = S.mode === 'campagne' && cd ? cd : null;
+    const peut = c => c && peutPayer({ bois: res.bois - (g2 ? g2.bois : 0), pierre: res.pierre - (g2 ? g2.pierre : 0), or: res.or - garde }, c);
     const arm = (S.unites || []).filter(u => u.j === j);
     const adv = carte.camps[1 - j];
 
     // 1. défense : une menace près du donjon, toute l'armée y va
     const menace = (S.unites || []).find(u => u.j !== j && Math.hypot(u.x - cdj.x, u.y - cdj.y) < 1000);
     if (menace) commandeCombat(S, carte, j, h, { t: 'drapeau', x: menace.x, y: menace.y });
-    else {
+    else if (S.mode !== 'campagne') { // en campagne, c'est l'histoire qui choisit les cibles
       // 2. l'assaut : quand l'armée est assez grosse (de plus en plus tôt), ou au cor de guerre
       const seuil = S.t > COR ? 5 : S.t > 480 ? 7 : 9;
       if (arm.length >= seuil) { const e = donjonDe(S, 1 - j), c = centreBat(e); commandeCombat(S, carte, j, h, { t: 'drapeau', x: c.x, y: c.y + 80 }); }
       else if (J.drapeau && arm.length <= 2) commandeCombat(S, carte, j, h, { t: 'drapeau', rappel: true });
     }
     // 3. l'économie et l'armée, dans l'ordre de priorité
-    if (!a('atelier').length && peut(coutPour('atelier', 0, h))) { essai('atelier', this.proche(S, carte.arbres, S.noeuds.a, cdj)); return change; }
+    if (ok('atelier') && !a('atelier').length && peut(coutPour('atelier', 0, h))) { essai('atelier', this.proche(S, carte.arbres, S.noeuds.a, cdj)); return change; }
     if (pop >= cap - 1 && !a('maison').some(b => b.niv === 0) && peut(coutPour('maison', 0, h))) { essai('maison', cdj); return change; }
     if (pop < cap && res.or >= 8 + garde && S.form[j].length < 2 && n < 9 + 3 * dj.niv) { commande(S, carte, j, h, { t: 'form' }); }
-    if (!a('carriere').length && n >= 3 && peut(coutPour('carriere', 0, h))) { essai('carriere', this.proche(S, carte.rochers, S.noeuds.r, cdj)); return change; }
+    if (ok('carriere') && !a('carriere').length && n >= 3 && peut(coutPour('carriere', 0, h))) { essai('carriere', this.proche(S, carte.rochers, S.noeuds.r, cdj)); return change; }
     if (cd && peutPayer(res, cd)) { amel(dj); return true; }
-    if (!a('caserne').length && fini('carriere') && peut(coutPour('caserne', 0, h))) { essai('caserne', { x: cdj.x + (adv.x - cdj.x) * .08, y: cdj.y }); return change; }
+    if (ok('caserne') && !a('caserne').length && fini('carriere') && peut(coutPour('caserne', 0, h))) { essai('caserne', { x: cdj.x + (adv.x - cdj.x) * .08, y: cdj.y }); return change; }
     const cas = a('caserne').find(b => b.niv >= 1);
     if (cas && cas.ch == null && cas.niv < dj.niv && peut(coutPour('caserne', cas.niv, h))) { amel(cas); return true; }
-    if (dj.niv >= 2 && !a('siege').length && fini('caserne') && peut(coutPour('siege', 0, h))) { essai('siege', cdj); return change; }
-    if (dj.niv >= 2 && !a('siege').length && fini('caserne')) return change; // il économise pour l'atelier de siège
-    if (dj.niv >= 2 && !a('moulin').length && peut(coutPour('moulin', 0, h))) { essai('moulin', carte.riviere ? { x: cdj.x, y: cdj.y + (carte.riviere.nord ? -900 : 900) } : cdj); return change; }
+    if (ok('siege') && dj.niv >= 2 && !a('siege').length && fini('caserne') && peut(coutPour('siege', 0, h))) { essai('siege', cdj); return change; }
+    if (ok('siege') && dj.niv >= 2 && !a('siege').length && fini('caserne')) return change; // il économise pour l'atelier de siège
+    if (ok('moulin') && dj.niv >= 2 && !a('moulin').length && peut(coutPour('moulin', 0, h))) { essai('moulin', carte.riviere ? { x: cdj.x, y: cdj.y + (carte.riviere.nord ? -900 : 900) } : cdj); return change; }
 
     // soldats
     const formU = (S.formU && S.formU[j]) || [];
@@ -89,8 +99,8 @@ export class Bot {
     }
     const sg = a('siege').find(b => b.niv >= 1);
     if (sg && arm.filter(u => u.type === 'catapulte').length < 2 && !formU.some(f => f.lieu === 'siege') && peut(UNITES.catapulte.cout)) commandeCombat(S, carte, j, h, { t: 'recrue', type: 'catapulte' });
-    if (!a('tour').length && n >= 4 && peut(coutPour('tour', 0, h))) { essai('tour', { x: cdj.x + (adv.x - cdj.x) * .16, y: cdj.y + (adv.y - cdj.y) * .16 }); return change; }
-    if (!(S.murs || []).some(w => w.j === j) && res.bois > 150 && a('maison').length >= 2 && S.t > 200) { for (const pts of this.anneau(S, carte)) commande(S, carte, j, h, { t: 'mur', pts }); return true; }
+    if (ok('tour') && !a('tour').length && n >= 4 && peut(coutPour('tour', 0, h))) { essai('tour', { x: cdj.x + (adv.x - cdj.x) * .16, y: cdj.y + (adv.y - cdj.y) * .16 }); return change; }
+    if (ok('mur') && !(S.murs || []).some(w => w.j === j) && res.bois > 150 && a('maison').length >= 2 && S.t > 200) { for (const pts of this.anneau(S, carte)) commande(S, carte, j, h, { t: 'mur', pts }); return true; }
     const tr = a('tour').find(b => b.niv >= 1 && b.niv < dj.niv && b.ch == null && peut(coutPour('tour', b.niv, h)));
     if (tr) { amel(tr); return true; }
     const m = a('maison').find(b => b.niv > 0 && b.ch == null && b.niv < dj.niv && peut(coutPour('maison', b.niv, h)));

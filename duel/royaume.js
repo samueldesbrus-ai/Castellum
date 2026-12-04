@@ -1,7 +1,7 @@
 // Ex Ruinis — duel, étape 2 côté navigateur : ressources, villageois, construction sur hexagones, jour et nuit.
 import { HEROS } from './monde.js';
-import { UNITES, TYPES_U, RECRUES, armee, armeeMax, coutU } from './combat.js';
-import { BAT, CONSTRUCTIBLES, STOCK, CYCLE, JOUR, NUIT, VIL_COUT, hexVersMonde, mondeVersHex, coinsHex, cases, centreBat, placementOk, coutPour, peutPayer, capacite, population, impotDe, donjonDe, phaseDuJour, grilleAvecBat, DIRS, MUR, SEG, panLibre, portesAuto, coutMurs, mursDepuis, indexMurs, vueBat, nomBat, RENFORT, imgBat, COR, SUBITE } from './regles.js';
+import { UNITES, TYPES_U, RECRUES, armee, armeeMax, coutU, engins, MAX_SIEGE } from './combat.js';
+import { BAT, CONSTRUCTIBLES, STOCK, CYCLE, JOUR, NUIT, VIL_COUT, hexVersMonde, mondeVersHex, coinsHex, cases, centreBat, placementOk, coutPour, peutPayer, capacite, population, impotDe, donjonDe, phaseDuJour, grilleAvecBat, DIRS, MUR, SEG, panLibre, portesAuto, coutMurs, mursDepuis, indexMurs, vueBat, nomBat, RENFORT, imgBat, COR, SUBITE, zoneChantier } from './regles.js';
 
 let D = null, envoyer = null;
 const NOMS_RES = { bois: 'bois', pierre: 'pierre', or: 'or' };
@@ -17,6 +17,7 @@ css.textContent = `
 #robj{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 132px);z-index:5;font-size:14px;max-width:min(260px,62vw);cursor:pointer;text-align:left;line-height:1.25}
 #rbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 14px);display:flex;gap:10px;z-index:6}
 #rbar .btn{margin:0;font-size:18px;padding:10px 18px}
+@media (max-width:420px){#rbar{gap:7px;width:max-content;max-width:98vw}#rbar .btn{font-size:16px;padding:9px 12px}#rbar .btn.ico{padding:3px 6px}#rbar .btn.ico img{width:34px;height:34px}}
 #rbar .btn.sec{background:#45386A;color:#F7EFDF}
 .rpanel{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 76px);width:min(520px,94vw);max-height:58vh;overflow-y:auto;background:rgba(35,26,54,.95);border-radius:20px;padding:14px 16px;z-index:7;color:#F7EFDF;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .rpanel h3{margin:0 0 6px;font-size:20px;color:#FFE2A8}
@@ -99,8 +100,17 @@ const SPR = {
   pillard: { a: () => 'duel/pillard-gourdin-a', att: () => 'duel/pillard-gourdin-att', r: [0, 1], k: .71 },
   pillardArcher: { a: () => 'duel/pillard-archer-a', att: () => 'duel/pillard-archer-att', r: [0, 1], k: .71 },
   chefPillard: { a: () => 'duel/pillard-chef-a', att: () => 'duel/pillard-chef-att', r: [0, 1], k: .9 },
-  corvin: { a: () => 'corvin', k: 1.0 },
+  // la campagne : les planches du solo (8 directions × 7 lignes)
+  corvin: { a: () => 'corvin', solo: 'h8', k: .95, nom: 'Baron Corvin' },
+  elia: { a: () => 'chasseresse', solo: 'h8', k: .89, nom: 'Elia' },
+  brun: { a: () => 'forgeron', solo: 'h8', k: .88, nom: 'Brun' },
+  aldric: { a: () => 'vieux-capitaine', solo: 'h8', k: .875, nom: 'Aldric' },
+  sergent: { a: () => 'sergent', solo: 'sold', k: .76 },
+  capitaine: { a: () => 'capitaine', solo: 'sold', k: .88 },
+  arbaletrier: { a: () => 'archerE', solo: 'sold', k: .79 },
 };
+// lignes des planches du solo : soldats (repos 0, course 1-4, attaque 5-6), héros (course 0-3, attaque 4-5)
+const LIGNES = { sold: { repos: [0], course: [1, 2, 3, 4], att: [5, 6, 5] }, h8: { repos: [0], course: [0, 1, 2, 3], att: [4, 5, 5, 4] } };
 // une carte pour expliquer chaque mécanisme la première fois (principe Mala Luna)
 const CARTES = {
   impot: ['a/ico/coffre.webp', 'L\'impôt de l\'aube', 'À chaque lever du soleil, ton donjon et tes maisons paient de l\'or. Plus de maisons, plus d\'or : c\'est lui qui paie villageois et soldats.'],
@@ -201,7 +211,7 @@ export function recevoirEvt(m) {
   if (m.t === 'camp') { toast(mien ? 'Camp de pillards abattu : +' + m.n + ' or de butin' : 'Ton adversaire a pillé un camp de pillards', 2.6); if (mien && typeof snd === 'function') snd('bourse', .7); if (D.S && D.S.camps) D.S.camps[m.f] = 0; }
   if (m.t === 'boulet') { (D.boulets || (D.boulets = [])).push({ a: m.a, b: m.b, t: 0 }); if (typeof snd === 'function') snd('palissade', .35, m.a[0], m.a[1]); return; }
   if (m.t === 'fini' && mien && typeof snd === 'function') snd('construit', .6);
-  if (m.t === 'fini' && mien) toast(BAT[m.type].nom + (m.niv > 1 ? ' niveau ' + m.niv : '') + ' terminé' + (BAT[m.type].nom.endsWith('e') && m.type !== 'atelier' ? 'e' : ''), 2.2);
+  if (m.t === 'fini' && mien && !m.releve) toast(BAT[m.type].nom + (m.niv > 1 ? ' niveau ' + m.niv : '') + ' terminé' + (BAT[m.type].nom.endsWith('e') && m.type !== 'atelier' ? 'e' : ''), 2.2);
   const snd2 = (k, v, x, y) => { if (typeof snd === 'function') snd(k, v, x, y); };
   if (m.t === 'tir') { (D.fleches || (D.fleches = [])).push({ a: m.a, b: m.b, t: 0 }); snd2('arc', .25, m.a[0], m.a[1]); D.h.forEach(H => { if (H && Math.hypot(H.sx - m.a[0], H.sy - 60 - m.a[1]) < 40) H.atkT = .45; }); return; }
   if (m.t === 'soldat' && mien) { toast(UNITES[m.type].nom + ' prêt : il suit ton héros', 1.8); snd2('epee', .4); D.nbSoldats = (D.nbSoldats || 0) + 1; if (D.nbSoldats === 2) setTimeout(() => carte('soldat'), 600); if (D.nbSoldats === 4) setTimeout(() => carte('ordre'), 600); }
@@ -222,7 +232,7 @@ function noeuds(L) {
     D.S.noeuds[k][i] = v;
     const o = k === 'a' ? D.arbres[i] : k === 'r' ? D.rochers[i] : D.filons[i];
     if (!o) continue;
-    if (k === 'a') { if (o.wood > v) o.shake = .25; o.wood = v; } else { if (o.stone > v) o.shake = .2; o.stone = Math.max(0, Math.round(v / STOCK[k === 'r' ? 'pierre' : 'or'] * o.max)); if (v <= 0) o.stone = 0; }
+    if (k === 'a') { if (o.wood > v) o.shake = .25; o.wood = v; } else { if (o.stone > v) o.shake = .2; o.stone = Math.max(0, Math.min(o.max, Math.round(v / STOCK[k === 'r' ? 'pierre' : 'or'] * o.max))); if (v <= 0) o.stone = 0; }
   }
 }
 function villageois(L, force) {
@@ -284,13 +294,14 @@ function aideBut() {
 }
 function majObjectif() {
   if (!D.S || !D.vil) return;
+  if (D.mode === 'campagne') { const t = D.texteObj ? D.texteObj() : ''; if (robj.textContent !== t) robj.textContent = t; robj.classList.toggle('hidden', !t || !D.actif); return; }
   let i = OBJ.findIndex(o => !o[2]());
   if (D.objI != null && i > D.objI) { toast('Objectif atteint : ' + OBJ[D.objI][0], 2.4); if (typeof snd === 'function') snd('decouverte', .5); }
   D.objI = i;
   const txt = i < 0 ? '🎯 À l\'assaut !' : `🎯 ${OBJ[i][0]} (${i + 1}/${OBJ.length})`;
   if (robj.textContent !== txt) robj.textContent = txt;
 }
-robj.onclick = () => { const i = D.objI; if (i == null || i < 0) aideBut(); else toast(OBJ[i][1], 4); };
+robj.onclick = () => { if (D.mode === 'campagne') { if (D.panObj) D.panObj(ouvrirPanelF); return; } const i = D.objI; if (i == null || i < 0) aideBut(); else toast(OBJ[i][1], 4); };
 
 // ---------------------------------------------------------------- HUD
 export function majHud() {
@@ -340,6 +351,7 @@ function ouvrirPanel(html, ui) {
   else panel.innerHTML = html;
   panel.classList.remove('hidden'); D.ui = ui;
 }
+const ouvrirPanelF = Object.assign((h, u) => ouvrirPanel(h, u), { fermer: () => fermerPanel() });
 function rafraichirPanel() { if (D.ui === 'vil') menuVillageois(); else if (D.ui === 'bat' && D.sel) menuBatiment(D.sel); else if (D.ui === 'cons') menuConstruire(); }
 
 function menuConstruire() {
@@ -351,7 +363,7 @@ function menuConstruire() {
     const B = BAT[t], c = coutPour(t, 0, monHeros()), ferme = B.min && (!dj || dj.niv < B.min);
     h += `<button class="bl${ferme ? ' ferme' : ''}" data-t="${t}"><img src="a/${B.img[0]}.webp" alt=""><span><b>${B.nom}${ferme ? ' 🔒' : ''}</b><small>${ferme ? 'Donjon niveau ' + B.min + ' requis. ' : ''}${B.texte} · ${B.forme.length} hexagone${B.forme.length > 1 ? 's' : ''}</small><br>${coutHtml(c, r)}</span></button>`;
   }
-  h = h.replace('<p>Choisis', `<button class="bl" data-t="mur"><img src="a/duel/pieu.webp" alt="" style="object-fit:contain"><span><b>Palissade</b><small>Glisse le doigt de coin en coin. Une porte est posée automatiquement tous les quelques côtés.</small><br>${coutHtml(MUR.cout, r)} par côté · porte ${coutHtml(MUR.porte, r)}</span></button><p>Choisis`);
+  if (!D.permis || D.permis.includes('mur')) h = h.replace('<p>Choisis', `<button class="bl" data-t="mur"><img src="a/duel/pieu.webp" alt="" style="object-fit:contain"><span><b>Palissade</b><small>Glisse le doigt de coin en coin. Une porte est posée automatiquement tous les quelques côtés.</small><br>${coutHtml(MUR.cout, r)} par côté · porte ${coutHtml(MUR.porte, r)}</span></button><p>Choisis`);
   h += `<p style="opacity:.7">Ton donjon est niveau ${dj ? dj.niv : 1} : il fixe le niveau maximum des autres bâtiments.</p>`;
   ouvrirPanel(h, 'cons');
   panel.querySelectorAll('.bl').forEach(b => { b.onclick = () => { if (b.classList.contains('ferme')) { toast('Améliore d\'abord ton donjon au niveau ' + BAT[b.dataset.t].min, 2.4); return; } if (b.dataset.t === 'mur') debutTrace(); else debutPlacement(b.dataset.t); }; });
@@ -384,7 +396,15 @@ function menuBatiment(id) {
   D.sel = id;
   const B = BAT[b.type], r = mesRes(), dj = donjonDe(D.S, D.vous), mien = b.j === D.vous;
   const max = B.niveaux.length;
+  if (mien && b.type === 'donjon' && D.camp && D.camp.ruine) {
+    let h = `<h3>La ruine du donjon</h3><p>Des murs noircis, un toit effondré. Relevée, elle redeviendra ton donjon : tes gens y logeront et y déposeront leur récolte.</p>`;
+    if (b.ch != null) h += `<p>Reste à côté : le prince la rebâtit lui-même. ${Math.ceil(b.ch)} s</p><div class="barre"><i style="width:${Math.round((1 - b.ch / (b.chT || 20)) * 100)}%"></i></div>`;
+    else h += `<div class="act"><button class="btn" id="rrel" ${r.bois >= 40 ? '' : 'disabled'}>Relever la ruine ${coutHtml({ bois: 40 }, r)}</button></div>${manque({ bois: 40 }, r)}<p>Ensuite, reste à côté : le prince la rebâtit lui-même.</p>`;
+    ouvrirPanel(h, 'bat'); const x = document.getElementById('rrel'); if (x) x.onclick = () => { envoyer({ t: 'amel', id: b.id }); toast('Reste près de la ruine : tu la rebâtis', 2.6); };
+    return;
+  }
   let h = `<h3>${nomBat(b)}${b.niv ? ' · niveau ' + b.niv : ''}</h3><p>${B.texte}</p>`;
+  if (!mien && D.mode === 'campagne') { h += `<p>${b.type === 'cage' ? 'Mène ton armée jusqu\'ici : touche 🚩 puis la cage.' : 'Touche 🚩 puis ce bâtiment : ton armée l\'attaque.'}</p>`; ouvrirPanel(h, 'bat'); return; }
   if (!mien) { h += `<p>Appartient à ${D.joueurs[b.j] ? D.joueurs[b.j].nom : 'l\'adversaire'}.</p>`; ouvrirPanel(h, 'bat'); return; }
   const n = B.niveaux[Math.max(0, b.niv - 1)];
   const eff = [];
@@ -400,17 +420,19 @@ function menuBatiment(id) {
     h += `<p>${b.niv ? 'Amélioration' : 'Construction'} en cours : ${Math.ceil(b.ch)} s (un villageois y travaille)</p><div class="barre"><i style="width:${Math.round(p * 100)}%"></i></div>`;
   } else if (b.niv < max) {
     const c = coutPour(b.type, b.niv, monHeros()), N = B.niveaux[b.niv];
-    const bloque = b.type !== 'donjon' && b.niv >= dj.niv;
+    const plaf = b.type === 'donjon' && D.plafond && b.niv >= D.plafond;
+    const bloque = plaf || (b.type !== 'donjon' && b.niv >= dj.niv);
     const plus = b.type === 'maison' ? `impôt ${N.impot}, loge ${N.loge}` : b.type === 'donjon' ? `bâtiments jusqu'au niveau ${b.niv + 1}, loge ${N.loge}, villageois portent ${N.charge}` : N.charge ? `porte ${N.charge}` : b.type === 'tour' ? BAT.tour.noms[b.niv] + (N.archers ? ', livrée avec un archer' : '') : '';
     h += `<p>Niveau ${b.niv + 1} : ${plus} · ${N.t} s de chantier</p>`;
     h += `<div class="act"><button class="btn" id="ramel" ${bloque || !peutPayer(r, c) ? 'disabled' : ''}>Améliorer ${coutHtml(c, r)}</button></div>` + (bloque ? '' : manque(c, r));
-    if (bloque) h += '<p>Améliore d\'abord ton donjon pour aller plus haut.</p>';
+    if (plaf) h += '<p>Pas encore : l\'histoire t\'attend ailleurs. Le niveau suivant viendra avec un prochain chapitre.</p>';
+    else if (bloque) h += '<p>Améliore d\'abord ton donjon pour aller plus haut.</p>';
   } else h += '<p>Niveau maximum.</p>';
   if (b.type === 'donjon') h += `<div class="act"><button class="btn sec" id="rbvil">👥 Villageois</button></div>`;
   if ((b.type === 'caserne' || b.type === 'siege') && b.niv >= 1) {
-    const max = armeeMax(D.S, D.vous), nb = [...(D.uni || new Map()).values()].filter(u => u.j === D.vous).length;
+    const siege = b.type === 'siege', max = siege ? MAX_SIEGE : armeeMax(D.S, D.vous), nb = [...(D.uni || new Map()).values()].filter(u => u.j === D.vous && !UNITES[u.type].heros && !!UNITES[u.type].siege === siege).length;
     const file = ((D.S.formU || [])[D.vous] || []);
-    h += `<p>Armée : ${nb} soldat${nb > 1 ? 's' : ''} (maximum ${max}, plus avec le donjon)${file.length ? ' · en formation : ' + file.map(f => UNITES[f[0]].nom.toLowerCase()).join(', ') : ''}.</p><div class="act">`;
+    h += `<p>${siege ? `Engins de siège : ${nb}/${max} (ils ne comptent pas dans l'armée)` : `Armée : ${nb} soldat${nb > 1 ? 's' : ''} (maximum ${max}, plus avec le donjon)`}${file.length ? ' · en formation : ' + file.map(f => UNITES[f[0]].nom.toLowerCase()).join(', ') : ''}.</p><div class="act">`;
     for (const t of b.type === 'siege' ? ['catapulte'] : RECRUES) { const U = UNITES[t], c = coutU(t), ok = !U.niv || b.niv >= U.niv; h += `<button class="btn" data-u="${t}" ${ok && peutPayer(r, c) && nb < max ? '' : 'disabled'}>${ok ? '' : '🔒 '}${U.nom} ${coutHtml(c, r)}</button>`; }
     h += '</div>';
     if (b.type === 'caserne') h += (b.niv < 3 ? `<p>${b.niv < 2 ? 'Archers : caserne niveau 2. ' : ''}Cavaliers : caserne niveau 3.</p>` : '') + '<p>Les lanciers arrêtent les cavaliers, les cavaliers fondent sur les archers, les archers usent les lanciers. Ton armée suit ton héros ; avec le drapeau, elle marche seule.</p>';
@@ -601,11 +623,13 @@ function dessinerBat(b, col) {
   ctx.save(); ctx.globalAlpha = .3; ctx.fillStyle = col;
   for (const [q, r] of cases(b.type, b.q, b.r, b.rot)) { const k = coinsHex(q, r); ctx.beginPath(); k.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.fill(); }
   ctx.restore();
+  // un de mes chantiers : la zone où mon héros peut le bâtir lui-même (comme dans Kingshot)
+  if (b.ch != null && b.j === D.vous) { const me = D.h[D.vous], R = zoneChantier(b), dedans = me && Math.hypot(c.x - me.x, (c.y + 60 - me.y) * 1.2) <= R; ctx.save(); ctx.setLineDash([18, 12]); ctx.lineDashOffset = -G.t * 20; ctx.strokeStyle = dedans ? 'rgba(255,214,120,.9)' : 'rgba(255,226,168,.5)'; ctx.lineWidth = dedans ? 5 : 3; ctx.beginPath(); ctx.ellipse(c.x, c.y + 60, R, R / 1.2, 0, 0, 7); ctx.stroke(); ctx.restore(); }
   if (b.type === 'donjon') return; // le donjon est dessiné avec le camp
   if (!B.socle && b.niv > 0) shadow(c.x, c.y, w * .7);
   // un chantier qui monte : fondations, échafaudage, puis presque fini
   if (b.niv === 0) { const p = b.chT ? 1 - b.ch / b.chT : 0, im = p < .34 ? 'bat/ch-fondation' : p < .67 ? 'bat/ch-echafaudage' : 'bat/ch-avance'; const ww = B.forme.length > 1 ? 330 : B.forme.length > 2 ? 380 : 300; drawStatic(IMG[im] && IMG[im].width ? im : 'chantier', c.x, c.y + 100, ww, { foot: .985 }); }
-  else if (B.socle) drawStatic(imgBat(b, D.carte), c.x, c.y + 100, w, { foot: .985 });
+  else if (B.socle) { const n = imgBat(b, D.carte); if (!IMG[n]) charge(n); drawStatic(n, c.x, c.y + 100, w, { foot: .985 }); }
   else drawStatic(B.img[lvl], c.x, c.y + 30, w);
   if (b.ch != null && b.niv > 0) drawStatic('chantier', c.x + w * .28, c.y + 30, 110);
   // un bâtiment abîmé fume
@@ -647,7 +671,21 @@ function toile(dx, dy, kind) {
       for (let i = 0; i <= n; i++) { const p = at(t0 + (t1 - t0) * i / n); g.fillStyle = '#E8B33A'; g.beginPath(); g.arc(p.x, p.y - hh, 1.7, 0, 7); g.fill(); }
     }
   };
-  if (kind === 'mur') pieux(0, 1);
+  const imb = n => { if (!IMG[n]) charge(n); return IMG[n] && IMG[n].width ? IMG[n] : null; };
+  // un mur de pierre (le fort du baron) : des tranches du mur crénelé posées le long du pan
+  if (kind.endsWith('P')) {
+    const mp = imb('duel/mur-pierre'), hP = 78, k = hP / 195;
+    if (kind === 'murP' && mp) {
+      const m = 14, cw = mp.width / m, lx = Math.abs(B.x - A.x), n = Math.max(3, Math.ceil(Math.hypot(lx, Math.abs(B.y - A.y) * .5) / (cw * k * .8)));
+      const L = []; for (let i = 0; i < n; i++) L.push({ i, ...at((i + .5) / n) });
+      L.sort((p, q) => p.y - q.y).forEach(p => g.drawImage(mp, (p.i % m) * cw, 0, cw, mp.height, p.x - cw * k * .65, p.y - hP + 4, cw * k * 1.3, hP));
+      const pil = imb('bat/r-pierre-pilier'); if (pil) for (const q of [A, B].sort((u, v) => u.y - v.y)) g.drawImage(pil, q.x - 16, q.y - 104, 32, 108);
+    } else {
+      const n = face ? 'bat/porte-pierre' : kind === 'fermeP' ? 'bat/r-pierre-face' : 'bat/r-pierre-diag', im = imb(n);
+      if (im) { const w = Math.max(70, Math.abs(B.x - A.x) + 30), h = im.height * w / im.width, flip = !face && (B.y - A.y) * (B.x - A.x) > 0; g.save(); g.translate((A.x + B.x) / 2, (A.y + B.y) / 2 + 6); if (flip) g.scale(-1, 1); g.drawImage(im, -w / 2, -h + 6, w, h); g.restore(); }
+    }
+  }
+  else if (kind === 'mur') pieux(0, 1);
   else if (face) {
     const pf = img('porte-face'); const k = (Math.abs(B.x - A.x) + 14) / 407;
     if (kind === 'ferme' && pf) g.drawImage(pf, -pf.width * k / 2, -340 * k + 4, pf.width * k, 340 * k);
@@ -661,14 +699,14 @@ function toile(dx, dy, kind) {
     if (kind === 'ferme' && ba) { const m = 10, cw = ba.width / m; const L = []; for (let i = 0; i < m; i++) L.push({ i, ...at(.1 + .8 * (i + .5) / m) }); L.sort((p, q) => p.y - q.y).forEach(p => g.drawImage(ba, p.i * cw, 0, cw, ba.height, p.x - cw * k * .6, p.y - ba.height * k + 2, cw * k * 1.2, ba.height * k)); }
     poteau(at(av));
   }
-  const o = { cv, ox, oy, W, H }; if (pieu) toiles.set(cle, o); return o;
+  const o = { cv, ox, oy, W, H }; if (pieu && (!kind.endsWith('P') || (IMG['duel/mur-pierre'] && IMG['duel/mur-pierre'].width))) toiles.set(cle, o); return o;
 }
 function dessinerMur(w) {
   const M = { x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2 };
   let kind = 'mur';
   if (w.porte) { const amis = [D.h[w.j], ...[...D.vil.values()].filter(v => v.j === w.j), ...[...(D.uni || new Map()).values()].filter(u => u.j === w.j)]; kind = amis.some(u => u && Math.hypot(u.x - M.x, u.y - M.y) < 150) ? 'ouverte' : 'ferme'; }
   if (w.porte && w.ouv !== (kind === 'ouverte')) { if (w.ouv != null && typeof snd === 'function') snd(kind === 'ouverte' ? 'porte-ouvre' : 'porte-ferme', .4, M.x, M.y); w.ouv = kind === 'ouverte'; }
-  const t = toile(w.b.x - w.a.x, w.b.y - w.a.y, kind);
+  const t = toile(w.b.x - w.a.x, w.b.y - w.a.y, kind + (w.pierre ? 'P' : ''));
   ctx.save(); if (w.niv < 1) ctx.globalAlpha = .42;
   ctx.drawImage(t.cv, M.x + t.ox, M.y + t.oy, t.W, t.H); ctx.restore();
   if (w.niv >= 1 && w.pv < (w.porte ? MUR.pvPorte : MUR.pv)) bar(M.x, M.y - SH - 14, 50, w.pv / (w.porte ? MUR.pvPorte : MUR.pv), '#E8B33A');
@@ -700,6 +738,19 @@ function dessinerUnite(u, mort) {
   }
   const S = SPR[u.type] || SPR.lancier, sh = S.a(teinte), at = S.att && S.att(teinte);
   if (!IMG[sh]) charge(sh); if (at && !IMG[at]) charge(at);
+  if (S.solo) { // une planche du solo : toutes les animations sur la même feuille
+    const Lg = LIGNES[S.solo], st = mort ? Lg.att : u.etat === 2 ? Lg.att : u.etat === 1 ? Lg.course : Lg.repos, fr = st[Math.floor(u.animT * (u.etat === 1 ? 9 : 7)) % st.length];
+    shadow(u.x, u.y, 40);
+    if (u.j >= 0) { ctx.save(); ctx.globalAlpha = .5; ctx.strokeStyle = HEROS[p.heros].couleur; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(u.x, u.y + 2, 22, 8, 0, 0, 7); ctx.stroke(); ctx.restore(); }
+    ctx.save(); if (mort) ctx.globalAlpha = Math.max(0, 1 - mort * 1.3);
+    drawCell(sh, u.dir || 0, fr, u.x, u.y + (mort ? mort * 20 : 0), S.k);
+    if (u.touche > 0 && !mort) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .5 * (u.touche / .18); drawCell(sh, u.dir || 0, fr, u.x, u.y, S.k); }
+    ctx.restore();
+    const haut = 120 * S.k / .8;
+    if (u.pv < 100 && !mort) bar(u.x, u.y - haut, S.nom ? 60 : 40, u.pv / 100, u.j === D.vous ? '#7BC86C' : '#E8573E');
+    if (S.nom && !mort) { ctx.font = 'bold 15px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(35,26,54,.9)'; ctx.fillStyle = u.type === 'corvin' ? '#FF9C8A' : '#FFF4E0'; ctx.strokeText(S.nom, u.x, u.y + 28); ctx.fillText(S.nom, u.x, u.y + 28); }
+    return;
+  }
   shadow(u.x, u.y, u.type === 'cavalier' ? 60 : 36);
   if (u.j >= 0) { ctx.save(); ctx.globalAlpha = .5; ctx.strokeStyle = HEROS[p.heros].couleur; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(u.x, u.y + 2, u.type === 'cavalier' ? 32 : 20, 8, 0, 0, 7); ctx.stroke(); ctx.restore(); }
   ctx.save();

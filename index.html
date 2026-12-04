@@ -133,13 +133,14 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
  <div class="box">
   <h1 class="st-title">Ex Ruinis</h1>
   <p>Un prince déchu. Une ruine. Un royaume à rebâtir.</p>
-  <p class="st-help" style="font-size:15px">Déplace le prince (doigt ou ZQSD). Arrête-toi près d’un arbre, d’un rocher ou de ronces pour récolter, et rapporte tout au camp. Reste sur un emplacement pour bâtir, près d’un errant pour le recruter. La nuit, les hommes du baron Corvin attaquent : chaque soldat abattu lâche de l’or.</p>
+  <p class="st-help" style="font-size:15px">Glisse le doigt pour guider le prince. Arrête-toi près d’un arbre ou d’un rocher : il récolte seul, puis dépose en passant au donjon. Rallie les errants, bâtis ton hameau, lève une armée et reprends la vallée au baron Corvin.</p>
   <button class="btn" id="play">Jouer</button>
-  <div id="wduel" style="display:none"><button class="btn" id="bduel" style="font-size:18px;padding:10px 22px;background:#7A2E2E;color:#F7EFDF">⚔️ Duel à deux</button></div>
+  <div id="wduel"><button class="btn" id="bduel" style="font-size:18px;padding:10px 22px;background:#7A2E2E;color:#F7EFDF">⚔️ Duel à deux</button></div>
   <p id="saveinfo" style="font-size:14px;margin:6px 0 0;opacity:.85"></p>
   <div><button class="btn" id="bdawn2" style="display:none;font-size:17px;padding:10px 20px">Reprendre à l’aube</button></div>
   <div><button class="btn" id="bnew" style="display:none;font-size:15px;padding:8px 16px;background:#7A2E2E;color:#F7EFDF">Nouvelle partie</button></div>
   <div><button class="btn" id="bintro" style="font-size:15px;padding:8px 16px;background:#45386A;color:#F7EFDF">Revoir l’intro</button> <button class="btn" id="bcards2" style="font-size:15px;padding:8px 16px;background:#45386A;color:#F7EFDF">Personnages</button></div>
+  <div><button class="btn" id="bold" style="font-size:13px;padding:6px 14px;background:transparent;color:#D9CCE8;border:1px solid #6B5A92;box-shadow:none">Ancienne campagne</button></div>
   <p id="loading" style="font-size:14px">Chargement…</p>
  </div>
 </div>
@@ -1365,7 +1366,13 @@ function resume(){if(!loadGame()){try{const s=localStorage.getItem(SAVE_KEY);if(
   sndStart();toast('Partie reprise — chapitre '+G.ch+', jour '+G.day,3.2);}
 function posterStage(){let st=0;try{const s=localStorage.getItem(SAVE_KEY);if(s){const m=s.slice(0,140).match(/"ps":(\d)/);st=m?+m[1]:0;}else if(localStorage.getItem('castellum-victoire'))st=2;}catch(e){}return st;}
 function refreshPoster(){const st=posterStage();const img=st?`a/affiche-${st+1}.jpg`:'a/affiche-castellum.jpg',fl=st?`a/affiche-flou-${st+1}.jpg`:'a/affiche-flou.jpg';const el=$('start');el.style.setProperty('--poster',`url(${img})`);el.style.setProperty('--flou',`url(${fl})`);$('poster').src=img;}
-function refreshStart(){refreshPoster();const si=savedInfo();{const di=!si&&dawnInfo();const w=$('bdawn2');if(w){w.style.display=di?'':'none';if(di)w.textContent=`Reprendre à l’aube du jour ${di.day}`;}}$('play').textContent=si?'Continuer':'Jouer';$('bnew').style.display=si?'':'none';$('saveinfo').textContent=si?('Partie en cours : chapitre '+si.ch+', jour '+si.day):'';$('bnew').textContent='Nouvelle partie';$('bnew').dataset.sure='';}
+function refreshStart(){if(window.CAMPAGNE)return refreshStartC();refreshStart0();}
+function refreshStartC(){refreshPoster();const ci=CAMPAGNE.info(),au=CAMPAGNE.aube();const si=savedInfo();
+  $('play').textContent=ci?'Continuer':'Jouer';$('saveinfo').textContent=ci?('Partie en cours : '+(ci.ch<=7?'acte I, chapitre '+ci.ch:ci.ch<=9?'acte II, chapitre '+(ci.ch-7):'ton fief')+(ci.ch<=9?' — '+ci.titre:'')+', jour '+ci.jours):'';
+  const w=$('bdawn2');w.style.display=ci&&au?'':'none';w.textContent='Reprendre à l’aube';
+  $('bnew').style.display=ci?'':'none';$('bnew').textContent='Nouvelle partie';$('bnew').dataset.sure='';
+  $('bold').textContent=si?('Ancienne campagne (chapitre '+si.ch+', jour '+si.day+')'):'Ancienne campagne';}
+function refreshStart0(){refreshPoster();const si=savedInfo();{const di=!si&&dawnInfo();const w=$('bdawn2');if(w){w.style.display=di?'':'none';if(di)w.textContent=`Reprendre à l’aube du jour ${di.day}`;}}$('play').textContent=si?'Continuer':'Jouer';$('bnew').style.display=si?'':'none';$('saveinfo').textContent=si?('Partie en cours : chapitre '+si.ch+', jour '+si.day):'';$('bnew').textContent='Nouvelle partie';$('bnew').dataset.sure='';}
 function begin(){clearSave();try{localStorage.removeItem('castellum-aube');}catch(e){}saveT=0;newGame();rebuildWalls();cam.x=G.hero.x;cam.y=G.hero.y-70;$('start').classList.add('hidden');$('end').classList.add('hidden');$('hud').classList.remove('hidden');$('help').classList.remove('hidden');running=true;
   sndStart();showChapter(1);setTimeout(()=>{if(G&&!G.over)showCard('prince');},5200);setTimeout(()=>$('help').classList.add('hidden'),9000);}
 $('play').disabled=true;
@@ -1375,10 +1382,11 @@ $('phase').addEventListener('pointerdown',e=>{e.stopPropagation();if(!G||G.over)
 $('barmy').onclick=()=>{if(!G||G.over)return;setRally(!G.rally);};
 $('bfree').onclick=()=>{$('end').classList.add('hidden');G.over=false;G.free=true;fiefSlots();running=true;saveT=0;musicNow(null);
   toast('La vallée est libre. Bâtis, explore, fais grandir ton fief : la suite de l’histoire arrive bientôt.',5);};
-$('bdawn2').onclick=()=>{try{const s=localStorage.getItem('castellum-aube');if(s)localStorage.setItem(SAVE_KEY,s);}catch(e){}sndInit();resume();};
+$('bdawn2').onclick=()=>{if(window.CAMPAGNE){sndInit();return CAMPAGNE.reprendreAube();}try{const s=localStorage.getItem('castellum-aube');if(s)localStorage.setItem(SAVE_KEY,s);}catch(e){}sndInit();resume();};
 $('bdawn').onclick=()=>{try{const s=localStorage.getItem('castellum-aube');if(s)localStorage.setItem(SAVE_KEY,s);}catch(e){}$('end').classList.add('hidden');resume();};
-$('play').onclick=()=>{sndInit();if(savedInfo())resume();else if(!seenIntro())playIntro(begin);else begin();};$('again').onclick=begin;
-$('bnew').onclick=()=>{const b=$('bnew');if(!b.dataset.sure){b.dataset.sure='1';b.textContent='Sûr ? La partie en cours sera effacée';return;}sndInit();clearSave();if(!seenIntro())playIntro(begin);else begin();};
+$('play').onclick=()=>{sndInit();if(window.CAMPAGNE){if(CAMPAGNE.info())return CAMPAGNE.continuer();if(!seenIntro())return playIntro(()=>CAMPAGNE.nouvelle());return CAMPAGNE.nouvelle();}if(savedInfo())resume();else if(!seenIntro())playIntro(begin);else begin();};
+$('bold').onclick=()=>{sndInit();if(savedInfo())resume();else begin();};$('again').onclick=begin;
+$('bnew').onclick=()=>{const b=$('bnew');if(!b.dataset.sure){b.dataset.sure='1';b.textContent='Sûr ? La partie en cours sera effacée';return;}sndInit();if(window.CAMPAGNE)return playIntro(()=>CAMPAGNE.nouvelle());clearSave();if(!seenIntro())playIntro(begin);else begin();};
 refreshStart();
 $('bintro').onclick=()=>{sndInit();playIntro(()=>{});};
 window.__G=()=>G;

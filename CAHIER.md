@@ -42,6 +42,19 @@ Ses 4 réponses avant de dormir :
 | 19 | Voix (vrai sound design) | Samuel | Pas de voix : les bruitages et la musique suffisent ; possible plus tard (voix off de la cinématique). |
 | 20 | Rivière, moulin, lumières, catapultes | testeurs | Acte II + duel (rivière avec ponts entre les camps et une partie des filons). |
 
+| 21 | Le héros bâtit lui-même | Kingshot, « construire en marchant » | **Fait** : immobile (ou de passage) dans la zone pointillée d'un de ses chantiers, il y travaille. Solo et duel. |
+| 22 | Perdre 1 h de campagne sur une nuit ratée | relecture | **Tranché** : en campagne, les hommes du baron et les Écorcheurs **pillent** le donjon (or, bois, pierre) et brûlent les bâtiments, mais ne le prennent pas (même règle que les pillards du duel). À l'aube ils se replient ; au crépuscule une alerte prévient des nuits d'attaque. |
+| 23 | Catapultes impossibles quand l'armée est pleine | simulation | **Tranché** : les engins de siège ont leur propre limite (3), hors armée. |
+| 24 | Villageois et soldats coincés (forêts, portes, bâtiments en deux hexagones) | testeurs + simulation | **Corrigé** : ils se faufilent entre les troncs, visent le milieu des portes, ne restent plus collés à un détour, et un soldat au contact frappe même à travers un obstacle. Un soldat ne reste plus inactif à côté d'un ennemi placé juste au-dessus de lui. |
+| 25 | Duel caché derrière `?duel` | relecture | Le bouton **Duel à deux** est visible sur l'accueil, avec « S'entraîner contre un bot ». |
+| 26 | Ancienne campagne | Samuel | Bouton discret « Ancienne campagne » sur l'accueil, sa sauvegarde est intacte. |
+
+## Campagne solo (nouvelle, sur le moteur du duel) — état au 4 décembre
+- `duel/campagne.js` : la salle de campagne (chapitres, objectifs, cages, avant-poste, fort de Corvin à palissades de pierre, sortie du baron, acte II avec ponts effondrés, lanternes, moulin à eau, repaire des Écorcheurs, mode libre). Sauvegarde automatique + sauvegarde de l'aube.
+- `duel/recit.js` : l'écran de la campagne (cartes de récit qui mettent en pause, bandeau de chapitre, objectifs discrets dans un coin, ruine à relever, errants à leurs feux, limites des terres connues, pause, victoire).
+- 9 chapitres : I. Les cendres · Le hameau · Les captifs (Elia) · Le seigneur (Brun) · L'avant-poste · Le vieux capitaine (Aldric) · La reconquête — II. Au-delà du fleuve · Les Écorcheurs. Puis « Ton fief ».
+- Les alliés libérés (Elia, Brun, Aldric) suivent l'armée, ne comptent pas dedans et se relèvent au donjon 30 s après être tombés. Brun : soldats +20 % de vie. Aldric : armée +6.
+
 ## Protocole de vérification avant chaque publication
 1. **Tailles** : `python3 outils/verif_tailles.py` (serveur local lancé à la racine). Cibles : héros = 1,00 ; villageois, soldats, pillards = 0,82 à 0,95 du héros. Le script sort en erreur au-delà de 8 % d'écart.
 2. **Déplacements** : simulation de 45 min contre le bot ; aucun villageois immobile, chaque enceinte a une porte.
@@ -49,6 +62,7 @@ Ses 4 réponses avant de dormir :
 4. **Sauvegardes du solo** : l'ancienne campagne se recharge ; la nouvelle campagne se sauvegarde et reprend.
 5. **Captures téléphone** (390 × 844) de chaque écran touché, regardées avant d'annoncer.
 6. **Réseau** : deux navigateurs sur le vrai serveur, le second rejoint par le code, les deux voient la même partie.
+7. **Campagne** : `node outils/sim_campagne.mjs 150` sur plusieurs graines (`GRAINE=11`…) : chaque partie va jusqu'à « VICTOIRE FINALE », villageois bloqués < 5 % des contrôles. Puis `python3 outils/test_campagne.py 12 8` : la campagne jouée en accéléré dans le navigateur, une capture par chapitre, zéro erreur de page.
 
 ## Règle d'or : un seul jeu
 - Solo et duel partagent **les mêmes systèmes**, écrits une seule fois dans `duel/` (modules communs `monde.js`, `regles.js`, `combat.js`, utilisés aussi par le serveur `serveur/`).

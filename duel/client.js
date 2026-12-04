@@ -4,13 +4,15 @@ import { HEROS, ORDRE_HEROS, TAILLES, VERSION, genCarte, grilleCollisions, pasHe
 import { BAT, capHeros } from './regles.js';
 import { socketLocal } from './local.js';
 import { montrerCarte, initRoyaume, montrerUI, recevoirInit, recevoirEco, recevoirEtat, recevoirEvt, recevoirChat, avancer, listeDessin, dessinerGrille, dessinerFantome, dessinerTrace, dessinerFleches, dessinerNuit, sourcesVue, nuitForce, miniCarte, niveauDonjon, traceActif } from './royaume.js';
-import { repousseMurs } from './regles.js';
+import { repousseMurs, donjonDe, centreBat } from './regles.js';
+import { socketCampagne, infoCampagne, aubeDispo, effaceCampagne } from './campagne.js';
+import { initRecit, recevoirCampagne, borne, dessinerLimite, avancerCampagne, dessinCampagne, imageDonjon, positionDonjon, pontCasse, feuAllume, pause as pauseCampagne, brancherUI, fermerTout, nomChapitre, texteObjectif, panneauObjectifs } from './recit.js';
 
 const Q = new URLSearchParams(location.search);
 const SERVEUR = Q.get('serveur') || (/^(localhost|127\.)/.test(location.hostname) ? 'http://127.0.0.1:8787' : 'https://ex-ruinis.samuel-desbrus.workers.dev');
 const WS = SERVEUR.replace(/^http/, 'ws');
 const LIEN = location.origin + location.pathname;
-const LOCAL = Q.has('bot') || !!window.DUEL_BOT; // duel hors ligne contre un bot
+let LOCAL = Q.has('bot') || !!window.DUEL_BOT; // duel hors ligne contre un bot (aussi : « S'entraîner contre un bot »)
 
 const memo = {
   get(k, d) { try { const v = localStorage.getItem('exruinis-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -81,7 +83,7 @@ const box = el.querySelector('.box');
 
 const hud = document.createElement('div');
 hud.id = 'dhud'; hud.className = 'hidden';
-hud.innerHTML = '<button class="hbtn" id="dquit" title="Quitter" style="width:auto;padding:0 12px;font-size:15px">✕</button><div class="chip" id="dinfo"></div>';
+hud.innerHTML = '<button class="hbtn" id="dquit" title="Quitter" style="width:auto;padding:0 12px;font-size:15px">✕</button><button class="hbtn" id="dpause" title="Pause" style="width:auto;padding:0 12px;font-size:15px;display:none">⏸</button><div class="chip" id="dinfo"></div>';
 document.body.appendChild(hud);
 const mini = document.createElement('canvas'); mini.id = 'dmini'; mini.width = 340; mini.height = 220; mini.className = 'hidden';
 document.body.appendChild(mini);
@@ -141,6 +143,8 @@ function ecranAccueil() {
   box.appendChild(bouton('Créer une partie', ecranCreer, der ? 'btn2' : 'btn'));
   box.appendChild(document.createElement('br'));
   box.appendChild(bouton('Rejoindre avec un code', () => ecranRejoindre(''), 'btn2'));
+  box.appendChild(document.createElement('br'));
+  box.appendChild(bouton('🤖 S\'entraîner contre un bot', () => { LOCAL = true; ecranCreer(); }, 'btn2'));
   box.appendChild(document.createElement('br'));
   box.appendChild(bouton('Retour', () => { fermer(); history.replaceState(null, '', LIEN); }, 'btn2'));
   ouvrir();
@@ -225,7 +229,7 @@ const D = { mode: 'duel', actif: false, ws: null, code: null, carte: null, grill
 
 function connecter(code, opt) {
   quitter(true);
-  D.code = code; D.volontaire = false;
+  D.mode = 'duel'; D.code = code; D.volontaire = false;
   memo.set('nom', choix.nom); memo.set('heros', choix.heros);
   const p = new URLSearchParams({ v: VERSION, id: MON_ID, heros: choix.heros, nom: choix.nom || '' });
   if (opt.creer) { p.set('creer', '1'); p.set('taille', choix.taille); p.set('brouillard', choix.brouillard ? '1' : '0'); p.set('pillards', choix.pillards ? '1' : '0'); p.set('riviere', choix.riviere ? '1' : '0'); }
@@ -235,7 +239,7 @@ function connecter(code, opt) {
 }
 
 function ouvrirSocket() {
-  const ws = LOCAL ? socketLocal(D.code, D.params) : new WebSocket(WS + '/salle/' + D.code + '?' + D.params);
+  const ws = D.mode === 'campagne' ? socketCampagne(D.optsCampagne || {}) : LOCAL ? socketLocal(D.code, D.params) : new WebSocket(WS + '/salle/' + D.code + '?' + D.params);
   D.ws = ws;
   ws.onmessage = e => { if (D.ws === ws) recevoir(JSON.parse(e.data)); };
   ws.onopen = () => { D.essais = 0; };
@@ -243,6 +247,7 @@ function ouvrirSocket() {
     if (D.ws !== ws) return;
     D.ws = null;
     if (D.volontaire || D.refus) return;
+    if (D.mode === 'campagne') return;
     if (!D.carte) { box.innerHTML = '<h2>Connexion impossible</h2><p class="sous">Le serveur de duel ne répond pas. Réessaie dans un instant.</p>'; box.appendChild(bouton('Retour', ecranAccueil, 'btn2')); return; }
     D.essais++; majHud();
     setTimeout(() => { if (!D.ws && !D.volontaire) ouvrirSocket(); }, Math.min(8000, 600 * 2 ** D.essais));
@@ -252,6 +257,7 @@ function ouvrirSocket() {
 const RAISONS = { pris: 'Ce héros est déjà pris : choisis-en un autre.', complet: 'Cette partie est déjà complète.', inconnue: 'Cette partie n\'existe plus.', version: 'Le jeu a été mis à jour : recharge la page.', heros: 'Choisis un héros.' };
 
 function recevoir(m) {
+  if (D.mode === 'campagne' && recevoirCampagne(m)) { if (m.t === 'histoire') majHud(); return; }
   if (m.t === 'refus') {
     D.refus = true;
     if (m.raison === 'inconnue' || m.raison === 'complet') { const der = memo.get('dernier', null); if (der && der.code === D.code) memo.del('dernier'); }
@@ -265,7 +271,8 @@ function recevoir(m) {
   if (m.t === 'init') {
     D.refus = false;
     D.vous = m.vous; D.joueurs = m.joueurs; D.phase = m.phase;
-    if (!LOCAL) memo.set('dernier', { code: D.code });
+    if (m.mode === 'campagne') D.code = 'C' + m.graine;
+    else if (!LOCAL) memo.set('dernier', { code: D.code });
     if (!D.carte || D.graine !== m.graine) {
       D.graine = m.graine; D.reglages = m.reglages;
       D.carte = genCarte(m.graine, m.reglages); D.grille = grilleCollisions(D.carte);
@@ -280,7 +287,7 @@ function recevoir(m) {
     }
     appliquerEtat(m.etat, true);
     recevoirInit(m);
-    m.joueurs.forEach(p => chargeHeros(p.heros));
+    m.joueurs.forEach(p => { if (p.heros !== 'corvin') chargeHeros(p.heros); });
     if (D.phase === 'jeu') entrerJeu(); else ecranAttente();
     return;
   }
@@ -288,7 +295,7 @@ function recevoir(m) {
     const avant = D.joueurs.length;
     const absentAvant = D.joueurs[1 - D.vous] && !D.joueurs[1 - D.vous].enLigne;
     D.joueurs = m.joueurs; D.phase = m.phase;
-    m.joueurs.forEach(p => chargeHeros(p.heros));
+    m.joueurs.forEach(p => { if (p.heros !== 'corvin') chargeHeros(p.heros); });
     const adv = D.joueurs[1 - D.vous];
     if (D.actif && adv) {
       if (avant === 2 && !adv.enLigne && !absentAvant) toast(adv.nom + ' s\'est absenté : son royaume continue', 3);
@@ -358,6 +365,8 @@ function quitter(silence) {
 
 function majHud() {
   const i = document.getElementById('dinfo'); if (!i || !D.code) return;
+  const bp = document.getElementById('dpause'); if (bp) bp.style.display = D.mode === 'campagne' ? '' : 'none';
+  if (D.mode === 'campagne') { const t = nomChapitre(D.ch || 1); if (i.textContent !== t) i.textContent = t; return; }
   const adv = D.joueurs[1 - D.vous];
   const etat = !D.ws ? '<span style="color:#FFB36B">reconnexion…</span>' : adv ? `${blason(adv.heros)}${esc(adv.nom)}${adv.enLigne ? '' : ' <i style="opacity:.7">(absent)</i>'}` : 'seul';
   i.innerHTML = `Duel ${D.code} · ${etat}`;
@@ -365,7 +374,7 @@ function majHud() {
 
 document.getElementById('dquit').onclick = () => {
   const b = document.getElementById('dquit');
-  if (!b.dataset.sur) { b.dataset.sur = '1'; b.textContent = 'Quitter ? Ton royaume continue'; setTimeout(() => { b.dataset.sur = ''; b.textContent = '✕'; }, 3500); return; }
+  if (!b.dataset.sur) { b.dataset.sur = '1'; b.textContent = D.mode === 'campagne' ? 'Quitter ? La partie est sauvegardée' : 'Quitter ? Ton royaume continue'; setTimeout(() => { b.dataset.sur = ''; b.textContent = '✕'; }, 3500); return; }
   b.dataset.sur = ''; b.textContent = '✕';
   quitter(); refreshStart(); $('start').classList.remove('hidden');
 };
@@ -410,6 +419,7 @@ function image(dt) {
     me.ix = v.x; me.iy = v.y;
     pasHeros(me, dt, D.grille, D.carte);
     if (D.S) repousseMurs(D.S, me, D.vous);
+    if (D.mode === 'campagne') borne(me);
     if (me.sx != null) {
       const e = Math.hypot(me.sx - me.x, me.sy - me.y);
       if (e > 220) { me.x = me.sx; me.y = me.sy; }
@@ -432,6 +442,7 @@ function image(dt) {
   if (me) { cam.x += (me.x - cam.x) * Math.min(1, dt * 6); cam.y += (me.y - 70 - cam.y) * Math.min(1, dt * 6); G.hero.x = me.x; G.hero.y = me.y; }
   G.fx = G.fx.filter(f => (f.t += dt) < f.d); G.fx.forEach(f => { f.x += f.vx * dt; f.y += f.vy * dt; });
   avancer(dt);
+  if (D.mode === 'campagne') avancerCampagne(dt);
   if (D.reglages.brouillard) majBrouillard();
   dessiner();
   dessinerMini();
@@ -484,14 +495,19 @@ function drapeau(x, y, col) {
   ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(35,26,54,.55)'; ctx.stroke();
 }
 
+const LARG_DONJON = { ruine1: 360, 'bat/chateau-corvin': 600, 'bat/camp-tente': 330 };
 function dessinerCamp(c, i) {
   const p = D.joueurs[i]; const col = p ? HEROS[p.heros].couleur : '#ccc';
+  const camp = D.mode === 'campagne';
+  if (camp && i !== D.vous) { const q = positionDonjon(i); if (!q || q.cache) return []; if (Math.hypot(q.x - c.x, q.y - c.y) > 400) c = { x: q.x - 40, y: q.y + 72 }; }
   return [
     [c.y, () => {
       ctx.save(); ctx.globalAlpha = .35; ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(c.x, c.y + 10, 190, 80, 0, 0, 7); ctx.fill(); ctx.restore();
-      const nv = niveauDonjon(i) - 1; shadow(c.x, c.y, 200); drawStatic(BAT.donjon.img[nv], c.x, c.y, BAT.donjon.w[nv]);
+      const nv = niveauDonjon(i) - 1, im = camp && imageDonjon(i, nv); if (im && !IMG[im]) { IMG[im] = { width: 0 }; const x = new Image(); x.onload = () => { IMG[im] = x; }; x.src = 'a/' + im + '.webp'; }
+      shadow(c.x, c.y, 200); drawStatic(im || BAT.donjon.img[nv], c.x, c.y, im ? LARG_DONJON[im] || 400 : BAT.donjon.w[nv]);
+      if (camp && D.S) { const b = donjonDe(D.S, i); if (b && b.pv < b.max * .999 && b.max) bar(c.x, c.y - 330, 110, b.pv / b.max, i === D.vous ? '#7BC86C' : '#E8573E'); else if (b && !b.max && b.pv < BAT.donjon.pv[b.niv - 1]) bar(c.x, c.y - 330, 110, b.pv / BAT.donjon.pv[b.niv - 1], i === D.vous ? '#7BC86C' : '#E8573E'); }
     }],
-    [c.y + 110, () => { G.fire.x = c.x + 150; G.fire.y = c.y + 110; drawFire(); }],
+    ...(camp && i !== D.vous ? [] : [[c.y + 110, () => { G.fire.x = c.x + 150; G.fire.y = c.y + 110; G.fire.lit = !camp || feuAllume(); drawFire(); }]]),
     [c.y + 40, () => { const n = p && 'duel/banniere-' + p.heros; if (n && IMG[n] && IMG[n].width) { shadow(c.x - 165, c.y + 40, 40); drawStatic(n, c.x - 165, c.y + 44, 96); } else drapeau(c.x - 165, c.y + 40, col); }],
   ];
 }
@@ -547,17 +563,18 @@ function dessiner() {
   listeDessin(L, vis, voit);
   for (const f of D.carte.flore) if (vis(f.x, f.y)) L.push([f.y - 40, () => drawStatic(f.k, f.x, f.y, f.w)]);
   for (const o of D.carte.sol || []) if (o.haut && vis(o.x, o.y)) L.push([o.y, () => drawStatic('sol/' + o.k, o.x, o.y, o.w)]);
-  if (D.carte.riviere) for (const p of D.carte.riviere.ponts) if (vis(p.x, p.y)) L.push([p.y - D.carte.riviere.larg / 2 - 40, () => dessinerPont(p, D.carte.riviere)]);
+  if (D.carte.riviere) D.carte.riviere.ponts.forEach((p, i) => { if (vis(p.x, p.y)) L.push([p.y - D.carte.riviere.larg / 2 - 40, () => dessinerPont(p, D.carte.riviere, pontCasse(i))]); });
   for (const t of D.arbres) if (vis(t.x, t.y)) L.push([t.y, () => drawTree(t)]);
   for (const r of D.rochers) if (vis(r.x, r.y)) L.push([r.y, () => drawRock(r)]);
   for (const r of D.filons) if (vis(r.x, r.y)) L.push([r.y, () => drawRock(r)]);
   (D.carte.coffres || []).forEach((c, i) => { if (!vis(c.x, c.y) || !voit(c.x, c.y)) return; const ouvert = D.S && D.S.coffres && D.S.coffres[i]; L.push([c.y, () => { shadow(c.x, c.y, 60); drawStatic(ouvert ? 'coffre-ouvert' : 'coffre', c.x, c.y, 82); }]); });
   D.carte.camps.forEach((c, i) => { if (vis(c.x, c.y)) L.push(...dessinerCamp(c, i)); });
   D.h.forEach((H, i) => {
-    const p = D.joueurs[i]; if (!p) return;
+    const p = D.joueurs[i]; if (!p || p.heros === 'corvin') return;
     if (i !== D.vous && !voit(H.x, H.y)) return;
     if (vis(H.x, H.y)) L.push([H.y, () => dessinerHeros(H, p, i === D.vous)]);
   });
+  if (D.mode === 'campagne') dessinCampagne(L, vis, voit);
   L.sort((a, b) => a[0] - b[0]); L.forEach(f => f[1]());
   dessinerFantome();
   dessinerTrace();
@@ -573,6 +590,7 @@ function dessiner() {
   if (vy1 > D.carte.h) ctx.fillRect(vx0, D.carte.h, vx1 - vx0, vy1 - D.carte.h);
   grade(vx0, vy0, vx1, vy1);
   if (D.reglages.brouillard && fogC) { ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(fogC, 0, 0, D.fogCols, D.fogRows, 0, 0, D.fogCols * BROUILLARD, D.fogRows * BROUILLARD); ctx.restore(); }
+  if (D.mode === 'campagne') dessinerLimite(vx0, vy0, vx1, vy1);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   dessinerNuit();
   vignette();
@@ -603,8 +621,16 @@ function dessinerRiviere(rv, vx0, vy0, vx1, vy1) {
   trace(); ctx.strokeStyle = 'rgba(235,250,255,.45)'; ctx.lineWidth = 3; ctx.translate(0, -rv.larg * .18); ctx.stroke(); ctx.translate(0, rv.larg * .34); ctx.lineDashOffset = -G.t * 45 + 30; ctx.stroke();
   ctx.restore();
 }
-function dessinerPont(p, rv) {
+function dessinerPont(p, rv, casse) {
   const L = rv.larg + 80, W = 120, y0 = p.y - L / 2;
+  if (casse) { // un pont effondré : deux culées, quelques planches dans l'eau
+    ctx.save();
+    for (const [a, b] of [[0, .26], [.74, 1]]) { ctx.fillStyle = '#5E3E24'; ctx.fillRect(p.x - W / 2, y0 + a * L, W, (b - a) * L); for (let y = y0 + a * L + 3; y < y0 + b * L - 3; y += 16) { ctx.fillStyle = '#7A5230'; ctx.fillRect(p.x - W / 2 + 4, y, W - 8, 12); } }
+    ctx.fillStyle = 'rgba(90,60,35,.85)'; ctx.save(); ctx.translate(p.x - 20, p.y + 6); ctx.rotate(.5); ctx.fillRect(-40, -6, 80, 12); ctx.restore(); ctx.save(); ctx.translate(p.x + 26, p.y - 18); ctx.rotate(-.35); ctx.fillRect(-30, -5, 60, 10); ctx.restore();
+    const me = D.h[D.vous];
+    if (me && Math.hypot(me.x - p.x, me.y - p.y) < 650) { const y = y0 - 40 - Math.abs(Math.sin(G.t * 3)) * 6; ctx.fillStyle = 'rgba(35,26,54,.88)'; ctx.fillRect(p.x - 110, y - 26, 220, 32); ctx.fillStyle = '#F7D9A8'; ctx.font = 'bold 15px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Pont effondré · 60 bois', p.x, y - 4); }
+    ctx.restore(); return;
+  }
   ctx.save();
   ctx.fillStyle = 'rgba(30,40,30,.3)'; ctx.fillRect(p.x - W / 2 + 8, y0 + 10, W, L);
   ctx.fillStyle = '#7A5230'; ctx.fillRect(p.x - W / 2, y0, W, L);
@@ -628,21 +654,48 @@ function dessinerMini() {
   if (D.reglages.brouillard && fogC) { m.save(); m.globalAlpha = .9; m.imageSmoothingEnabled = true; m.drawImage(fogC, ox, oy, D.fogCols * BROUILLARD * sc, D.fogRows * BROUILLARD * sc); m.restore(); }
   D.carte.camps.forEach((c, i) => {
     const p = D.joueurs[i]; if (!p) return;
+    if (D.mode === 'campagne' && i !== D.vous) { const q = positionDonjon(i); if (!q || q.cache) return; c = q; }
     if (i !== D.vous && D.reglages.brouillard && !D.vu[Math.floor(c.y / BROUILLARD) * D.fogCols + Math.floor(c.x / BROUILLARD)]) return;
     m.fillStyle = HEROS[p.heros].couleur; m.strokeStyle = '#F7EFDF'; m.lineWidth = 1.5; m.fillRect(ox + c.x * sc - 5, oy + c.y * sc - 5, 10, 10); m.strokeRect(ox + c.x * sc - 5, oy + c.y * sc - 5, 10, 10);
   });
   miniCarte(m, ox, oy, sc);
   D.h.forEach((Hh, i) => {
-    const p = D.joueurs[i]; if (!p) return;
+    const p = D.joueurs[i]; if (!p || p.heros === 'corvin') return;
     if (i !== D.vous && !voit(Hh.x, Hh.y)) return;
     m.fillStyle = HEROS[p.heros].couleur; m.strokeStyle = '#FFF'; m.lineWidth = 1.5; m.beginPath(); m.arc(ox + Hh.x * sc, oy + Hh.y * sc, 5, 0, 7); m.fill(); m.stroke();
   });
 }
 
 initRoyaume(D, envoyer);
+initRecit(D, envoyer);
+D.texteObj = texteObjectif; D.panObj = panneauObjectifs;
+
+// ---------------------------------------------------------------- la campagne solo (même moteur que le duel)
+function lancerCampagne(opts) {
+  quitter(true); fermerTout();
+  D.mode = 'campagne'; D.code = 'SOLO'; D.volontaire = false; D.refus = false; D.ch = 1; D.objs = []; D.camp = null; D.permis = null; D.plafond = null;
+  D.optsCampagne = opts || {};
+  if (typeof sndInit === 'function') sndInit();
+  $('start').classList.add('hidden');
+  ouvrirSocket();
+}
+function quitterCampagne() { quitter(); fermerTout(); refreshStart(); $('start').classList.remove('hidden'); }
+brancherUI({
+  quitter: quitterCampagne,
+  aube: () => lancerCampagne({ reprise: true, aube: true }),
+  objectifs: () => { const b = document.getElementById('robj'); if (b) b.click(); },
+});
+document.getElementById('dpause').onclick = () => { if (D.mode === 'campagne' && D.actif) pauseCampagne(); };
+window.CAMPAGNE = {
+  info: infoCampagne, aube: aubeDispo,
+  nouvelle: () => { effaceCampagne(); lancerCampagne({}); },
+  continuer: () => lancerCampagne({ reprise: true }),
+  reprendreAube: () => lancerCampagne({ reprise: true, aube: true }),
+};
 
 // le jeu solo passe la main au duel pour chaque image
-window.DUEL = { get actif() { return D.actif; }, image, ouvrir: ecranAccueil, etat: D, bloque: () => D.actif && traceActif() };
+window.DUEL = { get actif() { return D.actif; }, image, ouvrir: ecranAccueil, etat: D, bloque: () => D.actif && traceActif(), secousse: n => { D.sec = Math.max(D.sec || 0, n); } };
+if (typeof refreshStart === 'function') refreshStart();
 
 // bouton caché tant que le duel n'est pas prêt : il apparaît avec ?duel dans l'adresse
 if (Q.has('duel') || LOCAL) { const w = document.getElementById('wduel'); if (w) w.style.display = ''; }

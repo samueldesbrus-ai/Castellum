@@ -39,6 +39,13 @@ async def main():
             ['duel', 'héros Chevalier stade 2', 'duel/heros-chevalier-2-a', 8, 7, .82],
             ['duel', 'héros Duchesse stade 3', 'duel/heros-duchesse-3-a', 8, 7, .82],
             ['duel', 'Prince stade 3', 'prince3', 8, 7, .82],
+            ['campagne', 'héros allié Elia', 'chasseresse', 8, 7, .89],
+            ['campagne', 'héros allié Brun', 'forgeron', 8, 7, .88],
+            ['campagne', 'héros allié Aldric', 'vieux-capitaine', 8, 7, .875],
+            ['campagne', 'sergent du baron', 'sergent', 8, 7, .76],
+            ['campagne', 'capitaine du baron', 'capitaine', 8, 7, .88],
+            ['campagne', 'arbalétrier', 'archerE', 8, 7, .79],
+            ['campagne', 'chef Corvin', 'corvin', 8, 7, .95],
         ]
         for i in range(1, 13):
             kk = k[i - 1] if isinstance(k, list) else 1
@@ -53,7 +60,7 @@ async def main():
     for mode, nom, f, h in R:
         if h is None: print(f'{nom:24s}   image absente'); continue
         q = h / ref
-        cible = (1.0, 1.0) if nom.startswith('héros') or 'stade' in nom or nom.startswith('prince') else (1.05, 1.3) if 'chef' in nom else (.78, .92) if nom.startswith('villageois 04') else (.82, .95)
+        cible = (1.0, 1.0) if nom.startswith('héros') or 'stade' in nom or nom.startswith('prince') else (1.05, 1.3) if 'chef' in nom or 'capitaine' in nom else (.78, .92) if nom.startswith('villageois 04') else (.82, .95)
         ok = cible[0] - .08 <= q <= cible[1] + .08
         if not ok: bad.append(nom)
         print(f"{nom:24s} {h:8d} {q:8.2f} {'' if ok else '  <-- hors cible ' + str(cible)}")

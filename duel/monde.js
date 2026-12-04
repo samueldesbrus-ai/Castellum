@@ -1,13 +1,14 @@
 // Ex Ruinis — duel : règles et carte partagées entre le serveur (Cloudflare) et le navigateur.
 // Tout ce qui est ici doit donner exactement le même résultat des deux côtés : pas de Math.random.
 
-export const VERSION = 8;
+export const VERSION = 9;
 
 export const HEROS = {
   prince:      { nom: 'Le Prince',              couleur: '#3D6FD8', teinte: 'bleu',   atout: 'Bâtisseur : constructions moins chères' },
   chasseresse: { nom: 'L\'Archère des Lisières', couleur: '#3FA34D', teinte: 'vert',   atout: 'Ses archers tirent plus loin', carte: 'archere' },
   chevalier:   { nom: 'Le Chevalier des Marches', couleur: '#D0453A', teinte: 'rouge',  atout: 'Ses lanciers sont plus robustes' },
   duchesse:    { nom: 'La Duchesse',            couleur: '#9B5FD0', teinte: 'violet', atout: 'Impôt +20 %' },
+  corvin:      { nom: 'Le baron Corvin',         couleur: '#8E1B2B', teinte: 'rouge',  atout: '' },
 };
 export const ORDRE_HEROS = ['prince', 'chasseresse', 'chevalier', 'duchesse'];
 
@@ -48,16 +49,17 @@ const CELLULE = 400;
 // La carte : deux camps face à face, le reste tiré au hasard (forêts, rochers, filons d'or en périphérie).
 export function genCarte(graine, reglages) {
   const R = prng(graine);
-  const { w, h } = TAILLES[reglages.taille];
-  const camps = [
+  const { w, h } = reglages.dims || TAILLES[reglages.taille];
+  const camps = reglages.camps ? reglages.camps.map(c => ({ ...c })) : [
     { x: Math.round(w * (0.15 + R() * 0.04)), y: Math.round(h * (0.36 + R() * 0.28)) },
     { x: Math.round(w * (0.81 + R() * 0.04)), y: Math.round(h * (0.36 + R() * 0.28)) },
   ];
+  const zones = reglages.zones || [];
   const arbres = [], rochers = [], filons = [], flore = [], taches = [], sol = [];
   // la rivière : elle traverse la carte d'ouest en est, côté nord ou sud, entre les camps et une partie des filons
-  const riviere = reglages.riviere === false ? null : genRiviere(R, w, h);
+  const riviere = reglages.riviere === false ? null : genRiviere(R, w, h, reglages.riviereNord);
   const libre = (x, y, marge) => x > 140 && x < w - 140 && y > 140 && y < h - 140 &&
-    camps.every(c => Math.hypot(x - c.x, (y - c.y) * 1.3) > marge) && (!riviere || distRiviere(riviere, x, y) > riviere.larg / 2 + 70);
+    camps.every(c => Math.hypot(x - c.x, (y - c.y) * 1.3) > marge) && zones.every(z => Math.hypot(x - z.x, (y - z.y) * 1.3) > z.r) && (!riviere || distRiviere(riviere, x, y) > riviere.larg / 2 + 70);
   const loin = (x, y, liste, d) => liste.every(o => Math.hypot(o.x - x, o.y - y) > d);
 
   // forêts : des massifs de taille variable
@@ -132,8 +134,8 @@ export function genCarte(graine, reglages) {
 }
 
 // ---------------------------------------------------------------- rivière
-function genRiviere(R, w, h) {
-  const nord = R() < 0.5, y0 = h * (nord ? 0.2 : 0.8), a = R() * 6.283, b = R() * 6.283, n = Math.ceil(w / 260), pts = [];
+function genRiviere(R, w, h, force) {
+  const r0 = R(), nord = force != null ? force : r0 < 0.5, y0 = h * (nord ? 0.2 : 0.8), a = R() * 6.283, b = R() * 6.283, n = Math.ceil(w / 260), pts = [];
   for (let i = 0; i <= n; i++) pts.push({ x: Math.round(-160 + i * (w + 320) / n), y: Math.round(y0 + Math.sin(i * 0.5 + a) * h * 0.025 + Math.sin(i * 1.27 + b) * h * 0.01) });
   const rv = { nord, pts, larg: 170, ponts: [] };
   const nP = w > 11000 ? 4 : 3;
@@ -171,8 +173,8 @@ function segmentsEau(rv) {
 // grille pour les collisions
 export function grilleCollisions(carte) {
   const g = new Map();
-  const ajoute = (x, y, r) => { const k = Math.floor(x / CELLULE) + ',' + Math.floor(y / CELLULE); let l = g.get(k); if (!l) g.set(k, l = []); l.push({ x, y, r }); };
-  carte.arbres.forEach(a => ajoute(a.x, a.y, 26));
+  const ajoute = (x, y, r, arbre) => { const k = Math.floor(x / CELLULE) + ',' + Math.floor(y / CELLULE); let l = g.get(k); if (!l) g.set(k, l = []); l.push(arbre ? { x, y, r, a: 1 } : { x, y, r }); };
+  carte.arbres.forEach(a => ajoute(a.x, a.y, 26, true));
   carte.rochers.forEach(r => ajoute(r.x, r.y, 44));
   carte.filons.forEach(f => ajoute(f.x, f.y, 52));
   carte.camps.forEach(c => { ajoute(c.x, c.y - 12, 92); ajoute(c.x + 150, c.y + 110, 34); });
@@ -188,13 +190,14 @@ function pousse(u, x, y, R) {
   if (d < R && d > 0.01) { const k = (R - d) / d; u.x += dx * k; u.y += dy * k / 1.8; }
 }
 
-export function collisions(u, g, carte) {
+// villageois et soldats se faufilent entre les troncs (sansArbres) : seuls le héros, les rochers, les bâtiments et l'eau bloquent
+export function collisions(u, g, carte, sansArbres) {
   const r = RAYON_HEROS;
   const cx0 = Math.floor((u.x - 150) / CELLULE), cx1 = Math.floor((u.x + 150) / CELLULE);
   const cy0 = Math.floor((u.y - 150) / CELLULE), cy1 = Math.floor((u.y + 150) / CELLULE);
   for (let cx = cx0; cx <= cx1; cx++) for (let cy = cy0; cy <= cy1; cy++) {
     const l = g.get(cx + ',' + cy); if (!l) continue;
-    for (const o of l) pousse(u, o.x, o.y, o.r + r);
+    for (const o of l) if (!(sansArbres && o.a)) pousse(u, o.x, o.y, o.r + r);
   }
   u.x = Math.max(60, Math.min(carte.w - 60, u.x));
   u.y = Math.max(60, Math.min(carte.h - 60, u.y));
@@ -204,6 +207,7 @@ export function dirCol(dx, dy) { const a = Math.atan2(dy, dx); return ((Math.rou
 
 // un pas de simulation pour un héros : entrée {ix,iy} (vecteur de longueur ≤ 1)
 export function pasHeros(H, dt, g, carte) {
+  if (H.absent) return;
   let ix = +H.ix || 0, iy = +H.iy || 0;
   const m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; }
   H.bouge = m > 0.1;

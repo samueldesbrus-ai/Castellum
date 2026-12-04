@@ -12,9 +12,16 @@ export const UNITES = {
   catapulte: { nom: 'Catapulte', pv: 90, deg: 60, portee: 560, cd: 4.2, vit: 95, cout: { bois: 60, pierre: 30, or: 20 }, t: 16, siege: true, texte: 'Lente et fragile, elle abat murs et bâtiments de loin.' },
   pillardArcher: { nom: 'Pillard archer', pv: 36, deg: 6, portee: 320, cd: 1.5, vit: 125 },
   chefPillard: { nom: 'Chef des pillards', pv: 240, deg: 14, portee: 70, cd: 1.2, vit: 115 },
-  corvin: { nom: 'Baron Corvin', pv: 900, deg: 22, portee: 75, cd: 1.1, vit: 120 },
+  corvin: { nom: 'Baron Corvin', pv: 1400, deg: 24, portee: 80, cd: 1.1, vit: 125, boss: true },
+  // les héros libérés de la campagne : ils ne comptent pas dans l'armée et se relèvent au donjon
+  elia: { nom: 'Elia la chasseresse', pv: 170, deg: 13, portee: 440, cd: .8, vit: 165, heros: true },
+  brun: { nom: 'Brun le forgeron', pv: 280, deg: 19, portee: 72, cd: 1.1, vit: 150, heros: true },
+  aldric: { nom: 'Aldric, le vieux capitaine', pv: 240, deg: 15, portee: 72, cd: 1.0, vit: 155, heros: true },
+  sergent: { nom: 'Sergent du baron', pv: 95, deg: 10, portee: 64, cd: 1.1, vit: 135 },
+  capitaine: { nom: 'Capitaine du baron', pv: 260, deg: 16, portee: 70, cd: 1.1, vit: 135 },
+  arbaletrier: { nom: 'Arbalétrier', pv: 48, deg: 9, portee: 380, cd: 1.6, vit: 135 },
 };
-export const TYPES_U = ['lancier', 'archer', 'pillard', 'cavalier', 'catapulte', 'pillardArcher', 'chefPillard', 'corvin'];
+export const TYPES_U = ['lancier', 'archer', 'pillard', 'cavalier', 'catapulte', 'pillardArcher', 'chefPillard', 'corvin', 'elia', 'brun', 'aldric', 'sergent', 'capitaine', 'arbaletrier'];
 export const RECRUES = ['lancier', 'archer', 'cavalier'];
 // qui bat qui : les lanciers arrêtent les cavaliers, les cavaliers fondent sur les archers, les archers usent les lanciers
 const BONUS = { lancier: { cavalier: 2 }, cavalier: { archer: 1.6, pillardArcher: 1.6, catapulte: 2 }, archer: { lancier: 1.25 } };
@@ -22,8 +29,11 @@ export const HEROS_C = { pv: 150, deg: 10, portee: 230, cd: .9, retour: 10 };
 // le héros grandit avec son donjon : plus de vie, plus de force
 export const herosStade = (S, j) => { const d = donjonDe(S, j); return d ? d.niv : 1; };
 export const TOUR_C = { deg: 7, portee: 430, cd: 1.4 };
-export function armeeMax(S, j) { const d = donjonDe(S, j); return 4 + 4 * (d ? d.niv : 1); }
-export function armee(S, j) { return (S.unites || []).filter(u => u.j === j).length + (S.formU ? S.formU[j].length : 0); }
+export function armeeMax(S, j) { const d = donjonDe(S, j); return 4 + 4 * (d ? d.niv : 1) + (j === 0 && S.bonusArmee || 0); }
+// l'armée (soldats, en formation compris) ; les engins de siège ont leur propre limite
+export function armee(S, j) { return (S.unites || []).filter(u => u.j === j && !UNITES[u.type].heros && !UNITES[u.type].siege).length + (S.formU && S.formU[j] ? S.formU[j].filter(f => f.lieu !== 'siege').length : 0); }
+export const MAX_SIEGE = 3;
+export function engins(S, j) { return (S.unites || []).filter(u => u.j === j && UNITES[u.type].siege).length + (S.formU && S.formU[j] ? S.formU[j].filter(f => f.lieu === 'siege').length : 0); }
 export function coutU(type, heros) { return { ...UNITES[type].cout }; }
 
 function pvMax(type, heros) { const b = UNITES[type].pv; return (type === 'lancier' || type === 'cavalier') && heros === 'chevalier' ? Math.round(b * 1.3) : b; }
@@ -37,8 +47,8 @@ export function initCombat(S, carte, reglages) {
   S.camps = (carte.filons || []).map(() => (reglages && reglages.pillards ? 1 : 0));
   S.raid = 0; S.reglagesPillards = !!(reglages && reglages.pillards);
 }
-function nouvelle(S, j, type, x, y, extra = {}) {
-  const pv = j >= 0 ? pvMax(type, S.joueurs[j].heros) : UNITES[type].pv;
+export function nouvelle(S, j, type, x, y, extra = {}) {
+  const pv = Math.round((j >= 0 ? pvMax(type, S.joueurs[j].heros) : UNITES[type].pv) * (j === 0 && S.forge && !UNITES[type].heros ? 1.2 : 1));
   return { id: S.nid++, j, type, x, y, pv, max: pv, dir: 0, cd: Math.random(), etat: 0, ...extra };
 }
 
@@ -51,7 +61,7 @@ export function commandeCombat(S, carte, j, heros, m) {
     const cas = S.bat.filter(b => b.j === j && b.type === lieu && b.niv >= 1).sort((a, b) => b.niv - a.niv)[0];
     if (!cas) return lieu === 'siege' ? 'Construis d\'abord un atelier de siège' : 'Construis d\'abord une caserne';
     if (U.niv && cas.niv < U.niv) return U.nom + ' : caserne niveau ' + U.niv;
-    if (armee(S, j) >= armeeMax(S, j)) return 'Armée au complet : améliore ton donjon';
+    if (U.siege ? engins(S, j) >= MAX_SIEGE : armee(S, j) >= armeeMax(S, j)) return U.siege ? 'Trois engins de siège au plus' : 'Armée au complet : améliore ton donjon';
     if (S.formU[j].filter(f => (f.lieu || 'caserne') === lieu).length >= 4) return 'File pleine';
     const c = coutU(type, heros); if (!peutPayer(S.res[j], c)) return 'Pas assez de ressources';
     payer(S.res[j], c); S.formU[j].push({ type, t: U.t, cas: cas.id, lieu });
@@ -84,7 +94,7 @@ export function commandeCombat(S, carte, j, heros, m) {
 function ennemis(S, j) {
   const L = [];
   for (const u of S.unites) if (u.j !== j && u.pv > 0) L.push(u);
-  S.joueurs.forEach((J, i) => { if (i !== j && !J.mort) L.push({ hero: i, x: J.x, y: J.y }); });
+  S.joueurs.forEach((J, i) => { if (i !== j && !J.mort && !J.absent) L.push({ hero: i, x: J.x, y: J.y }); });
   return L;
 }
 function batiments(S, j) { return S.bat.filter(b => b.j !== j && b.j >= 0 && (b.niv > 0 || b.ch != null) && !(S.mode === 'campagne' && j === -1 && b.j === 1)); }
@@ -101,8 +111,9 @@ function frappe(S, cible, deg, j, evts, type) {
   if (cible.bat) {
     const b = cible.bat;
     // les pillards pillent : ils volent des ressources au donjon mais ne peuvent pas le prendre
-    if (j === -1 && b.type === 'donjon') {
-      const r = S.res[b.j], k = ['or', 'bois', 'pierre'].sort((x, y) => r[y] - r[x])[0], n = Math.min(r[k], 3);
+    // campagne : les hommes du baron et les Écorcheurs pillent eux aussi le donjon du prince sans pouvoir le prendre
+    if ((j === -1 || (S.mode === 'campagne' && b.j === 0)) && b.type === 'donjon') {
+      const r = S.res[b.j], k = ['or', 'bois', 'pierre'].sort((x, y) => r[y] - r[x])[0], n = Math.min(r[k], j === -1 ? 3 : 2);
       r[k] -= n; if (n) evts.push({ t: 'pille', j: b.j, k, n });
       b.pv = Math.max(BAT.donjon.pv[b.niv - 1] * .4, b.pv - deg); return;
     }
@@ -114,6 +125,8 @@ function frappe(S, cible, deg, j, evts, type) {
     return;
   }
   cible.pv -= deg;
+  // campagne : chaque soldat du baron abattu lâche un peu d'or (comme dans l'ancienne campagne)
+  if (cible.pv <= 0 && S.mode === 'campagne' && cible.j === 1 && j === 0 && !cible.paye) { cible.paye = 1; const n = cible.type === 'capitaine' ? 8 : cible.type === 'corvin' ? 40 : 3; S.res[0].or += n; evts.push({ t: 'butin', j, n, x: Math.round(cible.x), y: Math.round(cible.y) }); }
   if (cible.pv <= 0 && cible.j === -1 && j >= 0) {
     const n = cible.type === 'chefPillard' ? 20 : 5; S.res[j].or += n; evts.push({ t: 'butin', j, n, x: Math.round(cible.x), y: Math.round(cible.y) });
     // le dernier garde d'un camp tombé : le butin du camp revient au vainqueur
@@ -126,11 +139,19 @@ function cibleBat(p, S, j, R) {
   return best;
 }
 function marcheU(S, u, p, arret, dt, grille, carte, vit) {
-  const D0 = Math.hypot(p.x - u.x, p.y - u.y); if (D0 <= arret) { u.etat = 0; return true; }
-  const q = cheminVers(S, u, p, u.j);
-  const dx = q.x - u.x, dy = q.y - u.y, d = Math.hypot(dx, dy) || 1, s = Math.min(D0 - arret + 1, vit * dt);
+  const D0 = Math.hypot(p.x - u.x, p.y - u.y); if (D0 <= arret) { u.etat = 0; u.detT = 0; return true; }
+  let q = cheminVers(S, u, p, u.j);
+  // un détour franc sur le côté quand on bute contre une forêt ou un bâtiment (alterné à chaque blocage)
+  if (u.detT > 0) { u.detT -= dt; q = u.det; }
+  const dx = q.x - u.x, dy = q.y - u.y, d = Math.hypot(dx, dy) || 1, s = Math.max(0, Math.min(q === p ? D0 - arret + 1 : d + 1, vit * dt));
+  const x0 = u.x, y0 = u.y;
   u.x += dx / d * s; u.y += dy / d * s; u.dir = dirCol(dx, dy); u.etat = 1;
-  collisions(u, grille, carte); repousseMurs(S, u, u.j, 20);
+  collisions(u, grille, carte, true); repousseMurs(S, u, u.j, 20);
+  // bloqué contre un obstacle : on le note (au contact, il frappera quand même par-dessus)
+  if (Math.hypot(u.x - x0, u.y - y0) < s * .25) {
+    u.blk = (u.blk || 0) + dt; u.blk2 = (u.blk2 || 0) + dt;
+    if (u.blk2 > .6) { u.blk2 = 0; u.cote = -(u.cote || 1); const tx = (p.x - u.x) / D0, ty = (p.y - u.y) / D0, L = 160 + Math.random() * 120; u.det = { x: u.x - ty * u.cote * L - tx * 40, y: u.y + tx * u.cote * L - ty * 40 }; u.detT = .9; }
+  } else { u.blk = 0; u.blk2 = Math.max(0, (u.blk2 || 0) - dt); }
   return false;
 }
 
@@ -169,7 +190,7 @@ export function pasCombat(S, carte, grille, dt, heros, evts) {
   });
   // raids de pillards certaines nuits
   const cyc = Math.floor(S.t / CYCLE), nuit = S.t % CYCLE >= JOUR;
-  if (S.reglagesPillards && nuit && cyc >= 2 && cyc % 2 === 0 && S.raid < cyc) {
+  if (S.reglagesPillards && S.mode !== 'campagne' && nuit && cyc >= 2 && cyc % 2 === 0 && S.raid < cyc) {
     S.raid = cyc;
     S.joueurs.forEach((J, j) => {
       if (J.camp === false) return;
@@ -181,9 +202,10 @@ export function pasCombat(S, carte, grille, dt, heros, evts) {
   }
   // héros : retour au donjon, soin près du feu, attaque automatique
   S.joueurs.forEach((J, j) => {
+    if (J.absent) return;
     if (J.mort) {
       J.mort -= dt; J.ix = 0; J.iy = 0;
-      const c = carte.camps[j]; J.x = c.x + (j ? -150 : 150); J.y = c.y + 220;
+      const c = carte.camps[j]; if (J.mort > HEROS_C.retour - .1) { J.x = c.x + (j ? -150 : 150); J.y = c.y + 220; } J.ix = 0; J.iy = 0;
       if (J.mort <= 0) { J.mort = 0; J.pv = J.pvMax; evts.push({ t: 'herosRevient', j }); }
       return;
     }
@@ -216,6 +238,7 @@ export function pasCombat(S, carte, grille, dt, heros, evts) {
       else if (!J.mort) { ordre = { x: J.x + ((u.id % 5) - 2) * 45, y: J.y + 70 + (u.id % 3) * 35 }; aggro = 260; }
       else { const c = centreBat(donjonDe(S, u.j)); ordre = { x: c.x + ((u.id % 5) - 2) * 50, y: c.y + 230 }; }
     } else if (u.raid != null) { const c = centreBat(donjonDe(S, u.raid)); ordre = c; aggro = 320; }
+    else if (u.repli) { ordre = u.repli; aggro = 150; }
     else { ordre = u.garde; aggro = 260; }
     // une cible vivante près de moi (ou de mon point d'ordre) ; la catapulte vise d'abord les bâtiments
     let e = U.siege ? cibleBat(u, S, u.j, R + 40) : null;
@@ -224,15 +247,18 @@ export function pasCombat(S, carte, grille, dt, heros, evts) {
     if (!e && u.raid != null) e = cibleBat(u, S, u.j, 2000);
     if (e) {
       const dist = d2(u, e) - (e.bat ? (e.bat.type === 'donjon' ? 140 : 60) : 0);
-      if (dist <= R) { u.etat = 2; u.dir = dirCol(e.x - u.x, e.y - u.y); if (u.cd <= 0) { u.cd = U.cd; u.frappe = .35; frappe(S, e, U.deg, u.j, evts, u.type); if (U.portee > 200) evts.push({ t: U.siege ? 'boulet' : 'tir', a: [Math.round(u.x), Math.round(u.y - 50)], b: [Math.round(e.x), Math.round(e.y - (e.bat ? 80 : 50))] }); } continue; }
+      if (dist <= R + (u.blk > .8 ? 75 : 0)) { u.etat = 2; u.dir = dirCol(e.x - u.x, e.y - u.y); if (u.cd <= 0) { u.cd = U.cd; u.frappe = .35; frappe(S, e, U.deg, u.j, evts, u.type); if (U.portee > 200) evts.push({ t: U.siege ? 'boulet' : 'tir', a: [Math.round(u.x), Math.round(u.y - 50)], b: [Math.round(e.x), Math.round(e.y - (e.bat ? 80 : 50))] }); } continue; }
       // un mur sur le chemin : on le casse
       const w = coupeMur(S, u.x, u.y, e.x, e.y, u.j, x => cassable(x, u.j));
       if (w && !cheminLibre(S, u, e)) { const m = { x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2 }; if (Math.hypot(m.x - u.x, m.y - u.y) < R + 40) { u.etat = 2; if (u.cd <= 0) { u.cd = U.cd; frappe(S, { mur: w, x: m.x, y: m.y }, U.deg, u.j, evts); } continue; } marcheU(S, u, m, U.siege ? R * .8 : 30, dt, grille, carte, U.vit); continue; }
-      marcheU(S, u, e, R * .85, dt, grille, carte, U.vit); continue;
+      marcheU(S, u, e, R * .6, dt, grille, carte, U.vit); continue; // (assez près pour que la portée, mesurée en perspective, soit atteinte)
     }
     if (ordre) marcheU(S, u, ordre, 40, dt, grille, carte, U.vit * (u.j >= 0 && !S.joueurs[u.j].drapeau ? 1.25 : 1));
     else u.etat = 0;
   }
+  for (const u of S.unites) if (u.pv <= 0 && UNITES[u.type].heros && u.j >= 0) { (S.relever || (S.relever = [])).push({ type: u.type, j: u.j, t: 30 }); evts.push({ t: 'herosAllie', type: u.type }); }
+  if (S.relever) for (const r of S.relever) { r.t -= dt; if (r.t <= 0) { const c = centreBat(donjonDe(S, r.j)); S.unites.push(nouvelle(S, r.j, r.type, c.x, c.y + 200)); evts.push({ t: 'herosRevient2', type: r.type }); } }
+  if (S.relever) S.relever = S.relever.filter(r => r.t > 0);
   S.unites = S.unites.filter(u => u.pv > 0);
 }
 // y a-t-il un passage par une porte (chemin trouvé) ?
