@@ -630,7 +630,8 @@ function dessinerVil(v, col) {
 }
 
 // l'image d'un bâtiment selon son orientation (vue de dos « -dos » quand elle existe, sinon la face retournée)
-const DOS = new Set([]); // les bâtiments dont la vue de dos existe (a/bat/<nom>-dos.webp)
+const DOS = new Set(['bat/maison-1', 'bat/maison-2', 'bat/maison-3', 'bat/atelier-1', 'bat/atelier-2', 'bat/atelier-3', 'bat/carriere-1', 'bat/carriere-2', 'bat/carriere-3', 'bat/caserne-1', 'bat/caserne-2', 'bat/caserne-3', 'bat/moulin-vent', 'bat/moulin-eau', 'bat/scierie', 'bat/atelier-siege']); // les bâtiments dont la vue de dos existe (a/bat/<nom>-dos.webp)
+DOS.forEach(n => charge(n + '-dos'));
 function imageOrientee(n, o) {
   if (o & 2) { const d = n + '-dos'; if (DOS.has(n)) { if (!IMG[d]) charge(d); if (IMG[d] && IMG[d].width) return { n: d, flip: !!(o & 1) }; } return { n, flip: !(o & 1) }; }
   return { n, flip: !!(o & 1) };
