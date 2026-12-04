@@ -112,7 +112,7 @@ export class SalleCampagne {
     const { carte, reglages } = carteCampagne(this.graine);
     this.carte = carte;
     if (!sv) this.nouvelle(reglages);
-    const S = this.s; S.eau = carte.eau; S.murGrid = null; indexMurs(S);
+    const S = this.s; S.eau = carte.eau; S.murGrid = null; indexMurs(S); if (!S.ponts) S.ponts = carte.riviere ? carte.riviere.ponts.map(b => ({ x: b.x, y: b.y, larg: carte.riviere.larg })) : [];
     if (S.pontsCasses) S.eauPonts = this.segmentsPonts();
     this.grille = grilleAvecBat(S, carte);
     this.envoi({ t: 'init', v: VERSION, mode: 'campagne', code: 'SOLO', graine: this.graine, reglages: S.reglages, vous: 0, phase: 'jeu', tt: S.t, joueurs: this.liste(), etat: this.etat(), v: vilCompact(S), eco: ecoCompact(S), n: this.noeudsChanges(), camp: this.campInfo() });
@@ -131,7 +131,9 @@ export class SalleCampagne {
     S.res = [{ bois: 0, pierre: 0, or: 10 }, { bois: 9999, pierre: 9999, or: 9999 }];
     S.rep = [{ bois: 1, pierre: 1, or: 0 }, { bois: 0, pierre: 0, or: 0 }];
     S.joueurs.push({ id: 'moi', heros: 'prince', nom: 'Le Prince', ...heroDepart(carte, 0) });
-    S.joueurs[0].x = LIEUX.camp.x - 620; S.joueurs[0].y = LIEUX.camp.y + 380; // le prince arrive de l'ouest, le feu est éteint
+    // le prince arrive de l'ouest, le feu est éteint : on lui trouve une clairière à quelques pas du camp
+    { let best = null; for (let k = 0; k < 60 && !best; k++) { const a = Math.PI * (.62 + (k % 12) * .05), d = 560 + Math.floor(k / 12) * 90, x = LIEUX.camp.x + Math.cos(a) * d, y = LIEUX.camp.y + 150 + Math.sin(a) * d * .7; if (carte.arbres.every(t => Math.hypot(t.x - x, (t.y - y) * 1.3) > 150) && carte.rochers.every(t => Math.hypot(t.x - x, t.y - y) > 150)) best = { x, y }; }
+      const p = best || { x: LIEUX.camp.x - 420, y: LIEUX.camp.y + 330 }; S.joueurs[0].x = Math.round(p.x); S.joueurs[0].y = Math.round(p.y); }
     S.joueurs.push({ id: 'corvin', heros: 'corvin', nom: 'Baron Corvin', absent: true, x: LIEUX.fort.x, y: LIEUX.fort.y, dir: 6, ix: 0, iy: 0 });
     S.ruine = true; S.ch = 1; S.plafond = 1; S.permis = PERMIS[1];
     S.st = { feu: false, bois: 0, errants: 0, libres: [], avantposte: false, fort: false, repaire: false, catapultes: 0, moulinEau: false, nuits: 0 };
@@ -251,7 +253,7 @@ export class SalleCampagne {
         st.impots = (st.impots || 0) + 1;
         // à l'aube, la pierre affleure de nouveau dans quelques rochers épuisés près du hameau (une campagne dure longtemps)
         const c = centreBat(donjonDe(S, 0)); let n = 0;
-        carte.rochers.forEach((r, i) => { if (n < 4 && S.noeuds.r[i] <= 0 && Math.hypot(r.x - c.x, r.y - c.y) < 3400) { S.noeuds.r[i] = 15; (S.change || (S.change = [])).push(['r', i, 15]); n++; } });
+        carte.rochers.forEach((r, i) => { if (n < 6 && S.noeuds.r[i] <= 0 && Math.hypot(r.x - c.x, r.y - c.y) < 3400) { S.noeuds.r[i] = 20; (S.change || (S.change = [])).push(['r', i, 20]); n++; } });
         this.sauve(AUBE);
       }
       if (e.t === 'soldat' && e.j === 0 && e.type === 'catapulte') st.catapultes++;
@@ -330,11 +332,11 @@ export class SalleCampagne {
     this.recit(...R[qui]); this.envoieEco();
   }
 
-  attaqueProchaine() { const S = this.s, ch = S.ch; if (ch < 2 || ch >= 10) return false; if ((S.st.nuits + 1) % 2 === 1 && ch < 7) return false; if (ch >= 8) return !!(S.pontsCasses && S.pontsCasses.some(x => !x) && !S.st.repaire); return true; }
+  attaqueProchaine() { const S = this.s, ch = S.ch; if (ch < 2 || ch >= 10) return false; if ((S.st.nuits + 1) % 2 === 1 && ch !== 7) return false; if (ch >= 8) return !!(S.pontsCasses && S.pontsCasses.some(x => !x) && !S.st.repaire); return true; }
   attaque(cyc) {
     const S = this.s, ch = S.ch, carte = this.carte;
     if (ch < 2 || ch >= 10) return;
-    if (S.st.nuits % 2 === 1 && ch < 7) return; // une nuit sur deux
+    if (S.st.nuits % 2 === 1 && ch !== 7) return; // une nuit sur deux (toutes les nuits pendant le siège du fort)
     const dj = centreBat(donjonDe(S, 0)), cible = { x: dj.x, y: dj.y };
     const vague = (j, types, de) => { types.forEach((t, k) => S.unites.push(nouvelle(S, j, t, de.x + (k % 4) * 50, de.y + Math.floor(k / 4) * 50, j === -1 ? { raid: 0 } : { ia: cible }))); this.envoi({ t: 'evt', t2: 'vague', j, n: types.length }); };
     if (ch <= 3) { const a = Math.random() * Math.PI - Math.PI / 2, n = ch === 2 ? 2 : 3; vague(-1, Array.from({ length: n }, (_, k) => k === 2 ? 'pillardArcher' : 'pillard'), { x: dj.x + 1600 * Math.cos(a), y: Math.max(2600, dj.y + 1100 * Math.sin(a)) }); return; }

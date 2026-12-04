@@ -30,10 +30,10 @@ css.textContent = `
 #cfin .q{display:block;font-style:italic;font-family:Georgia,serif;color:#FFE2A8;margin:12px 0}
 #cfin .btn{display:block;width:100%;margin:8px 0}
 .robjl{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 76px);width:min(480px,94vw)}
-.robjl .o{display:flex;gap:8px;align-items:flex-start;margin:7px 0;font-size:15px}
-.robjl .o i{font-style:normal;flex:none;width:22px;text-align:center}
-.robjl .o small{display:block;opacity:.8;font-size:13px}
-.robjl .o.fait{opacity:.55;text-decoration:line-through}
+.rpanel .o{display:flex;gap:8px;align-items:flex-start;margin:7px 0;font-size:15px}
+.rpanel .o i{font-style:normal;flex:none;width:22px;text-align:center}
+.rpanel .o small{display:block;opacity:.8;font-size:13px}
+.rpanel .o.fait{opacity:.55;text-decoration:line-through}
 `;
 document.head.appendChild(css);
 

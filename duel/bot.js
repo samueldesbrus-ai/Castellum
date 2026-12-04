@@ -64,7 +64,8 @@ export class Bot {
     const garde = cd && res.bois >= cd.bois * .6 && res.pierre >= cd.pierre * .6 ? cd.or : 0;
     // en campagne, l'objectif d'abord : on met de côté tout le prochain donjon
     const g2 = S.mode === 'campagne' && cd ? cd : null;
-    const peut = c => c && peutPayer({ bois: res.bois - (g2 ? g2.bois : 0), pierre: res.pierre - (g2 ? g2.pierre : 0), or: res.or - garde }, c);
+    const ep = (S.mode === 'campagne' && S.epargne) || { bois: 0, pierre: 0 }; // ce que le joueur met de côté pour son objectif
+    const peut = c => c && peutPayer({ bois: res.bois - (g2 ? g2.bois : 0) - (ep.bois || 0), pierre: res.pierre - (g2 ? g2.pierre : 0) - (ep.pierre || 0), or: res.or - garde }, c);
     const arm = (S.unites || []).filter(u => u.j === j);
     const adv = carte.camps[1 - j];
 

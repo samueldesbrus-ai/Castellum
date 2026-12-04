@@ -41,7 +41,7 @@ export class Salle {
   prepare() {
     this.carte = genCarte(this.s.graine, this.s.reglages);
     if (!this.s.res) initEco(this.s, this.carte);
-    this.s.eau = this.carte.eau; this.s.murGrid = null;
+    this.s.eau = this.carte.eau; this.s.murGrid = null; if (!this.s.ponts) this.s.ponts = this.carte.riviere ? this.carte.riviere.ponts.map(b => ({ x: b.x, y: b.y, larg: this.carte.riviere.larg })) : [];
     this.grille = grilleAvecBat(this.s, this.carte);
   }
 

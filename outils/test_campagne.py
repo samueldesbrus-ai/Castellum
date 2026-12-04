@@ -29,9 +29,12 @@ async def main():
             if b:
                 ch = await pg.evaluate("SALLE_CAMPAGNE.s.ch")
                 if ('r', ch) not in vu: vu.add(('r', ch)); await pg.screenshot(path=f'{OUT}recit-ch{ch}.png')
-                await b.click()
+                try: await b.click(timeout=2000)
+                except Exception: pass
             c = await pg.query_selector('#rcarte:not(.hidden) .btn')
-            if c: await c.click()
+            if c:
+                try: await c.click(timeout=2000)
+                except Exception: pass
             st = await pg.evaluate("(()=>{const S=SALLE_CAMPAGNE.s;return {ch:S.ch,t:Math.round(S.t),fin:!!document.querySelector('#cfin:not(.hidden)')}})()")
             if st['ch'] not in vu:
                 vu.add(st['ch']); await pg.wait_for_timeout(400); await pg.screenshot(path=f"{OUT}jeu-ch{st['ch']}.png"); print(f"{t/60:5.1f} min réelles · {st['t']/60:5.1f} min de jeu · chapitre {st['ch']}", flush=True)

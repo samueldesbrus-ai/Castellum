@@ -189,13 +189,28 @@ export function coutMurs(pans, portes, heros) {
   const k = heros === 'prince' ? 0.85 : 1, nP = portes.length, nM = pans.length - nP;
   return { bois: Math.ceil((nM * MUR.cout.bois + nP * MUR.porte.bois) * k) };
 }
+// une file de priorité (tas binaire)
+class Tas {
+  constructor() { this.a = []; this.p = []; this.n = 0; }
+  met(x, p) { let i = this.n++; this.a[i] = x; this.p[i] = p; while (i) { const k = (i - 1) >> 1; if (this.p[k] <= p) break; this.a[i] = this.a[k]; this.p[i] = this.p[k]; i = k; } this.a[i] = x; this.p[i] = p; }
+  prend() {
+    const top = this.a[0], x = this.a[--this.n], p = this.p[this.n]; let i = 0;
+    for (;;) { let k = 2 * i + 1; if (k >= this.n) break; if (k + 1 < this.n && this.p[k + 1] < this.p[k]) k++; if (this.p[k] >= p) break; this.a[i] = this.a[k]; this.p[i] = this.p[k]; i = k; }
+    if (this.n) { this.a[i] = x; this.p[i] = p; }
+    return top;
+  }
+}
+const PAS_HEX = 210; // distance moyenne entre centres d'hexagones voisins (perspective comprise)
 // calcul de chemin sur la grille d'hexagones
 function bfs(S, de, vers, j) {
   const h0 = mondeVersHex(de.x, de.y), h1 = mondeVersHex(vers.x, vers.y), k1 = h1.q + ',' + h1.r;
-  const prev = new Map([[h0.q + ',' + h0.r, null]]), file = [[h0.q, h0.r]];
+  // A* sur la grille d'hexagones (le coût restant estimé : la distance à vol d'oiseau)
+  const prev = new Map([[h0.q + ',' + h0.r, null]]), cout = new Map([[h0.q + ',' + h0.r, 0]]), file = new Tas();
+  const est = (q, r) => { const c = hexVersMonde(q, r); return Math.hypot(c.x - vers.x, c.y - vers.y) / PAS_HEX; };
+  file.met([h0.q, h0.r], est(h0.q, h0.r));
   let n = 0, trouve = false, fin = k1;
-  while (file.length && n++ < 4000) {
-    const [q, r] = file.shift();
+  while (file.n && n++ < 5000) {
+    const [q, r] = file.prend();
     if (q + ',' + r === k1) { trouve = true; break; }
     // d'ici, la cible se voit sans mur entre les deux : inutile de chercher plus loin (chemins longs bon marché)
     if (n > 1) { const c0 = hexVersMonde(q, r); if (!coupeMur(S, c0.x, c0.y, vers.x, vers.y, j)) { trouve = true; fin = q + ',' + r; break; } }
@@ -203,7 +218,8 @@ function bfs(S, de, vers, j) {
     for (let c = 0; c < 6; c++) {
       const q2 = q + DIRS[c][0], r2 = r + DIRS[c][1], k = q2 + ',' + r2; if (prev.has(k)) continue;
       const c2 = hexVersMonde(q2, r2); if (coupeMur(S, c1.x, c1.y, c2.x, c2.y, j)) continue;
-      prev.set(k, q + ',' + r); file.push([q2, r2]);
+      const g = cout.get(q + ',' + r) + 1; cout.set(k, g);
+      prev.set(k, q + ',' + r); file.met([q2, r2], g + est(q2, r2));
     }
   }
   if (!trouve) return null;
@@ -250,7 +266,18 @@ export function assurePortes(S, carte, j) {
   indexMurs(S);
 }
 // prochain point à viser pour aller de u vers p sans buter contre un mur
-export function cheminVers(S, u, p, j) {
+export function cheminVers(S, u, p, j, sansPont) {
+  // la rivière entre nous et le but : on passe par le meilleur pont ouvert (entrée, tablier, sortie)
+  if (!sansPont && S.ponts && S.ponts.length && coupeMur(S, u.x, u.y, p.x, p.y, j, w => w.eau)) {
+    let best = null, bd = 1e12;
+    S.ponts.forEach((b, i) => { if (S.pontsCasses && S.pontsCasses[i]) return; const d = Math.hypot(b.x - u.x, b.y - u.y) + Math.hypot(b.x - p.x, b.y - p.y); if (d < bd) { bd = d; best = b; } });
+    if (best) {
+      const cote = u.y > best.y ? 1 : -1, m = best.larg / 2 + 90;
+      const entree = { x: best.x, y: best.y + cote * m }, sortie = { x: best.x, y: best.y - cote * m };
+      if (Math.abs(u.x - best.x) < 70 && Math.abs(u.y - best.y) < m + 10) return sortie; // sur le pont
+      return Math.hypot(entree.x - u.x, entree.y - u.y) < 60 ? sortie : cheminVers(S, u, entree, j, true);
+    }
+  }
   if (!coupeMur(S, u.x, u.y, p.x, p.y, j)) { u.chemin = null; return p; }
   const cle = Math.round(p.x / 40) + ',' + Math.round(p.y / 40), t = S.t || 0;
   if (!u.chemin || u.chemin.k !== cle || t - u.chemin.t > 4 || t < u.chemin.t) u.chemin = { k: cle, t, pts: bfs(S, u, p, j), i: 0 };
@@ -278,6 +305,7 @@ export function initEco(S, carte) {
   S.form = [[], []];
   S.noeuds = { a: carte.arbres.map(() => STOCK.bois), r: carte.rochers.map(() => STOCK.pierre), f: carte.filons.map(() => STOCK.or) };
   S.bat = []; S.vil = []; S.murs = []; S.murGrid = null; S.nid = 1; S.cycle = 0; S.eau = carte.eau || [];
+  S.ponts = carte.riviere ? carte.riviere.ponts.map(b => ({ x: b.x, y: b.y, larg: carte.riviere.larg })) : [];
   S.mode = S.mode || 'duel';
   carte.camps.forEach((c, j) => {
     const h = mondeVersHex(c.x, c.y);

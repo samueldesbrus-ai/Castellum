@@ -5,10 +5,17 @@
 export function creerPilote({ M, Rg, C, Bot, salle }) {
   const S0 = () => salle.s, carte = salle.carte, bot = new Bot(0);
   const send = o => salle.recu(JSON.stringify(o));
-  let pas = 0;
+  let pas = 0; const etat = {};
   return function pilote() {
     const S = S0(), J = S.joueurs[0];
-    const va = p => { const dx = p.x - J.x, dy = p.y - J.y, l = Math.hypot(dx, dy); if (l < 40) { J.ix = 0; J.iy = 0; return true; } J.ix = dx / l; J.iy = dy / l; return false; };
+    // aller quelque part, en contournant ce qui bloque (comme le ferait un joueur avec son doigt)
+    const va = p => {
+      const dx = p.x - J.x, dy = p.y - J.y, l = Math.hypot(dx, dy); if (l < 40) { J.ix = 0; J.iy = 0; return true; }
+      etat.t = (etat.t || 0) + .05;
+      if (etat.t > 1.5) { etat.t = 0; const q = etat.pos; etat.pos = { x: J.x, y: J.y }; if (q && Math.hypot(J.x - q.x, J.y - q.y) < 30) { etat.cote = -(etat.cote || 1); etat.det = 1.0; } }
+      if (etat.det > 0) { etat.det -= .05; J.ix = -dy / l * etat.cote * .9 - dx / l * .3; J.iy = dx / l * etat.cote * .9 - dy / l * .3; return false; }
+      J.ix = dx / l; J.iy = dy / l; return false;
+    };
     const arm = () => S.unites.filter(u => u.j === 0 && !C.UNITES[u.type].heros);
     const libreProche = (type, pres) => bot.place(S, carte, type, pres);
     const log = () => {};
@@ -36,6 +43,7 @@ export function creerPilote({ M, Rg, C, Bot, salle }) {
   if (!obj) { salle.cibleDrapeau = 0; if (J.drapeau && !S.unites.some(u => u.j !== 0 && Math.hypot(u.x - cd.x, u.y - cd.y) < 1000)) send({ t: 'drapeau', rappel: true }); }
   // acte II : ponts, lanternes, moulin au bord de l'eau, scierie
   if (ch >= 8 && S.pontsCasses && S.pontsCasses.every(x => x) && S.res[0].bois >= 60 && !J.drapeau) { const p = carte.riviere.ponts.reduce((a, b) => Math.hypot(b.x - cd.x, b.y - cd.y) < Math.hypot(a.x - cd.x, a.y - cd.y) ? b : a); cible = { x: p.x, y: p.y + 200 }; }
+  S.epargne = ch === 8 && !st.moulinEau ? { bois: 60, pierre: 40 } : ch === 9 && !S.bat.some(b => b.j === 0 && b.type === 'scierie') ? { bois: 80, pierre: 40 } : null;
   if (pas % 40 === 0 && ch >= 8) {
     const lan = S.bat.filter(b => b.j === 0 && b.type === 'lanterne').length;
     if (lan < 3 && S.res[0].bois >= 6) { const p = libreProche('lanterne', { x: cd.x + 500 * (lan - 1), y: cd.y + 500 }); if (p) send({ t: 'cons', type: 'lanterne', ...p }); }
