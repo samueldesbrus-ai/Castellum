@@ -532,6 +532,14 @@ function sonsDuel(dt, me) {
   if (me) { G.hero.x = me.x; G.hero.y = me.y; }
   const n = nuitForce(); G.light = n; G.phase = n > .5 ? 'nuit' : 'jour'; G.night = Math.floor((D.tt || 0) / 210);
   const c = D.carte && D.carte.camps[D.vous]; if (c) { G.fire.x = c.x + 150; G.fire.y = c.y + 110; }
+  // la musique épique seulement quand l'ennemi est là (près de moi ou de mon donjon) ; sinon le calme
+  const dj = D.S && D.S.bat && D.S.bat.find(b => b.j === D.vous && b.type === 'donjon'), cdj = dj ? centreBat(dj) : null;
+  const pres = (x, y) => (me && Math.hypot(x - me.x, y - me.y) < 1300) || (cdj && Math.hypot(x - cdj.x, y - cdj.y) < 1500);
+  let menace = false;
+  for (const u of (D.uni || new Map()).values()) if (u.j !== D.vous && pres(u.x, u.y)) { menace = true; break; }
+  if (!menace && D.h) D.h.forEach((h, i) => { if (h && i !== D.vous && !h.mort && pres(h.x, h.y)) menace = true; });
+  if (menace) D.menaceT = 12; else D.menaceT = Math.max(0, (D.menaceT || 0) - dt);
+  G.menace = D.menaceT > 0;
   if (typeof sndUpdate === 'function') sndUpdate(dt);
   if (!me || typeof snd !== 'function') return;
   // pas du héros, coups de hache ou de pioche
@@ -566,7 +574,7 @@ function dessiner() {
   const z = ZOOM * .92 * (D.zk || 1), sx = D.sec ? (Math.random() - .5) * D.sec : 0, sy = D.sec ? (Math.random() - .5) * D.sec : 0;
   ctx.setTransform(DPR * z, 0, 0, DPR * z, DPR * (VW / 2 - cam.x * z + sx), DPR * (VH / 2 - cam.y * z + sy));
   const vx0 = cam.x - VW / 2 / z - 50, vx1 = cam.x + VW / 2 / z + 50, vy0 = cam.y - VH / 2 / z - 50, vy1 = cam.y + VH / 2 / z + 300;
-  if (!D.pat && IMG.herbe && IMG.herbe.width) D.pat = ctx.createPattern(IMG.herbe, 'repeat');
+  if (!D.pat && IMG.herbe && IMG.herbe.width) { D.pat = ctx.createPattern(IMG.herbe, 'repeat'); if (D.pat.setTransform) D.pat.setTransform(new DOMMatrix().scale(.62)); } // l'herbe plus fine : de près, ses touffes ressemblaient à des souches
   ctx.fillStyle = D.pat || '#7fa64f'; ctx.fillRect(Math.max(0, vx0), Math.max(0, vy0), Math.min(D.carte.w, vx1) - Math.max(0, vx0), Math.min(D.carte.h, vy1) - Math.max(0, vy0));
   for (const p of D.carte.taches) { if (p.x + p.rx < vx0 || p.x - p.rx > vx1 || p.y + p.ry < vy0 || p.y - p.ry > vy1) continue; ctx.fillStyle = ['rgba(34,80,28,.16)', 'rgba(205,235,130,.13)', 'rgba(196,170,88,.12)', 'rgba(150,200,90,.14)'][p.c || 0]; ctx.beginPath(); ctx.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, 7); ctx.fill(); }
   const vis = (x, y) => x > vx0 - 200 && x < vx1 + 200 && y > vy0 && y < vy1 + 100;
@@ -675,7 +683,7 @@ function dessinerMini() {
   m.clearRect(0, 0, W, H); m.fillStyle = 'rgba(35,26,54,.85)'; m.fillRect(0, 0, W, H);
   m.fillStyle = '#6E9A48'; m.fillRect(ox, oy, D.carte.w * sc, D.carte.h * sc);
   if (D.carte.riviere) { const rv = D.carte.riviere; m.strokeStyle = '#3E8DAE'; m.lineWidth = Math.max(2, rv.larg * sc); m.beginPath(); rv.pts.forEach((p, i) => i ? m.lineTo(ox + p.x * sc, oy + p.y * sc) : m.moveTo(ox + p.x * sc, oy + p.y * sc)); m.stroke(); m.fillStyle = '#C8A06A'; for (const p of rv.ponts) m.fillRect(ox + p.x * sc - 2, oy + p.y * sc - 4, 4, 8); }
-  m.fillStyle = 'rgba(30,70,30,.8)'; for (const t of D.arbres) m.fillRect(ox + t.x * sc - 1, oy + t.y * sc - 1, 2.4, 2.4);
+  m.fillStyle = 'rgba(30,70,30,.8)'; for (const t of D.arbres) if (t.wood > 0) m.fillRect(ox + t.x * sc - 1, oy + t.y * sc - 1, 2.4, 2.4);
   m.fillStyle = '#B8B0A8'; for (const r of D.rochers) m.fillRect(ox + r.x * sc - 1.5, oy + r.y * sc - 1.5, 3, 3);
   m.fillStyle = '#F2C14E'; for (const f of D.filons) { m.beginPath(); m.arc(ox + f.x * sc, oy + f.y * sc, 3.5, 0, 7); m.fill(); }
   if (D.reglages.brouillard && fogC) { m.save(); m.globalAlpha = .9; m.imageSmoothingEnabled = true; m.drawImage(fogC, ox, oy, D.fogCols * BROUILLARD * sc, D.fogRows * BROUILLARD * sc); m.restore(); }

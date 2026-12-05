@@ -24,6 +24,7 @@ export const UNITES = {
 export const TYPES_U = ['lancier', 'archer', 'pillard', 'cavalier', 'catapulte', 'pillardArcher', 'chefPillard', 'corvin', 'elia', 'brun', 'aldric', 'sergent', 'capitaine', 'arbaletrier'];
 export const RECRUES = ['lancier', 'archer', 'cavalier'];
 // qui bat qui : les lanciers arrêtent les cavaliers, les cavaliers fondent sur les archers, les archers usent les lanciers
+const RANG = { lancier: 0, sergent: 0, cavalier: 1, archer: 2, arbaletrier: 2, catapulte: 3 };
 const BONUS = { lancier: { cavalier: 2 }, cavalier: { archer: 1.6, pillardArcher: 1.6, catapulte: 2 }, archer: { lancier: 1.25 } };
 export const HEROS_C = { pv: 150, deg: 10, portee: 230, cd: .9, retour: 10 };
 // le héros grandit avec son donjon : plus de vie, plus de force
@@ -34,6 +35,10 @@ export function armeeMax(S, j) { const d = donjonDe(S, j); return 4 + 4 * (d ? d
 export function armee(S, j) { return (S.unites || []).filter(u => u.j === j && !UNITES[u.type].heros && !UNITES[u.type].siege).length + (S.formU && S.formU[j] ? S.formU[j].filter(f => f.lieu !== 'siege').length : 0); }
 export const MAX_SIEGE = 3;
 export function engins(S, j) { return (S.unites || []).filter(u => u.j === j && UNITES[u.type].siege).length + (S.formU && S.formU[j] ? S.formU[j].filter(f => f.lieu === 'siege').length : 0); }
+// la garnison des tours : 2 places (tour de guet), 3 (tour d'archers), 4 (tour de pierre)
+export const placesTour = b => (b.niv || 1) + 1;
+export function garnison(S, b) { return (S.unites || []).filter(u => u.j === b.j && (u.tour === b.id || u.versTour === b.id)); }
+function sortirTour(S, u) { const b = S.bat.find(x => x.id === u.tour); u.tour = null; if (b) { const c = centreBat(b); u.x = c.x + ((u.id % 3) - 1) * 50; u.y = c.y + 90; } }
 export function coutU(type, heros) { return { ...UNITES[type].cout }; }
 
 function pvMax(type, heros) { const b = UNITES[type].pv; return (type === 'lancier' || type === 'cavalier') && heros === 'chevalier' ? Math.round(b * 1.3) : b; }
@@ -69,19 +74,31 @@ export function commandeCombat(S, carte, j, heros, m) {
   }
   if (m.t === 'ordre') {
     const x = +m.x, y = +m.y; if (!isFinite(x) || !isFinite(y)) return 'Lieu invalide';
-    const ids = (Array.isArray(m.ids) ? m.ids : [m.id]).slice(0, 40); let n = 0;
+    const ids = (Array.isArray(m.ids) ? m.ids : [m.id]).slice(0, 40), J = S.joueurs[j]; let n = 0;
+    // une de mes tours sous le doigt : les soldats y montent (places selon son niveau)
+    const tour = S.bat.find(b => b.j === j && b.type === 'tour' && b.niv >= 1 && Math.hypot(centreBat(b).x - x, (centreBat(b).y - y) * 1.3) < 170);
+    // touché mon héros : ils reviennent le suivre
+    const versHeros = !J.mort && Math.hypot(J.x - x, J.y - 50 - y) < 120;
+    let libres = tour ? placesTour(tour) - garnison(S, tour).length : 0;
     for (const id of ids) {
       const u = S.unites.find(o => o.id === id && o.j === j); if (!u) continue; n++;
-      // un archer envoyé sur une tour d'archers s'y poste (2 au plus)
-      const t = u.type === 'archer' && S.bat.find(b => b.j === j && b.type === 'tour' && b.niv >= 2 && (b.arch || 1) < 2 && Math.hypot(centreBat(b).x - x, (centreBat(b).y - y) * 1.3) < 170);
-      if (t) { t.arch = 2; u.pv = 0; u.poste = true; continue; }
+      const U = UNITES[u.type];
+      if (u.tour != null) sortirTour(S, u);
+      u.versTour = null;
+      if (tour && !U.siege && !U.heros && libres > 0) { libres--; u.versTour = tour.id; const c = centreBat(tour); u.ordre = { x: Math.round(c.x), y: Math.round(c.y + 70) }; continue; }
+      if (versHeros) { u.ordre = null; continue; }
       u.ordre = { x: Math.round(x), y: Math.round(y) };
     }
     return n ? null : 'Recrue introuvable';
   }
+  if (m.t === 'sortie') {
+    const b = S.bat.find(x => x.id === m.id && x.j === j && x.type === 'tour'); if (!b) return 'Tour introuvable';
+    for (const u of garnison(S, b)) { sortirTour(S, u); u.versTour = null; u.ordre = null; }
+    return null;
+  }
   if (m.t === 'drapeau') {
     const J = S.joueurs[j];
-    for (const u of S.unites) if (u.j === j) u.ordre = null;
+    for (const u of S.unites) if (u.j === j && u.tour == null && u.versTour == null) u.ordre = null;
     if (m.rappel) { J.drapeau = null; return null; }
     const x = +m.x, y = +m.y; if (!isFinite(x) || !isFinite(y)) return 'Lieu invalide';
     J.drapeau = { x: Math.max(80, Math.min(carte.w - 80, x)), y: Math.max(80, Math.min(carte.h - 80, y)) };
@@ -93,7 +110,7 @@ export function commandeCombat(S, carte, j, heros, m) {
 // ---------------------------------------------------------------- simulation
 function ennemis(S, j) {
   const L = [];
-  for (const u of S.unites) if (u.j !== j && u.pv > 0) L.push(u);
+  for (const u of S.unites) if (u.j !== j && u.pv > 0 && u.tour == null) L.push(u);
   S.joueurs.forEach((J, i) => { if (i !== j && !J.mort && !J.absent) L.push({ hero: i, x: J.x, y: J.y }); });
   return L;
 }
@@ -224,19 +241,47 @@ export function pasCombat(S, carte, grille, dt, heros, evts) {
     const c = centreBat(b), e = plusProche(c, ennemis(S, b.j), dj ? 480 : TOUR_C.portee + (b.niv - 2) * 60);
     if (e) { b.cdT = TOUR_C.cd; frappe(S, e, dj ? 3 + 2 * b.niv : TOUR_C.deg * (b.arch || 1), b.j, evts); evts.push({ t: 'tir', a: [Math.round(c.x), Math.round(c.y - 170)], b: [Math.round(e.x), Math.round(e.y - 50)] }); }
   }
+  // l'armée se range : un rang de lanciers devant, les cavaliers, puis les archers ; chacun garde sa place
+  const groupes = new Map();
+  for (const u of S.unites) {
+    if (u.pv <= 0 || u.j < 0 || u.ia || u.tour != null || u.versTour != null || UNITES[u.type].heros) continue;
+    const J = S.joueurs[u.j], k = u.j + ':' + (u.ordre ? u.ordre.x + ',' + u.ordre.y : J.drapeau ? 'd' : J.mort ? 'dj' : 'h');
+    if (!groupes.has(k)) groupes.set(k, []); groupes.get(k).push(u);
+  }
+  for (const L of groupes.values()) {
+    L.sort((a, b) => (RANG[a.type] ?? 1) - (RANG[b.type] ?? 1) || a.id - b.id);
+    const n = L.length, cols = Math.max(3, Math.ceil(Math.sqrt(n * 1.8))), rangs = Math.ceil(n / cols);
+    L.forEach((u, i) => { const r = Math.floor(i / cols), dans = Math.min(cols, n - r * cols); u.fx = Math.round(((i % cols) - (dans - 1) / 2) * 66); u.fy = r * 58; u.fh = (rangs - 1) * 58; });
+  }
   // soldats et pillards
   for (const u of S.unites) {
     if (u.pv <= 0) continue;
     const U = UNITES[u.type], R = u.j >= 0 ? portee(u.type, heros[u.j]) : U.portee;
     u.cd -= dt;
+    // en garnison : à l'abri dans la tour, il tire de là-haut (les archers mieux que les autres)
+    if (u.tour != null) {
+      const b = S.bat.find(x => x.id === u.tour);
+      if (!b || b.pv <= 0) { sortirTour(S, u); u.ordre = null; continue; }
+      const c = centreBat(b); u.x = c.x; u.y = c.y; u.etat = 3;
+      const e = plusProche(c, ennemis(S, u.j), TOUR_C.portee + (b.niv - 1) * 60);
+      if (e && u.cd <= 0) { const tireur = U.portee > 200; u.cd = tireur ? U.cd : 1.6; frappe(S, e, tireur ? U.deg * 1.15 : U.deg * .6, u.j, evts, tireur ? u.type : null); evts.push({ t: 'tir', a: [Math.round(c.x), Math.round(c.y - 150)], b: [Math.round(e.x), Math.round(e.y - 50)] }); }
+      continue;
+    }
+    if (u.versTour != null) {
+      const b = S.bat.find(x => x.id === u.versTour && x.j === u.j);
+      if (!b || b.pv <= 0) { u.versTour = null; u.ordre = null; }
+      else { const c = centreBat(b); if (Math.hypot(u.x - c.x, (u.y - c.y - 70) * 1.2) < 95) { u.tour = b.id; u.versTour = null; u.ordre = null; evts.push({ t: 'garnison', j: u.j, id: b.id }); continue; } }
+    }
     let ordre = null, aggro = 280;
     if (u.j >= 0 && u.ia) { ordre = u.ia; aggro = 360; }
     else if (u.j >= 0) {
       const J = S.joueurs[u.j];
-      if (u.ordre) { ordre = u.ordre; aggro = 300; }
-      else if (J.drapeau) { ordre = J.drapeau; aggro = 330; }
-      else if (!J.mort) { ordre = { x: J.x + ((u.id % 5) - 2) * 45, y: J.y + 70 + (u.id % 3) * 35 }; aggro = 260; }
-      else { const c = centreBat(donjonDe(S, u.j)); ordre = { x: c.x + ((u.id % 5) - 2) * 50, y: c.y + 230 }; }
+      const fx = u.fx || 0, fy = (u.fy || 0) - (u.fh || 0) / 2;
+      if (u.versTour != null) { ordre = u.ordre; aggro = 200; }
+      else if (u.ordre) { ordre = { x: u.ordre.x + fx, y: u.ordre.y + fy }; aggro = 360; }
+      else if (J.drapeau) { ordre = { x: J.drapeau.x + fx, y: J.drapeau.y + fy }; aggro = 420; }
+      else if (!J.mort) { ordre = { x: J.x + fx, y: J.y + 90 + (u.fy || 0) }; aggro = 260; }
+      else { const c = centreBat(donjonDe(S, u.j)); ordre = { x: c.x + fx, y: c.y + 230 + (u.fy || 0) }; }
     } else if (u.raid != null) { const c = centreBat(donjonDe(S, u.raid)); ordre = c; aggro = 320; }
     else if (u.repli) { ordre = u.repli; aggro = 150; }
     else { ordre = u.garde; aggro = 260; }
@@ -253,7 +298,8 @@ export function pasCombat(S, carte, grille, dt, heros, evts) {
       if (w && !cheminLibre(S, u, e)) { const m = { x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2 }; if (Math.hypot(m.x - u.x, m.y - u.y) < R + 40) { u.etat = 2; if (u.cd <= 0) { u.cd = U.cd; frappe(S, { mur: w, x: m.x, y: m.y }, U.deg, u.j, evts); } continue; } marcheU(S, u, m, U.siege ? R * .8 : 30, dt, grille, carte, U.vit); continue; }
       marcheU(S, u, e, R * .6, dt, grille, carte, U.vit); continue; // (assez près pour que la portée, mesurée en perspective, soit atteinte)
     }
-    if (ordre) marcheU(S, u, ordre, 40, dt, grille, carte, U.vit * (u.j >= 0 && !S.joueurs[u.j].drapeau ? 1.25 : 1));
+    if (ordre && u.blk > 1.5 && Math.hypot(u.x - ordre.x, u.y - ordre.y) < 150) u.etat = 0;
+    else if (ordre) marcheU(S, u, ordre, 30, dt, grille, carte, U.vit * (u.j >= 0 && !S.joueurs[u.j].drapeau ? 1.25 : 1));
     else u.etat = 0;
   }
   for (const u of S.unites) if (u.pv <= 0 && UNITES[u.type].heros && u.j >= 0) { (S.relever || (S.relever = [])).push({ type: u.type, j: u.j, t: 30 }); evts.push({ t: 'herosAllie', type: u.type }); }

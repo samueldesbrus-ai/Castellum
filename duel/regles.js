@@ -48,7 +48,7 @@ export const BAT = {
     nom: 'Tour', forme: [[0, 0]], pv: [160, 260, 420], vue: [1150, 1300, 1450], img: ['bat/tour-1', 'bat/tour-2', 'bat/tour-3'], w: [138, 200, 188],
     noms: ['Tour de guet', 'Tour d\'archers', 'Tour de pierre'],
     niveaux: [{ cout: { bois: 30 }, t: 12 }, { cout: { bois: 40, pierre: 20 }, t: 18, archers: 1 }, { cout: { bois: 30, pierre: 60, or: 10 }, t: 26, archers: 1 }],
-    texte: 'Voit loin dans le brouillard. Au niveau 2, un archer s\'y poste et tire (un second en renfort).',
+    texte: 'Voit loin dans le brouillard. Tes soldats peuvent y monter pour tirer à l\'abri (2 à 4 places selon le niveau) ; au niveau 2, un archer y est posté d\'office.',
   },
   caserne: {
     nom: 'Caserne', forme: [[0, 0]], pv: [260, 380, 520], vue: 550, img: ['bat/caserne-1', 'bat/caserne-2', 'bat/caserne-3'], w: [330, 330, 340], socle: true,
@@ -372,6 +372,12 @@ export function depotLePlusProche(S, p, res) {
   }
   return best;
 }
+// la campagne prend son temps le jour : l'horloge y avance moins vite (une journée dure ~2 min 45),
+// et le joueur peut lancer la nuit quand il est prêt ; les villageois dorment la nuit
+export const JOUR_LENT = .55;
+export const lentJour = (S) => S.mode === 'campagne' && S.t % CYCLE < JOUR - 12;
+export function resteReel(t, campagne) { const p = phaseDuJour(t); if (!campagne || p.nuit) return p.reste; return Math.max(0, p.reste - 12) / JOUR_LENT + Math.min(12, p.reste); }
+export const nuitRepos = S => S.mode === 'campagne' && S.t % CYCLE >= JOUR - 4;
 export function phaseDuJour(t) { const x = t % CYCLE; return x < JOUR ? { nuit: false, reste: JOUR - x, x } : { nuit: true, reste: CYCLE - x, x }; }
 
 // une case est-elle libre ? (arbre, rocher, filon, feu ou bâtiment)
@@ -432,6 +438,11 @@ export function commande(S, carte, j, heros, m) {
     payer(res, c);
     b.ch = b.chT = BAT[b.type].niveaux[b.niv].t; b.amel = true;
     return null;
+  }
+  if (m.t === 'nuit') {
+    if (S.mode !== 'campagne') return 'La nuit ne se commande qu\'en campagne';
+    const x = S.t % CYCLE; if (x >= JOUR - 6) return 'La nuit tombe déjà';
+    S.t += JOUR - 6 - x; return null;
   }
   if (m.t === 'vente') {
     const b = S.bat.find(x => x.id === m.id && x.j === j); if (!b) return 'Bâtiment introuvable';
@@ -626,8 +637,15 @@ export function pasEco(S, carte, grille, dt, heros, evts) {
     for (; i < L.length; i++) { const k = r.bois + n.bois * 25 <= r.pierre + n.pierre * 25 ? 'bois' : 'pierre'; n[k]++; L[i].auto = true; L[i].tache = L[i].tache === 'bois' || L[i].tache === 'pierre' ? (Math.abs((r.bois + n.bois * 25) - (r.pierre + n.pierre * 25)) < 60 ? L[i].tache : k) : k; }
     for (const v of S.vil) if (v.j === j && v.ordre && !v.chantier) v.tache = v.ordre.res || null;
   }
+  const dodo = nuitRepos(S);
   for (const v of S.vil) {
     v.t += dt;
+    // la nuit, en campagne, chacun rentre dormir à la maison (ou au donjon) et repart à l'aube
+    if (dodo && v.j >= 0) {
+      let m = null, md = 1e9;
+      for (const b of S.bat) if (b.j === v.j && (b.type === 'maison' || b.type === 'donjon') && b.niv > 0 && b.ch == null) { const c = centreBat(b), d = Math.hypot(c.x - v.x, c.y - v.y); if (d < md) { md = d; m = b; } }
+      if (m) { const c = centreBat(m); v.etat = marche(v, { x: c.x + ((v.id % 3) - 1) * 40, y: c.y + (m.type === 'donjon' ? 190 : 85) }, 45, dt, grille, carte, S) ? 'dort' : 'marche'; v.cible = null; continue; }
+    }
     if (v.chantier) {
       const b = S.bat.find(x => x.id === v.chantier);
       if (!b || b.ch == null) { v.chantier = null; if (v.ordre && v.ordre.bat) v.ordre = null; continue; }
@@ -738,7 +756,7 @@ function recolteHeros(S, carte, dt, evts) {
 }
 
 // vue compacte des villageois pour le réseau
-const ETATS = { repos: 0, marche: 1, travail: 2 }, PORTE = { bois: 1, pierre: 2, or: 3 };
+const ETATS = { repos: 0, marche: 1, travail: 2, dort: 3 }, PORTE = { bois: 1, pierre: 2, or: 3 };
 export function vilCompact(S) { return S.vil.map(v => [v.id, v.j, Math.round(v.x), Math.round(v.y), v.dir | 0, ETATS[v.etat] || 0, v.charge ? PORTE[v.porte] : 0, v.ordre ? 1 : 0, v.skin == null ? -1 : v.skin]); }
 // l'apparence d'un errant (et du villageois qu'il devient) : la même partout
 export const skinErrant = i => (i * 5 + 3) % 12;

@@ -1,7 +1,7 @@
 // Ex Ruinis — duel, étape 2 côté navigateur : ressources, villageois, construction sur hexagones, jour et nuit.
 import { HEROS } from './monde.js';
-import { UNITES, TYPES_U, RECRUES, armee, armeeMax, coutU, engins, MAX_SIEGE } from './combat.js';
-import { orientable, orientVers, orientDe, BAT, CONSTRUCTIBLES, STOCK, CYCLE, JOUR, NUIT, VIL_COUT, hexVersMonde, mondeVersHex, coinsHex, cases, centreBat, placementOk, coutPour, peutPayer, capacite, population, impotDe, donjonDe, phaseDuJour, grilleAvecBat, DIRS, MUR, SEG, panLibre, portesAuto, coutMurs, mursDepuis, indexMurs, vueBat, nomBat, RENFORT, valeurVente, imgBat, COR, SUBITE, zoneChantier } from './regles.js';
+import { UNITES, TYPES_U, RECRUES, armee, armeeMax, coutU, engins, MAX_SIEGE, placesTour } from './combat.js';
+import { orientable, orientVers, orientDe, BAT, CONSTRUCTIBLES, STOCK, CYCLE, JOUR, NUIT, VIL_COUT, VIL_T, hexVersMonde, mondeVersHex, coinsHex, cases, centreBat, placementOk, coutPour, peutPayer, capacite, population, impotDe, donjonDe, phaseDuJour, grilleAvecBat, DIRS, MUR, SEG, panLibre, portesAuto, coutMurs, mursDepuis, indexMurs, vueBat, nomBat, RENFORT, valeurVente, resteReel, imgBat, COR, SUBITE, zoneChantier } from './regles.js';
 
 let D = null, envoyer = null;
 const NOMS_RES = { bois: 'bois', pierre: 'pierre', or: 'or' };
@@ -59,6 +59,16 @@ css.textContent = `
 #rbar .btn.ico.on{background:#F0A25A}
 #rtemps{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 236px);z-index:5;font-size:15px;font-weight:700;pointer-events:none}
 @media (min-width:601px){#rtemps{top:calc(env(safe-area-inset-top) + 130px)}}
+#rjour{display:flex;align-items:center;gap:8px}#rjour button{pointer-events:auto;border:0;border-radius:12px;background:#45386A;color:#F7EFDF;font:700 13px Trebuchet MS,sans-serif;padding:5px 9px}#rjour button.sur{background:#C0392B}
+#rfile{position:fixed;left:10px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:5;display:flex;gap:6px;pointer-events:none;flex-wrap:wrap;max-width:70vw}
+#rfile .fi{position:relative;width:52px;height:52px;border-radius:50%;background:conic-gradient(#FFD25A var(--p,0%),rgba(35,26,54,.88) 0);display:grid;place-items:center;box-shadow:0 3px 8px rgba(0,0,0,.45)}
+#rfile .fi.att{background:rgba(35,26,54,.88)}
+#rfile .fi img{width:44px;height:44px;border-radius:50%;background:#3B2F57;object-fit:cover}
+#rfile .fi b{position:absolute;right:-4px;bottom:-4px;background:#FFD25A;color:#231A36;border-radius:10px;font:800 13px Trebuchet MS,sans-serif;padding:1px 6px}
+#rfile .fi s{position:absolute;left:50%;top:-14px;transform:translateX(-50%);text-decoration:none;color:#FFE2A8;font:700 12px Trebuchet MS,sans-serif;text-shadow:0 1px 2px #000}
+#rchoix .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0 4px}#rchoix .chips button{margin:0;padding:5px 10px;font-size:14px;border-radius:12px;background:#45386A;opacity:.55}#rchoix .chips button.on{opacity:1;background:#6A55A0;box-shadow:0 0 0 2px #FFD25A inset}
+#rchoix .nb{display:flex;align-items:center;justify-content:center;gap:10px;margin:2px 0 6px}#rchoix .nb button{margin:0;width:38px;height:34px;padding:0;font-size:20px}#rchoix .nb b{min-width:64px}
+.rpanel .garn{display:flex;gap:6px;align-items:center;margin:6px 0}.rpanel .garn img{width:38px;height:38px;border-radius:50%;background:#3B2F57;object-fit:cover}.rpanel .garn i{width:38px;height:38px;border-radius:50%;border:2px dashed rgba(247,239,223,.35);box-sizing:border-box}
 #rtemps.cor,#rjour.cor{background:#7A1E14;color:#FFE2A8}
 #rcarte{position:fixed;inset:0;z-index:25;display:flex;align-items:center;justify-content:center;background:rgba(20,14,34,.55)}
 #rcarte .c{background:#2E2448;border-radius:22px;padding:18px 18px 16px;width:min(360px,88vw);color:#F7EFDF;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.6);animation:rpop .35s cubic-bezier(.2,1.4,.4,1)}
@@ -81,6 +91,7 @@ const rchat = mk('', 'rchat'), rchatin = mk('', 'rchatin');
 const panel = mk('', null, 'rpanel');
 const rplace = mk('', 'rplace');
 const rtemps = mk('', 'rtemps', 'chip');
+const rfile = mk('', 'rfile');
 
 function coutHtml(c, res) {
   if (!c) return '';
@@ -124,8 +135,8 @@ const CARTES = {
   nuit: ['a/bat/lanterne.webp', 'La nuit tombe', 'On y voit moins loin. Les feux, les maisons et les lanternes éclairent ton royaume. Certaines nuits, des pillards rôdent.'],
   raid: ['a/ico/defense.webp', 'Des pillards !', 'Ils volent tes réserves et brûlent tes chantiers. Ton héros et ton donjon tirent seuls ; une tour d\'archers et quelques soldats les arrêtent mieux.'],
   caserne: ['a/ico/caserne.webp', 'Ta première caserne', 'Touche-la pour former des soldats. Ton armée suit ton héros partout. Les lanciers arrêtent les cavaliers, les cavaliers fondent sur les archers, les archers usent les lanciers.'],
-  soldat: ['a/ico/drapeau.webp', 'Le drapeau', 'Touche le drapeau, puis un endroit de la carte : ton armée y marche et attaque tout ce qu\'elle trouve. Touche-le encore pour la rappeler.'],
-  ordre: ['a/ico/objectifs.webp', 'Donner un ordre', 'Touche une de tes recrues, puis un lieu : un arbre ou un rocher, elle y récolte ; un chantier, elle le bâtit ; une tour, un archer s\'y poste ; ailleurs, elle garde l\'endroit.'],
+  soldat: ['a/ico/drapeau.webp', 'Le drapeau', 'Touche le drapeau, puis un endroit de la carte : ton armée y marche en rangs, la tient et attaque tout ce qui approche. Touche-le encore pour la rappeler.'],
+  ordre: ['a/ico/objectifs.webp', 'Donner un ordre', 'Touche une de tes recrues, puis un lieu : un arbre ou un rocher, elle y récolte ; un chantier, elle le bâtit ; une de tes tours, les soldats y montent et tirent à l\'abri ; ton héros, ils le suivent ; ailleurs, ils gardent l\'endroit et attaquent ce qui approche. Avec plusieurs soldats, choisis lesquels et combien dans le bandeau.'],
   cor: ['a/ico/combat.webp', 'Le cor de guerre', 'Dix minutes ont passé : l\'impôt et les formations vont deux fois plus vite. C\'est le moment de frapper.'],
   subite: ['a/ico/combat.webp', 'Mort subite', 'Quinze minutes : les donjons s\'effritent. Le plus abîmé tombera le premier. Attaque, ou répare… en tenant bon !'],
   siege: ['a/bat/catapulte.webp', 'L\'atelier de siège', 'Il construit des catapultes : lentes et fragiles, mais elles abattent murs et donjons de loin. Garde-les derrière tes soldats.'],
@@ -172,7 +183,7 @@ export function initRoyaume(etat, envoi) {
 }
 
 export function montrerUI(on) {
-  [rhud, rjour, robj, rbar, rchat].forEach(e => e.classList.toggle('hidden', !on));
+  [rhud, rjour, robj, rbar, rchat, rfile].forEach(e => e.classList.toggle('hidden', !on));
   if (!on) rcarte.classList.add('hidden');
   document.getElementById('rmsg').style.display = D.mode === 'campagne' ? 'none' : '';
   if (on && D.mode !== 'campagne') { D.objI = null; let vu = false; try { vu = localStorage.getItem('exr-duel-but') === '1'; } catch (e) {} if (!vu) setTimeout(() => { if (D.actif) aideBut(); }, 900); }
@@ -222,6 +233,7 @@ export function recevoirEvt(m) {
   if (m.t === 'fini' && mien && !m.releve) toast(BAT[m.type].nom + (m.niv > 1 ? ' niveau ' + m.niv : '') + ' terminé' + (BAT[m.type].nom.endsWith('e') && m.type !== 'atelier' ? 'e' : ''), 2.2);
   const snd2 = (k, v, x, y) => { if (typeof snd === 'function') snd(k, v, x, y); };
   if (m.t === 'tir') { (D.fleches || (D.fleches = [])).push({ a: m.a, b: m.b, t: 0 }); snd2('arc', .25, m.a[0], m.a[1]); D.h.forEach(H => { if (H && Math.hypot(H.sx - m.a[0], H.sy - 60 - m.a[1]) < 40) H.atkT = .45; }); return; }
+  if (m.t === 'garnison' && mien) { snd2('porte-ferme', .35); if (!D.garnVue) { D.garnVue = 1; toast('Ils montent dans la tour : à l\'abri, ils tirent d\'en haut', 2.6); } return; }
   if (m.t === 'soldat' && mien) { toast(UNITES[m.type].nom + ' prêt : il suit ton héros', 1.8); snd2('epee', .4); D.nbSoldats = (D.nbSoldats || 0) + 1; if (D.nbSoldats === 2) setTimeout(() => carte('soldat'), 600); if (D.nbSoldats === 4) setTimeout(() => carte('ordre'), 600); }
   if (m.t === 'herosTombe') { toast(mien ? 'Ton héros est tombé ! Il se relève au donjon dans 10 s' : 'Le héros adverse est tombé !', 2.6); snd2('mort', .6); }
   if (m.t === 'herosRevient' && mien) toast('Ton héros se relève', 1.6);
@@ -329,6 +341,7 @@ export function majHud() {
   const html = ['bois', 'pierre', 'or'].map(k => `<div class="chip"><img src="${ICO[k]}" alt="">${Math.floor(r[k])}</div>`).join('') +
     `<div class="chip"><img src="a/ico-recrue.webp" alt="">${pop}/${cap}</div>`;
   if (rhud.innerHTML !== html) rhud.innerHTML = html;
+  majFile();
 }
 function majJour() {
   let tps = '';
@@ -339,9 +352,50 @@ function majJour() {
     const cor = t >= COR; if (rjour.classList.contains('cor') !== cor) rjour.classList.toggle('cor', cor);
   }
   if (phaseDuJour(D.tt || 0).nuit && !D.nuitVue) { D.nuitVue = true; setTimeout(() => carte('nuit'), 500); }
-  const p = phaseDuJour(D.tt || 0);
-  const s = Math.ceil(p.reste), txt = (p.nuit ? '🌙 aube dans ' : '☀️ nuit dans ') + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + tps;
-  if (rjour.textContent !== txt) rjour.textContent = txt;
+  const p = phaseDuJour(D.tt || 0), camp = D.mode === 'campagne';
+  const s = Math.ceil(resteReel(D.tt || 0, camp)), txt = (p.nuit ? '🌙 aube dans ' : '☀️ nuit dans ') + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + tps;
+  if (!rjour.firstChild || rjour.firstChild.nodeName !== 'SPAN') { rjour.innerHTML = '<span></span><button id="rnuit">🌙 Lancer la nuit</button>'; document.getElementById('rnuit').onclick = lancerNuit; }
+  const sp = rjour.firstChild; if (sp.textContent !== txt) sp.textContent = txt;
+  // en campagne, le joueur prêt peut lancer la nuit tout de suite (comme dans Thronefall)
+  const bn = document.getElementById('rnuit'), voir = camp && !p.nuit && p.x < 95 - 14 && !(D.camp && D.camp.feu === false);
+  if (bn.hidden === voir) bn.hidden = !voir;
+  const sur = D.nuitSur && performance.now() - D.nuitSur < 3000, lib = sur ? 'Sûr ? Touche encore' : '🌙 Lancer la nuit';
+  if (bn.textContent !== lib) { bn.textContent = lib; bn.classList.toggle('sur', !!sur); }
+}
+function lancerNuit(e) {
+  if (e) e.stopPropagation();
+  if (!(D.nuitSur && performance.now() - D.nuitSur < 3000)) { D.nuitSur = performance.now(); return; }
+  D.nuitSur = 0; envoyer({ t: 'nuit' }); toast('Le soleil se couche… Les villageois rentrent dormir.', 2.6);
+}
+
+// la file de formation : le portrait de chaque recrue, l'anneau doré qui se remplit, le nombre qui attend
+const PORTRAITS = {};
+export function portrait(type) {
+  const p = moi(), teinte = p ? HEROS[p.heros].teinte : 'bleu', k = type + '-' + teinte;
+  if (PORTRAITS[k]) return PORTRAITS[k];
+  const n = type === 'vil' ? 'vil/01-repos' : type === 'catapulte' ? 'bat/catapulte' : SPR[type] ? SPR[type].a(teinte) : 'duel/troupe-' + type + '-' + teinte, im = IMG[n];
+  if (!im || !im.width) { if (!im) charge(n); return 'a/ico-recrue.webp'; }
+  const cw = type === 'vil' ? im.width / 4 : type === 'catapulte' ? im.width : im.width / 8, ch = type === 'vil' ? im.height / 8 : type === 'catapulte' ? im.height : im.height / (SHEETS[n] || 7);
+  const t = document.createElement('canvas'); t.width = Math.ceil(cw); t.height = Math.ceil(ch); const x = t.getContext('2d'); x.drawImage(im, 0, 0, cw, ch, 0, 0, cw, ch);
+  const d = x.getImageData(0, 0, t.width, t.height).data; let x0 = t.width, y0 = t.height, x1 = 0, y1 = 0;
+  for (let yy = 0; yy < t.height; yy++) for (let xx = 0; xx < t.width; xx++) if (d[(yy * t.width + xx) * 4 + 3] > 40) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
+  if (x1 <= x0) return 'a/ico-recrue.webp';
+  // le haut du corps (la tête et le buste), sauf pour la catapulte qu'on montre entière
+  const hh = type === 'catapulte' ? y1 - y0 : Math.min(y1 - y0, (x1 - x0) * 1.15), cx = (x0 + x1) / 2, side = Math.max(hh, type === 'catapulte' ? x1 - x0 : 0) * 1.08;
+  const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d');
+  g.drawImage(t, cx - side / 2, y0 - side * .04, side, side, 0, 0, 96, 96);
+  return PORTRAITS[k] = c.toDataURL();
+}
+function majFile() {
+  const j = D.vous, L = [];
+  for (const f of ((D.S.formU || [])[j] || [])) L.push({ type: f[0], t: f[1], T: (UNITES[f[0]] || {}).t || 10 });
+  for (const t of (D.S.form && D.S.form[j]) || []) L.push({ type: 'vil', t, T: VIL_T });
+  // regroupées par type, la première de chaque type montre son avancement
+  const G2 = new Map();
+  for (const f of L) { const g = G2.get(f.type); if (!g) G2.set(f.type, { n: 1, t: f.t, T: f.T }); else { g.n++; if (f.t < g.t) g.t = f.t; } }
+  let h = '';
+  for (const [type, g] of G2) { const pc = Math.round(Math.max(0, Math.min(1, 1 - g.t / g.T)) * 20) * 5; h += `<div class="fi" style="--p:${pc}%"><img src="${portrait(type)}" alt=""><s>${Math.ceil(g.t)} s</s>${g.n > 1 ? `<b>×${g.n}</b>` : ''}</div>`; }
+  if (rfile.innerHTML !== h) rfile.innerHTML = h;
 }
 
 // ---------------------------------------------------------------- panneaux
@@ -384,12 +438,23 @@ export function voler(k, x, y, n) {
   }, q * 70);
 }
 // le bandeau qui reste affiché tant qu'une recrue attend sa destination
+function choixIds(c) { const L = c.tous.filter(o => c.types.has(o.type)); c.max = L.length; c.n = Math.max(1, Math.min(c.n, L.length)); c.ids = L.slice(0, c.n).map(o => o.id); }
+const NOMS_P = { lancier: 'Lanciers', archer: 'Archers', cavalier: 'Cavaliers', catapulte: 'Catapultes' };
 function bandeauChoix() {
   let el = document.getElementById('rchoix');
   if (!D.choix) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'rchoix'; document.body.appendChild(el); }
   const c = D.choix;
-  el.innerHTML = c.vil ? '<b>Où l\'envoyer ?</b> Touche un 🌲 arbre, un 🪨 rocher, un ⛏️ filon ou un 🔨 chantier. Touche ton donjon pour le laisser choisir seul.' : `<b>${c.ids.length > 1 ? c.ids.length + ' soldats' : 'Soldat'} : où ?</b> Touche un lieu à garder, ou une tour pour y poster un archer.`;
+  if (c.vil) el.innerHTML = '<b>Où l\'envoyer ?</b> Touche un 🌲 arbre, un 🪨 rocher, un ⛏️ filon ou un 🔨 chantier. Touche ton donjon pour le laisser choisir seul.';
+  else {
+    const parType = {}; for (const o of c.tous) parType[o.type] = (parType[o.type] || 0) + 1;
+    const ty = Object.keys(parType);
+    el.innerHTML = `<b>${c.ids.length > 1 ? c.ids.length + ' soldats' : '1 soldat'} : où ?</b> Touche un lieu à garder, une de tes tours pour y monter, ou ton héros pour qu'ils te suivent.`
+      + (ty.length > 1 ? `<div class="chips">${ty.map(t => `<button data-ty="${t}" class="${c.types.has(t) ? 'on' : ''}"><img src="${portrait(t)}" alt="" style="width:22px;height:22px;border-radius:50%;vertical-align:middle"> ${NOMS_P[t] || UNITES[t].nom} ${parType[t]}</button>`).join('')}</div>` : '')
+      + (c.max > 1 ? `<div class="nb"><button data-d="-1">−</button><b>${c.n} / ${c.max}</b><button data-d="1">+</button></div>` : '');
+    el.querySelectorAll('[data-ty]').forEach(x => x.onclick = e => { e.stopPropagation(); const t = x.dataset.ty; if (c.types.has(t)) { if (c.types.size > 1) c.types.delete(t); } else c.types.add(t); c.n = 999; choixIds(c); bandeauChoix(); });
+    el.querySelectorAll('[data-d]').forEach(x => x.onclick = e => { e.stopPropagation(); c.n += +x.dataset.d; choixIds(c); bandeauChoix(); });
+  }
   const b = document.createElement('button'); b.textContent = 'Annuler'; b.onclick = e => { e.stopPropagation(); D.choix = null; bandeauChoix(); }; el.appendChild(b);
 }
 function rafraichirPanel() { if (D.ui === 'vil') menuVillageois(); else if (D.ui === 'bat' && D.sel) menuBatiment(D.sel); else if (D.ui === 'cons') menuConstruire(); }
@@ -473,20 +538,26 @@ function menuBatiment(id) {
   if ((b.type === 'caserne' || b.type === 'siege') && b.niv >= 1) {
     const siege = b.type === 'siege', max = siege ? MAX_SIEGE : armeeMax(D.S, D.vous), nb = [...(D.uni || new Map()).values()].filter(u => u.j === D.vous && !UNITES[u.type].heros && !!UNITES[u.type].siege === siege).length;
     const file = ((D.S.formU || [])[D.vous] || []);
-    h += `<p>${siege ? `Engins de siège : ${nb}/${max} (ils ne comptent pas dans l'armée)` : `Armée : ${nb} soldat${nb > 1 ? 's' : ''} (maximum ${max}, plus avec le donjon)`}${file.length ? ' · en formation : ' + file.map(f => UNITES[f[0]].nom.toLowerCase()).join(', ') : ''}.</p><div class="act">`;
+    h += `<p>${siege ? `Engins de siège : ${nb}/${max} (ils ne comptent pas dans l'armée)` : `Armée : ${nb} soldat${nb > 1 ? 's' : ''} (maximum ${max}, plus avec le donjon)`}.</p>${file.length ? `<div class="garn"><span>En formation :</span>${file.map(f => `<img src="${portrait(f[0])}" alt="${UNITES[f[0]].nom}">`).join('')}</div>` : ''}<div class="act">`;
     for (const t of b.type === 'siege' ? ['catapulte'] : RECRUES) { const U = UNITES[t], c = coutU(t), ok = !U.niv || b.niv >= U.niv; h += `<button class="btn" data-u="${t}" ${ok && peutPayer(r, c) && nb < max ? '' : 'disabled'}>${ok ? '' : '🔒 '}${U.nom} ${coutHtml(c, r)}</button>`; }
     h += '</div>';
     if (b.type === 'caserne') h += (b.niv < 3 ? `<p>${b.niv < 2 ? 'Archers : caserne niveau 2. ' : ''}Cavaliers : caserne niveau 3.</p>` : '') + '<p>Les lanciers arrêtent les cavaliers, les cavaliers fondent sur les archers, les archers usent les lanciers. Ton armée suit ton héros ; avec le drapeau, elle marche seule.</p>';
     else h += '<p>' + UNITES.catapulte.texte + '</p>';
   }
+  if (b.type === 'tour' && b.j === D.vous && b.niv >= 1 && b.ch == null) {
+    const gar = [...(D.uni || new Map()).values()].filter(u => u.j === D.vous && u.etat === 3 && Math.hypot(u.x - centreBat(b).x, u.y - centreBat(b).y) < 8), pl = placesTour(b);
+    h += `<p><b>Garnison : ${gar.length}/${pl}</b> · à l'abri, ils tirent du haut de la tour${b.niv >= 2 ? ' (en plus de son archer)' : ''}. Les archers y sont les plus utiles.</p><div class="garn">${gar.map(u => `<img src="${portrait(u.type)}" alt="">`).join('')}${'<i></i>'.repeat(Math.max(0, pl - gar.length))}</div>`;
+    h += gar.length ? `<div class="act"><button class="btn sec" id="rsort">⬇️ Faire descendre la garnison</button></div>` : '<p style="opacity:.75">Pour y poster des soldats : touche-les, puis touche cette tour.</p>';
+  }
+  if (b.type === 'tour' && b.niv >= 2 && (b.arch || 1) < 2) h += `<div class="act"><button class="btn sec" id="rrenf" ${peutPayer(r, RENFORT) ? '' : 'disabled'}>🏹 Poster un 2e archer en renfort ${coutHtml(RENFORT, r)}</button></div>`;
   const vv = valeurVente(b, monHeros());
   const sur = D.venteSur === b.id && performance.now() - D.venteT < 3000, libV = b.ch != null && !b.niv ? 'Annuler le chantier' : 'Vendre';
   if (vv) h += `<div class="act vente"><button class="btn vend${sur ? ' sur' : ''}" id="rvend">${sur ? 'Sûr ? Touche encore' : libV} <span class="cout">${Object.entries(vv).filter(([, n]) => n > 0).map(([k, n]) => `<span><img src="${ICO[k]}" alt="">+${n}</span>`).join('') || '<span>+0</span>'}</span></button></div><p class="pvente">${b.ch != null && !b.niv ? 'Tout ce que tu as payé te revient.' : 'Rapporte la moitié de ce qu\'il a coûté' + (b.pv < (b.max || B.pv[Math.max(0, b.niv - 1)]) * .98 ? ', moins s\'il est abîmé' : '') + ', et libère la place.'}</p>`;
-  if (b.type === 'tour' && b.niv >= 2 && (b.arch || 1) < 2) h += `<div class="act"><button class="btn sec" id="rrenf" ${peutPayer(r, RENFORT) ? '' : 'disabled'}>🏹 Poster un 2e archer en renfort ${coutHtml(RENFORT, r)}</button></div>`;
   ouvrirPanel(h, 'bat');
   const a = document.getElementById('ramel'); if (a) a.onclick = () => envoyer({ t: 'amel', id: b.id });
   const v = document.getElementById('rbvil'); if (v) v.onclick = () => menuVillageois();
   const rf = document.getElementById('rrenf'); if (rf) rf.onclick = () => envoyer({ t: 'renfort', id: b.id });
+  const so = document.getElementById('rsort'); if (so) so.onclick = () => { envoyer({ t: 'sortie', id: b.id }); toast('La garnison descend et rejoint ton héros', 2); };
   // vendre en deux touches, pour ne jamais vendre par mégarde
   const vd = document.getElementById('rvend');
   if (vd) vd.onclick = () => {
@@ -580,11 +651,17 @@ function toucher(sx, sy) {
   // une de mes recrues sous le doigt ? (villageois ou soldat, au plus près)
   let rec = null, bd = 46;
   for (const v of D.vil.values()) if (v.j === D.vous) { const d = Math.hypot(v.x - w.x, v.y - 45 - w.y); if (d < bd) { bd = d; rec = { id: v.id, x: v.x, y: v.y, vil: true }; } }
-  for (const u of (D.uni || new Map()).values()) if (u.j === D.vous) { const d = Math.hypot(u.x - w.x, u.y - 45 - w.y); if (d < bd) { bd = d; rec = { id: u.id, x: u.x, y: u.y, vil: false }; } }
+  for (const u of (D.uni || new Map()).values()) if (u.j === D.vous && u.etat !== 3) { const d = Math.hypot(u.x - w.x, u.y - 45 - w.y); if (d < bd) { bd = d; rec = { id: u.id, x: u.x, y: u.y, vil: false }; } }
   if (rec) {
     // les soldats voisins viennent avec (même groupe)
     rec.ids = [rec.id];
-    if (!rec.vil) for (const u of D.uni.values()) if (u.j === D.vous && u.id !== rec.id && UNITES[u.type].siege === UNITES[D.uni.get(rec.id).type].siege && Math.hypot(u.x - rec.x, u.y - rec.y) < 170) rec.ids.push(u.id);
+    if (!rec.vil) {
+      // le groupe : les soldats rangés autour de celui qu'on a touché, du plus proche au plus loin
+      const t0 = D.uni.get(rec.id), siege = !!UNITES[t0.type].siege, L = [];
+      for (const u of D.uni.values()) if (u.j === D.vous && u.etat !== 3 && !!UNITES[u.type].siege === siege && Math.hypot(u.x - rec.x, (u.y - rec.y) * 1.2) < 330) L.push({ id: u.id, type: u.type, d: Math.hypot(u.x - rec.x, u.y - rec.y) });
+      L.sort((a, b) => a.d - b.d);
+      rec.tous = L; rec.types = new Set(L.map(o => o.type)); rec.n = L.length; choixIds(rec);
+    }
     D.choix = rec; fermerPanel(); bandeauChoix();
     if (typeof snd === 'function') snd('touche', .4); carte('ordre');
     return;
@@ -657,6 +734,8 @@ function eclats(x, y, k) {
 }
 function anneauChoix(x, y, r) { ctx.save(); ctx.strokeStyle = '#FFE2A8'; ctx.lineWidth = 4; ctx.setLineDash([10, 7]); ctx.lineDashOffset = -G.t * 30; ctx.beginPath(); ctx.ellipse(x, y + 2, r, r * .4, 0, 0, 7); ctx.stroke(); ctx.restore(); }
 function dessinerVil(v, col) {
+  // endormi à la maison : seulement quelques « z » qui montent
+  if (v.etat === 3) { const t = (G.t * .5 + v.id * .37) % 1; ctx.save(); ctx.globalAlpha = .75 * (1 - t); ctx.font = `bold ${16 + t * 10}px Trebuchet MS, sans-serif`; ctx.fillStyle = '#E8E0FF'; ctx.textAlign = 'center'; ctx.fillText('z', v.x + t * 18, v.y - 60 - t * 50); ctx.restore(); return; }
   shadow(v.x, v.y, 40);
   if (D.choix && D.choix.ids.includes(v.id)) anneauChoix(v.x, v.y, 30);
   ctx.save(); ctx.globalAlpha = .5; ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(v.x, v.y + 2, 22, 8, 0, 0, 7); ctx.stroke(); ctx.restore();
@@ -700,10 +779,12 @@ function dessinerBat(b, col) {
   if (b.niv > 0 && b.pv < BAT[b.type].pv[lvl] * .5) { const t = G.t * 1.5 + b.id; for (let k = 0; k < 3; k++) { const f = (t + k / 3) % 1; ctx.fillStyle = `rgba(70,60,60,${.35 * (1 - f)})`; ctx.beginPath(); ctx.arc(c.x - 20 + Math.sin(t + k) * 12, c.y - w * .55 - f * 90, 14 + f * 22, 0, 7); ctx.fill(); } }
   if (b.niv > 0 && b.pv < BAT[b.type].pv[lvl]) bar(c.x, c.y - w * .8, 80, b.pv / BAT[b.type].pv[lvl], b.j === D.vous ? '#7BC86C' : '#E8573E');
   if (b.ch != null && b.chT) bar(c.x, c.y - (b.niv ? w * .75 : 170), 70, 1 - b.ch / b.chT, '#F0A25A');
-  if (b.type === 'tour' && b.niv >= 2) {
-    const p = D.joueurs[b.j], sh = 'duel/troupe-archer-' + (p ? HEROS[p.heros].teinte : 'bleu'), top = c.y + 30 - w * (b.niv === 2 ? .93 : 1.0);
-    if (IMG[sh] && IMG[sh].width) for (let k = 0; k < (b.arch || 1); k++) drawCell(sh, 0, 0, c.x + (k ? 22 : (b.arch > 1 ? -18 : 0)), top, .5 * .85 / .74 * .74);
-    else charge(sh);
+  if (b.type === 'tour' && b.niv >= 1 && b.ch == null) {
+    const p = D.joueurs[b.j], te = p ? HEROS[p.heros].teinte : 'bleu', top = c.y + 30 - w * (b.niv === 1 ? 1.02 : b.niv === 2 ? .93 : 1.0);
+    const L = []; if (b.niv >= 2) for (let k = 0; k < (b.arch || 1); k++) L.push('archer');
+    for (const u of (D.uni || new Map()).values()) if (u.etat === 3 && u.j === b.j && Math.hypot(u.x - c.x, u.y - c.y) < 8) L.push(u.type);
+    const pas = L.length > 1 ? Math.min(24, (b.niv === 1 ? 46 : 60) / (L.length - 1)) : 0;
+    L.forEach((t, k) => { const sh = 'duel/troupe-' + (SPR[t] && t !== 'cavalier' ? t : 'lancier') + '-' + te; if (IMG[sh] && IMG[sh].width) drawCell(sh, 0, 0, c.x + (k - (L.length - 1) / 2) * pas, top + (k % 2) * 3, .5 * .85); else charge(sh); });
   }
   if (b.niv > 0 && !B.decor) { const fx = c.x + cote * w * .35; ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(fx, c.y - 40); ctx.lineTo(fx, c.y - 84); ctx.lineTo(fx - cote * 30, c.y - 74); ctx.lineTo(fx, c.y - 64); ctx.fill(); }
 }
@@ -790,6 +871,7 @@ export function dessinerTrace() {
 }
 
 function dessinerUnite(u, mort) {
+  if (u.etat === 3 && !mort) return;
   const p = D.joueurs[u.j], teinte = p ? HEROS[p.heros].teinte : 'rouge';
   if (D.choix && D.choix.ids.includes(u.id)) anneauChoix(u.x, u.y, 30);
   if (u.type === 'catapulte') {
