@@ -8,6 +8,7 @@ import { dirCol } from './monde.js';
 
 let D = null, envoyer = null, ui = null;
 const snd2 = (k, v, x, y) => { if (typeof snd === 'function') snd(k, v, x, y); };
+const vibrer = () => { try { return localStorage.getItem('exr-vibre') !== '0'; } catch (e) { return true; } };
 
 // ---------------------------------------------------------------- styles
 const css = document.createElement('style');
@@ -112,6 +113,12 @@ function evt2(m) {
   if (m.t2 === 'forge') toast('🔨 La forge du hameau se rallume : Brun s\'y met à l\'ouvrage', 3);
   if (m.t2 === 'puits') toast('Les villageois creusent un puits au cœur du hameau', 2.6);
   if (m.t2 === 'repli') toast('☀️ L\'aube : les assaillants se replient', 2.6);
+  if (m.t2 === 'bilan') {
+    const L = [`⚔️ <b>${m.tues}</b> assaillant${m.tues > 1 ? 's' : ''} abattu${m.tues > 1 ? 's' : ''} sur ${m.total}`, m.perdus ? `🏚️ <b>${m.perdus}</b> bâtiment${m.perdus > 1 ? 's' : ''} perdu${m.perdus > 1 ? 's' : ''}` : '🏰 Aucun bâtiment perdu', m.or ? `💰 <b>+${m.or}</b> or d'impôt ce matin` : ''].filter(Boolean);
+    if (navigator.vibrate && vibrer()) navigator.vibrate([30, 60, 30]);
+    montrer({ k: 'Aube du jour ' + m.jour, titre: m.etoile ? '⭐ Nuit parfaite !' : m.tues >= m.total ? 'La nuit est tenue' : 'Tu as tenu jusqu\'à l\'aube', texte: L.join('<br>') + (m.etoile ? `<br><span style="color:#FFD25A">Une étoile de plus : ${m.etoiles} ⭐ en tout.</span>` : ''), bouton: 'Au travail !',
+      apres: () => { const me = D.h && D.h[D.vous]; if (me && m.or) voler('or', me.x, me.y - 120, Math.min(8, Math.ceil(m.or / 4))); snd2('bourse', .7); } });
+  }
   if (m.t2 === 'alerte') { toast(m.ch >= 8 ? '🌙 Cette nuit, les Écorcheurs viendront. Rentre au hameau !' : m.ch <= 3 ? '🌙 Cette nuit, des pillards rôdent. Garde ton hameau !' : '🌙 Cette nuit, les hommes du baron attaquent. Prépare la défense !', 4); snd2('cloche', .6); }
   if (m.t2 === 'vague') {
     setTimeout(() => montrerCarte('raid'), 1500);
@@ -161,13 +168,22 @@ export function dessinerLimite(vx0, vy0, vx1, vy1) {
   ctx.beginPath(); ctx.ellipse(L.x, L.y, L.rx + 10, L.ry + 10, 0, 0, 7); ctx.setLineDash([26, 22]); ctx.lineDashOffset = -G.t * 12; ctx.strokeStyle = 'rgba(255,226,168,.45)'; ctx.lineWidth = 5; ctx.stroke();
   ctx.restore();
 }
-export function avancerCampagne(dt) { if (D.limT > 0) D.limT -= dt; avancerBadruk(dt); }
+export function avancerCampagne(dt) { if (D.limT > 0) D.limT -= dt; avancerBadruk(dt); majBoutonRuine(); }
 
 // ---------------------------------------------------------------- décor de la campagne
 // les errants autour de leurs feux, la ruine du donjon, les ponts effondrés
 export function dessinCampagne(L, vis, voit) {
   if (!D.camp) return;
   dessinerBadruk(L);
+  dessinerRuine(L, vis);
+  dessinerBannieres(L, vis);
+  const Mo = D.camp.monture;
+  if (Mo && !Mo.pris && vis(Mo.x, Mo.y) && voit(Mo.x, Mo.y)) L.push([Mo.y, () => {
+    const sh = 'duel/troupe-cavalier-vert';
+    if (IMG[sh] && IMG[sh].width) { shadow(Mo.x, Mo.y, 64); drawCell(sh, 2, 0, Mo.x, Mo.y, .5 * .85); } else if (!IMG[sh]) charge1(sh);
+    const me = D.h[D.vous];
+    if (me && Math.hypot(me.x - Mo.x, me.y - Mo.y) < 700) { const y = Mo.y - 125 - Math.abs(Math.sin(G.t * 3)) * 6; ctx.save(); ctx.font = 'bold 15px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; const t = '🐴 Un cheval sellé ?', w = ctx.measureText(t).width + 24; ctx.fillStyle = 'rgba(35,26,54,.88)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(Mo.x - w / 2, y - 22, w, 30, 10) : ctx.rect(Mo.x - w / 2, y - 22, w, 30); ctx.fill(); ctx.fillStyle = '#F7D9A8'; ctx.fillText(t, Mo.x, y - 2); ctx.restore(); }
+  }]);
   const E = D.camp.errants || [];
   LIEUX.errants.forEach((p, i) => {
     if (!E[i] || !vis(p.x, p.y) || !voit(p.x, p.y)) return;
@@ -179,6 +195,53 @@ export function dessinCampagne(L, vis, voit) {
       if (me && Math.hypot(me.x - p.x, me.y - p.y) < 520) { const y = p.y - 105 - Math.abs(Math.sin(G.t * 3)) * 6; ctx.fillStyle = 'rgba(35,26,54,.86)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(p.x - 104, y - 26, 148, 30, 10) : ctx.rect(p.x - 104, y - 26, 148, 30); ctx.fill(); ctx.fillStyle = '#F7D9A8'; ctx.font = 'bold 14px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Approche-toi', p.x - 30, y - 6); }
     }]);
   });
+}
+// la vague de la nuit qui vient : des bannières rouges là où elle entrera, et son nombre
+export function prochaineAttaque() { return D && D.camp && D.camp.prochaine; }
+function dessinerBannieres(L, vis) {
+  const P = prochaineAttaque(); if (!P || !vis(P.x, P.y)) return;
+  L.push([P.y, () => {
+    for (let k = -1; k <= 1; k++) {
+      const x = P.x + k * 90, y = P.y + Math.abs(k) * 24, w = Math.sin(G.t * 4 + k) * 6;
+      ctx.save(); ctx.strokeStyle = '#3A2A1A'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 150); ctx.stroke();
+      ctx.fillStyle = '#B3262B'; ctx.beginPath(); ctx.moveTo(x, y - 150); ctx.quadraticCurveTo(x + 40, y - 140 + w, x + 78, y - 128 + w); ctx.lineTo(x + 6, y - 96); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#E8C66A'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+    }
+    const txt = '⚔️ ' + P.n + (P.j === -1 ? ' pillards' : ' assaillants') + ' cette nuit';
+    ctx.save(); ctx.font = 'bold 18px Trebuchet MS, sans-serif'; const tw = ctx.measureText(txt).width + 26, y = P.y - 190;
+    ctx.fillStyle = 'rgba(90,16,20,.9)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(P.x - tw / 2, y - 24, tw, 34, 12) : ctx.rect(P.x - tw / 2, y - 24, tw, 34); ctx.fill();
+    ctx.fillStyle = '#FFE2A8'; ctx.textAlign = 'center'; ctx.fillText(txt, P.x, y - 1); ctx.restore();
+  }]);
+}
+// la ruine à relever : un anneau doré qui respire et une bulle « Touche-moi » ; près d'elle, un gros bouton
+function ruineAFaire() { if (!D.camp || !D.camp.ruine || !D.S || D.camp.feu === false) return null; const b = donjonDe(D.S, D.vous); return b && b.ch == null ? b : null; }
+function dessinerRuine(L, vis) {
+  const b = ruineAFaire(); if (!b) return; const c = centreBat(b); if (!vis(c.x, c.y)) return;
+  L.push([c.y + 200, () => {
+    const t = G.t, k = (t * .8) % 1;
+    ctx.save(); ctx.strokeStyle = `rgba(255,210,90,${.8 * (1 - k)})`; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(c.x, c.y + 40, 200 + k * 60, (200 + k * 60) * .5, 0, 0, 7); ctx.stroke(); ctx.restore();
+    const y = c.y - 260 - Math.abs(Math.sin(t * 3)) * 10, txt = '👆 Touche la ruine pour la relever';
+    ctx.save(); ctx.font = 'bold 17px Trebuchet MS, sans-serif'; const w = ctx.measureText(txt).width + 28;
+    ctx.fillStyle = 'rgba(35,26,54,.9)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(c.x - w / 2, y - 26, w, 36, 12) : ctx.rect(c.x - w / 2, y - 26, w, 36); ctx.fill();
+    ctx.strokeStyle = '#FFD25A'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#FFE2A8'; ctx.textAlign = 'center'; ctx.fillText(txt, c.x, y - 2); ctx.restore();
+  }]);
+}
+function majBoutonRuine() {
+  let el = document.getElementById('cruine');
+  const b = ruineAFaire(), me = D.h && D.h[D.vous], c = b && centreBat(b);
+  const voir = b && me && Math.hypot(me.x - c.x, me.y - c.y) < 520 && !document.querySelector('.rpanel:not(.hidden)');
+  if (!voir) { if (el) el.style.display = 'none'; return; }
+  if (!el) {
+    el = document.createElement('button'); el.id = 'cruine'; el.className = 'btn';
+    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 88px);z-index:6;font-size:18px;padding:12px 20px;box-shadow:0 6px 18px rgba(0,0,0,.45);animation:rpouls 1.4s ease-in-out infinite';
+    const st = document.createElement('style'); st.textContent = '@keyframes rpouls{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.06)}}'; document.head.appendChild(st);
+    el.onclick = () => { const bb = ruineAFaire(); if (!bb) return; envoyer({ t: 'amel', id: bb.id }); el.style.display = 'none'; };
+    document.body.appendChild(el);
+  }
+  const r = (D.S.res && D.S.res[D.vous]) || { bois: 0 }, ok = r.bois >= 40;
+  const txt = ok ? '🔨 Relever le donjon · 40 bois' : `🪵 Il faut 40 bois (tu en as ${Math.floor(r.bois)})`;
+  if (el.textContent !== txt) el.textContent = txt;
+  el.disabled = !ok; el.style.display = '';
 }
 // le donjon du joueur : une ruine tant qu'il n'est pas relevé ; celui d'en face : le château de Corvin, puis le repaire
 export function imageDonjon(j, nv) {
@@ -197,9 +260,10 @@ export function feuAllume() { return !D.camp || D.camp.feu !== false; }
 export function pause() {
   envoyer({ t: 'pause', on: true });
   let el = document.getElementById('cpause'); if (!el) { el = document.createElement('div'); el.id = 'cpause'; document.body.appendChild(el); }
-  el.innerHTML = `<div class="c"><h2>Pause</h2><p style="opacity:.8">${nomChapitre(D.ch)} — ${(CHAPITRES[D.ch] || { titre: 'Ton fief' }).titre}</p><button class="btn" id="cpr">Reprendre</button><button class="btn sec" id="cpo" style="background:#45386A;color:#F7EFDF">Objectifs</button><button class="btn sec" id="cpq" style="background:#7A2E2E;color:#F7EFDF">Sauvegarder et quitter</button></div>`;
+  el.innerHTML = `<div class="c"><h2>Pause</h2><p style="opacity:.8">${nomChapitre(D.ch)} — ${(CHAPITRES[D.ch] || { titre: 'Ton fief' }).titre}</p><button class="btn" id="cpr">Reprendre</button><button class="btn sec" id="cpo" style="background:#45386A;color:#F7EFDF">Objectifs</button><button class="btn sec" id="cpv" style="background:#45386A;color:#F7EFDF">📳 Vibrations : ${vibrer() ? 'oui' : 'non'}</button><button class="btn sec" id="cpq" style="background:#7A2E2E;color:#F7EFDF">Sauvegarder et quitter</button></div>`;
   el.classList.remove('hidden');
   document.getElementById('cpr').onclick = () => { el.classList.add('hidden'); envoyer({ t: 'pause', on: false }); };
+  document.getElementById('cpv').onclick = e => { const on = !vibrer(); try { localStorage.setItem('exr-vibre', on ? '1' : '0'); } catch (x) {} e.target.textContent = '📳 Vibrations : ' + (on ? 'oui' : 'non'); if (on && navigator.vibrate) navigator.vibrate(30); };
   document.getElementById('cpo').onclick = () => { el.classList.add('hidden'); envoyer({ t: 'pause', on: false }); if (ui && ui.objectifs) ui.objectifs(); };
   document.getElementById('cpq').onclick = () => { el.classList.add('hidden'); if (ui && ui.quitter) ui.quitter(); };
 }
@@ -227,6 +291,7 @@ export function fermerTout() { for (const id of ['crecit', 'cpause', 'cfin']) { 
 // ---------------------------------------------------------------- Badruk (le secret de la campagne)
 { const i = new Image(); i.onload = () => { IMG.badruk = i; }; i.src = 'a/badruk.webp'; if (typeof SHEETS !== 'undefined') SHEETS.badruk = 7; }
 function badrukEvt(m) {
+  if (m.genre === 'bourse') { snd2('decouverte', .8); }
   if (m.e === 'vient') { D.badruk = { x: m.x, y: m.y, etat: 'vient', t: 0, dir: 0, anim: 0 }; if (!D.badrukVu) toast('Quelqu\'un approche…', 2); else toast('Badruk est dans les parages…', 2.2); snd2('carte', .4); return; }
   const B = D.badruk || (D.badruk = { x: m.x || 0, y: m.y || 0, dir: 0, anim: 0 }); B.t = 0;
   if (m.e === 'parle') {

@@ -20,8 +20,11 @@ export const UNITES = {
   sergent: { nom: 'Sergent du baron', pv: 95, deg: 10, portee: 64, cd: 1.1, vit: 135 },
   capitaine: { nom: 'Capitaine du baron', pv: 260, deg: 16, portee: 70, cd: 1.1, vit: 135 },
   arbaletrier: { nom: 'Arbalétrier', pv: 48, deg: 9, portee: 380, cd: 1.6, vit: 135 },
+  // la faune de la campagne : elle reste chez elle, charge qui s'approche, et rapporte de l'or
+  sanglier: { nom: 'Sanglier', pv: 55, deg: 7, portee: 58, cd: 1.0, vit: 175, bete: true, or: 5 },
+  ours: { nom: 'Ours', pv: 200, deg: 15, portee: 66, cd: 1.3, vit: 140, bete: true, or: 14 },
 };
-export const TYPES_U = ['lancier', 'archer', 'pillard', 'cavalier', 'catapulte', 'pillardArcher', 'chefPillard', 'corvin', 'elia', 'brun', 'aldric', 'sergent', 'capitaine', 'arbaletrier'];
+export const TYPES_U = ['lancier', 'archer', 'pillard', 'cavalier', 'catapulte', 'pillardArcher', 'chefPillard', 'corvin', 'elia', 'brun', 'aldric', 'sergent', 'capitaine', 'arbaletrier', 'sanglier', 'ours'];
 export const RECRUES = ['lancier', 'archer', 'cavalier'];
 // qui bat qui : les lanciers arrêtent les cavaliers, les cavaliers fondent sur les archers, les archers usent les lanciers
 const RANG = { lancier: 0, sergent: 0, cavalier: 1, archer: 2, arbaletrier: 2, catapulte: 3 };
@@ -145,7 +148,7 @@ function frappe(S, cible, deg, j, evts, type) {
   // campagne : chaque soldat du baron abattu lâche un peu d'or (comme dans l'ancienne campagne)
   if (cible.pv <= 0 && S.mode === 'campagne' && cible.j === 1 && j === 0 && !cible.paye) { cible.paye = 1; const n = cible.type === 'capitaine' ? 8 : cible.type === 'corvin' ? 40 : 3; S.res[0].or += n; evts.push({ t: 'butin', j, n, x: Math.round(cible.x), y: Math.round(cible.y) }); }
   if (cible.pv <= 0 && cible.j === -1 && j >= 0) {
-    const n = cible.type === 'chefPillard' ? 20 : 5; S.res[j].or += n; evts.push({ t: 'butin', j, n, x: Math.round(cible.x), y: Math.round(cible.y) });
+    const n = UNITES[cible.type].or || (cible.type === 'chefPillard' ? 20 : 5); S.res[j].or += n; evts.push({ t: 'butin', j, n, x: Math.round(cible.x), y: Math.round(cible.y) });
     // le dernier garde d'un camp tombé : le butin du camp revient au vainqueur
     const g = cible.garde; if (g && S.camps && S.camps[g.f] && !S.unites.some(u => u !== cible && u.pv > 0 && u.garde && u.garde.f === g.f)) { S.camps[g.f] = 0; S.res[j].or += 25; evts.push({ t: 'camp', j, f: g.f, n: 25 }); }
   }
@@ -285,6 +288,21 @@ export function pasCombat(S, carte, grille, dt, heros, evts) {
     } else if (u.raid != null) { const c = centreBat(donjonDe(S, u.raid)); ordre = c; aggro = 320; }
     else if (u.repli) { ordre = u.repli; aggro = 150; }
     else { ordre = u.garde; aggro = 260; }
+    // une bête ne quitte pas son gîte : elle charge ce qui s'approche, puis revient flâner
+    if (U.bete) {
+      const g = u.gite || u.garde, e0 = plusProche(u, ennemis(S, u.j), 240);
+      if (e0 && Math.hypot(e0.x - g.x, e0.y - g.y) < 480) {
+        if (!u.fonce) { u.fonce = 1; evts.push({ t: 'grogne', type: u.type, x: Math.round(u.x), y: Math.round(u.y) }); }
+        const dist = d2(u, e0);
+        if (dist <= R) { u.etat = 2; u.dir = dirCol(e0.x - u.x, e0.y - u.y); if (u.cd <= 0) { u.cd = U.cd; u.frappe = .35; frappe(S, e0, U.deg, u.j, evts, u.type); } continue; }
+        marcheU(S, u, e0, R * .6, dt, grille, carte, U.vit); continue;
+      }
+      u.fonce = 0;
+      u.flane = (u.flane || 0) - dt;
+      if (u.flane <= 0 || !u.but) { u.flane = 4 + (u.id % 5); const a = (u.id * 2.39 + S.t * .37) % 6.28, r = 60 + (u.id * 37 + Math.floor(S.t)) % 110; u.but = { x: g.x + Math.cos(a) * r, y: g.y + Math.sin(a) * r * .7 }; }
+      if (Math.hypot(u.x - u.but.x, u.y - u.but.y) > 30) marcheU(S, u, u.but, 20, dt, grille, carte, U.vit * .35); else u.etat = 0;
+      continue;
+    }
     // une cible vivante près de moi (ou de mon point d'ordre) ; la catapulte vise d'abord les bâtiments
     let e = U.siege ? cibleBat(u, S, u.j, R + 40) : null;
     if (!e) e = plusProche(u, ennemis(S, u.j), Math.max(R, aggro));

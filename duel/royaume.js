@@ -14,26 +14,27 @@ css.textContent = `
 #rhud .chip{font-size:16px}
 #rhud .chip img{width:24px;height:24px}
 #rjour{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 96px);z-index:5;pointer-events:none;font-size:14px}
-#robj{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 132px);z-index:5;font-size:14px;max-width:min(260px,62vw);cursor:pointer;text-align:left;line-height:1.25}
-@media (max-width:600px){#robj{max-width:min(260px,calc(100vw - 152px))}}
+#robj{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 132px);z-index:5;font-size:15px;max-width:min(300px,70vw);cursor:pointer;text-align:left;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:600px){#robj{max-width:calc(100vw - 84px)}}
 #rbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 14px);display:flex;gap:10px;z-index:6}
 #rbar .btn{margin:0;font-size:18px;padding:10px 18px}
 @media (max-width:420px){#rbar{gap:7px;width:max-content;max-width:98vw}#rbar .btn{white-space:nowrap;font-size:16px;padding:9px 12px}#rbar .btn.ico{padding:3px 6px}#rbar .btn.ico img{width:34px;height:34px}}
 @media (max-width:350px){#rbar{gap:5px}#rbar .btn{font-size:14px;padding:8px 9px}}
 #rbar .btn.sec{background:#45386A;color:#F7EFDF}
-.rpanel .act.vente{margin-top:10px;border-top:1px dashed rgba(0,0,0,.18);padding-top:10px}.rpanel .btn.vend{background:#8A5A2B;color:#F7EFDF}.rpanel .btn.vend.sur{background:#C0392B}.rpanel .pvente{font-size:13px;opacity:.75;margin-top:4px}
+.rpanel .act.vente{margin-top:10px;border-top:1px dashed rgba(0,0,0,.18);padding-top:10px}.rpanel .btn.vend{background:#8A5A2B;color:#F7EFDF}.rpanel .btn.vend.sur{background:#C0392B}.rpanel .pvente{font-size:14px;opacity:.75;margin-top:4px}
 .rpanel{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 76px);width:min(520px,94vw);max-height:58vh;overflow-y:auto;background:rgba(35,26,54,.95);border-radius:20px;padding:14px 16px;z-index:7;color:#F7EFDF;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .vole{position:fixed;left:0;top:0;width:28px;height:28px;z-index:40;pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}
 #rchoix{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 82px);z-index:9;width:min(440px,92vw);box-sizing:border-box;background:rgba(35,26,54,.94);border:2px solid #FFD25A;border-radius:16px;padding:10px 12px;color:#F7EFDF;font-size:15px;line-height:1.3;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.5)}
 #rchoix b{color:#FFE2A8}#rchoix button{display:block;margin:8px auto 0;border:0;border-radius:12px;background:#45386A;color:#F7EFDF;font-size:15px;padding:7px 18px}
 .rpanel h3{margin:0 0 6px;font-size:20px;color:#FFE2A8;padding-right:44px}
 .rpanel .rx{position:sticky;float:right;top:0;margin:-4px -6px 0 8px;width:40px;height:40px;border-radius:50%;border:0;background:#45386A;color:#F7EFDF;font-size:20px;font-weight:700;cursor:pointer;z-index:2}
-.rpanel p{margin:4px 0;font-size:14px;color:#D9CCE8}
+.rpanel p{margin:4px 0;font-size:16px;line-height:1.35;color:#D9CCE8}
+.rpanel p.pli{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;position:relative}.rpanel p.pli.ouvert{display:block}.rpanel p.pli:not(.ouvert){padding-right:20px}.rpanel p.pli:not(.ouvert)::after{content:'▾';position:absolute;right:2px;bottom:0;color:#FFD25A;font-weight:700}
 .rpanel .bl{display:flex;align-items:center;gap:10px;padding:8px;border-radius:14px;background:#2E2448;margin:6px 0;cursor:pointer;border:2px solid transparent;width:100%;font:inherit;color:inherit;text-align:left}
 .rpanel .bl:disabled{opacity:.45;cursor:not-allowed}
 .rpanel .bl img{width:62px;height:50px;object-fit:contain;flex:none}
-.rpanel .bl b{display:block;font-size:16px}.rpanel .bl small{font-size:12px;opacity:.85}
-.rpanel .cout{display:inline-flex;gap:8px;font-weight:700;font-size:14px}.rpanel .cout span{display:inline-flex;align-items:center;gap:3px}.rpanel .cout img{width:18px;height:18px}
+.rpanel .bl b{display:block;font-size:17px}.rpanel .bl small{font-size:14px;opacity:.85}
+.rpanel .cout{display:inline-flex;gap:8px;font-weight:700;font-size:15px}.rpanel .cout span{display:inline-flex;align-items:center;gap:3px}.rpanel .cout img{width:18px;height:18px}
 .rpanel .cout .manque{color:#FF9C8A}
 .btn .cout .manque{background:#7A1E14;color:#FFF3E6;border-radius:8px;padding:0 5px}
 .rpanel .btn:disabled{opacity:.6;filter:grayscale(.35);cursor:not-allowed}
@@ -42,7 +43,7 @@ css.textContent = `
 .rpanel .pm{display:flex;align-items:center;gap:8px}.rpanel .pm button{width:40px;height:40px;border-radius:12px;border:0;background:#45386A;color:#F7EFDF;font-size:22px;font-weight:700;cursor:pointer}
 .rpanel .pm b{min-width:26px;text-align:center;font-size:20px}
 .rpanel .act{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.rpanel .act .btn{margin:0;font-size:16px;padding:9px 16px;white-space:normal;display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;max-width:100%;height:auto;line-height:1.3}
+.rpanel .act .btn{margin:0;font-size:17px;padding:10px 16px;min-height:48px;white-space:normal;display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;max-width:100%;height:auto;line-height:1.3}
 .rpanel .act .btn.sec{background:#45386A;color:#F7EFDF}
 .rpanel .barre{height:8px;border-radius:4px;background:#45386A;overflow:hidden;margin:6px 0}.rpanel .barre i{display:block;height:100%;background:#F0A25A}
 #rplace{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 14px);display:flex;gap:8px;z-index:7;flex-wrap:wrap;justify-content:center;width:min(560px,96vw)}
@@ -59,7 +60,7 @@ css.textContent = `
 #rbar .btn.ico.on{background:#F0A25A}
 #rtemps{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 236px);z-index:5;font-size:15px;font-weight:700;pointer-events:none}
 @media (min-width:601px){#rtemps{top:calc(env(safe-area-inset-top) + 130px)}}
-#rjour{display:flex;align-items:center;gap:8px}#rjour button{pointer-events:auto;border:0;border-radius:12px;background:#45386A;color:#F7EFDF;font:700 13px Trebuchet MS,sans-serif;padding:5px 9px}#rjour button.sur{background:#C0392B}
+#rbar #rnuit{background:#2E2A5A;color:#FFE2A8;white-space:nowrap;position:relative;min-width:50px;padding-left:10px;padding-right:10px}#rbar #rnuit.sur{background:#C0392B;color:#fff}#rbar #rnuit i{position:absolute;right:-6px;top:-8px;background:#C8282E;color:#fff;font:800 12px Trebuchet MS,sans-serif;font-style:normal;border-radius:10px;padding:2px 6px;border:2px solid #FFE2A8}
 #rfile{position:fixed;left:10px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:5;display:flex;gap:6px;pointer-events:none;flex-wrap:wrap;max-width:70vw}
 #rfile .fi{position:relative;width:52px;height:52px;border-radius:50%;background:conic-gradient(#FFD25A var(--p,0%),rgba(35,26,54,.88) 0);display:grid;place-items:center;box-shadow:0 3px 8px rgba(0,0,0,.45)}
 #rfile .fi.att{background:rgba(35,26,54,.88)}
@@ -67,7 +68,9 @@ css.textContent = `
 #rfile .fi b{position:absolute;right:-4px;bottom:-4px;background:#FFD25A;color:#231A36;border-radius:10px;font:800 13px Trebuchet MS,sans-serif;padding:1px 6px}
 #rfile .fi s{position:absolute;left:50%;top:-14px;transform:translateX(-50%);text-decoration:none;color:#FFE2A8;font:700 12px Trebuchet MS,sans-serif;text-shadow:0 1px 2px #000}
 #rchoix .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0 4px}#rchoix .chips button{margin:0;padding:5px 10px;font-size:14px;border-radius:12px;background:#45386A;opacity:.55}#rchoix .chips button.on{opacity:1;background:#6A55A0;box-shadow:0 0 0 2px #FFD25A inset}
-#rchoix .nb{display:flex;align-items:center;justify-content:center;gap:10px;margin:2px 0 6px}#rchoix .nb button{margin:0;width:38px;height:34px;padding:0;font-size:20px}#rchoix .nb b{min-width:64px}
+#resc{position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom) + 90px);z-index:6;display:flex;flex-direction:column;gap:8px}#resc button{width:54px;height:54px;border-radius:16px;border:2px solid rgba(255,226,168,.5);background:rgba(35,26,54,.9);color:#FFE2A8;font:800 20px Trebuchet MS,sans-serif;position:relative;box-shadow:0 3px 8px rgba(0,0,0,.45)}#resc button.on{border-color:#FFD25A;background:#6A55A0}#resc button span{position:absolute;right:-6px;top:-6px;background:#FFD25A;color:#231A36;border-radius:10px;font-size:12px;padding:1px 6px}
+#rchoix .l2{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;margin:6px 0 2px}#rchoix .esc{font-size:14px;display:inline-flex;align-items:center;gap:5px}#rchoix .esc button{display:inline-block;margin:0;width:38px;height:36px;padding:0;font-size:17px;font-weight:800}#rchoix .esc button.on{background:#6A55A0;box-shadow:0 0 0 2px #FFD25A inset}
+#rchoix .nb{display:inline-flex;align-items:center;gap:8px}#rchoix .nb button{display:inline-block;margin:0;width:38px;height:36px;padding:0;font-size:20px}#rchoix .nb b{min-width:44px}
 .rpanel .garn{display:flex;gap:6px;align-items:center;margin:6px 0}.rpanel .garn img{width:38px;height:38px;border-radius:50%;background:#3B2F57;object-fit:cover}.rpanel .garn i{width:38px;height:38px;border-radius:50%;border:2px dashed rgba(247,239,223,.35);box-sizing:border-box}
 #rtemps.cor,#rjour.cor{background:#7A1E14;color:#FFE2A8}
 #rcarte{position:fixed;inset:0;z-index:25;display:flex;align-items:center;justify-content:center;background:rgba(20,14,34,.55)}
@@ -99,6 +102,7 @@ function coutHtml(c, res) {
 }
 function manque(c, res) { if (!c) return ''; const L = Object.entries(c).filter(([k, v]) => (res[k] || 0) < v).map(([k, v]) => (v - Math.floor(res[k] || 0)) + ' ' + k); return L.length ? `<p class="il-manque">Il te manque ${L.join(', ')}.</p>` : ''; }
 function moi() { return D.joueurs[D.vous]; }
+export function vibre(motif) { try { if (localStorage.getItem('exr-vibre') === '0') return; } catch (e) {} if (navigator.vibrate) try { navigator.vibrate(motif); } catch (e) {} }
 function monHeros() { return moi() ? moi().heros : 'prince'; }
 function mesRes() { return (D.S && D.S.res[D.vous]) || { bois: 0, pierre: 0, or: 0 }; }
 
@@ -124,15 +128,19 @@ const SPR = {
   brun: { a: () => 'forgeron', solo: 'h8', k: .88, nom: 'Brun' },
   aldric: { a: () => 'vieux-capitaine', solo: 'h8', k: .875, nom: 'Aldric' },
   sergent: { a: () => 'sergent', solo: 'sold', k: .76 },
+  sanglier: { a: () => 'sanglier', solo: 'bete', k: .72 },
+  ours: { a: () => 'ours', solo: 'bete', k: .84 },
   capitaine: { a: () => 'capitaine', solo: 'sold', k: .88 },
   arbaletrier: { a: () => 'archerE', solo: 'sold', k: .79 },
 };
 // lignes des planches du solo : soldats (repos 0, course 1-4, attaque 5-6), héros (course 0-3, attaque 4-5)
-const LIGNES = { sold: { repos: [0], course: [1, 2, 3, 4], att: [5, 6, 5] }, h8: { repos: [0], course: [0, 1, 2, 3], att: [4, 5, 5, 4] } };
+const LIGNES = { sold: { repos: [0], course: [1, 2, 3, 4], att: [5, 6, 5] }, h8: { repos: [0], course: [0, 1, 2, 3], att: [4, 5, 5, 4] }, bete: { repos: [0], course: [1, 2, 3], att: [4, 5] } };
 // une carte pour expliquer chaque mécanisme la première fois (principe Mala Luna)
 const CARTES = {
   impot: ['a/ico/coffre.webp', 'L\'impôt de l\'aube', 'À chaque lever du soleil, ton donjon et tes maisons paient de l\'or. Plus de maisons, plus d\'or : c\'est lui qui paie villageois et soldats.'],
   nuit: ['a/bat/lanterne.webp', 'La nuit tombe', 'On y voit moins loin. Les feux, les maisons et les lanternes éclairent ton royaume. Certaines nuits, des pillards rôdent.'],
+  sanglier: ['a/carte-sanglier.webp', 'Le sanglier', 'Il charge qui s\'approche de sa bauge, puis y retourne. Abats-le : il rapporte de l\'or, bien utile au début.'],
+  ours: ['a/carte-ours.webp', 'L\'ours', 'Il garde les coffres des confins. Très solide : viens avec quelques soldats. Il rapporte beaucoup d\'or.'],
   raid: ['a/ico/defense.webp', 'Des pillards !', 'Ils volent tes réserves et brûlent tes chantiers. Ton héros et ton donjon tirent seuls ; une tour d\'archers et quelques soldats les arrêtent mieux.'],
   caserne: ['a/ico/caserne.webp', 'Ta première caserne', 'Touche-la pour former des soldats. Ton armée suit ton héros partout. Les lanciers arrêtent les cavaliers, les cavaliers fondent sur les archers, les archers usent les lanciers.'],
   soldat: ['a/ico/drapeau.webp', 'Le drapeau', 'Touche le drapeau, puis un endroit de la carte : ton armée y marche en rangs, la tient et attaque tout ce qui approche. Touche-le encore pour la rappeler.'],
@@ -161,7 +169,7 @@ export function initRoyaume(etat, envoi) {
   document.getElementById('rdrap').onclick = () => {
     const me = D.h[D.vous];
     if (me && me.drapeau) { envoyer({ t: 'drapeau', rappel: true }); toast('Ton armée revient vers toi', 2); return; }
-    D.drapeauMode = !D.drapeauMode; D.choix = null; document.getElementById('rdrap').classList.toggle('on', D.drapeauMode);
+    D.drapeauMode = !D.drapeauMode; D.choix = null; bandeauChoix(); document.getElementById('rdrap').classList.toggle('on', D.drapeauMode);
     toast(D.drapeauMode ? 'Touche la carte : ton armée y marchera et attaquera tout ce qu\'elle trouve' : 'Drapeau annulé', 2.6);
   };
   // tracé des palissades au doigt
@@ -216,7 +224,7 @@ function unites(L) {
     if (u.pv != null && pv < u.pv) u.touche = .18; // éclat blanc quand il est touché
     u.t0 = now; u.sx = x; u.sy = y; u.dir = dir; u.pv = pv; u.etat = etat;
   }
-  for (const id of [...D.uni.keys()]) if (!vus.has(id)) { const u = D.uni.get(id); if (u.pv <= 30) (D.morts || (D.morts = [])).push({ ...u, t: 0 }); D.uni.delete(id); if (D.choix && D.choix.id === id) D.choix = null; }
+  for (const id of [...D.uni.keys()]) if (!vus.has(id)) { const u = D.uni.get(id); if (u.pv <= 30) (D.morts || (D.morts = [])).push({ ...u, t: 0 }); D.uni.delete(id); if (D.choix && D.choix.id === id) { D.choix = null; bandeauChoix(); } }
 }
 export function recevoirEvt(m) {
   const mien = m.j === D.vous;
@@ -226,13 +234,17 @@ export function recevoirEvt(m) {
   if (m.t === 'fini' && mien && m.type === 'moulin' && m.niv === 1) setTimeout(() => carte('moulin'), 800);
   if (m.t === 'cor') { toast('📯 Le cor de guerre ! Impôt et formations doublés', 3.5); if (typeof snd === 'function') snd('cor', .8); carte('cor'); }
   if (m.t === 'subite') { toast('⚔️ Mort subite : les donjons s\'effritent !', 3.5); if (typeof snd === 'function') snd('cor', .9); carte('subite'); }
-  if (m.t === 'pille' && mien && !(D.pilleT > 0)) { D.pilleT = 4; toast('Les pillards volent tes réserves !', 2); }
+  if (m.t === 'pille' && mien && !(D.pilleT > 0)) { D.pilleT = 4; vibre([40, 30, 40]); toast('Les pillards volent tes réserves !', 2); }
   if (m.t === 'camp') { toast(mien ? 'Camp de pillards abattu : +' + m.n + ' or de butin' : 'Ton adversaire a pillé un camp de pillards', 2.6); if (mien && typeof snd === 'function') snd('bourse', .7); if (D.S && D.S.camps) D.S.camps[m.f] = 0; }
   if (m.t === 'boulet') { (D.boulets || (D.boulets = [])).push({ a: m.a, b: m.b, t: 0 }); if (typeof snd === 'function') snd('palissade', .35, m.a[0], m.a[1]); return; }
   if (m.t === 'fini' && mien && typeof snd === 'function') snd('construit', .6);
   if (m.t === 'fini' && mien && !m.releve) toast(BAT[m.type].nom + (m.niv > 1 ? ' niveau ' + m.niv : '') + ' terminé' + (BAT[m.type].nom.endsWith('e') && m.type !== 'atelier' ? 'e' : ''), 2.2);
   const snd2 = (k, v, x, y) => { if (typeof snd === 'function') snd(k, v, x, y); };
+  // le toucher répond aussi : de courtes vibrations aux moments forts (Android ; l'iPhone ne les permet pas sur le web)
+  const V = { fini: 18, soldat: 12, herosTombe: [90, 60, 90], batTombe: [60, 40, 60], butin: 10, coffre: [20, 40, 20], vente: 15, murTombe: 30 }[m.t];
+  if (V && mien) vibre(V);
   if (m.t === 'tir') { (D.fleches || (D.fleches = [])).push({ a: m.a, b: m.b, t: 0 }); snd2('arc', .25, m.a[0], m.a[1]); D.h.forEach(H => { if (H && Math.hypot(H.sx - m.a[0], H.sy - 60 - m.a[1]) < 40) H.atkT = .45; }); return; }
+  if (m.t === 'grogne') { snd2(m.type === 'ours' ? 'ours' : 'sanglier', m.type === 'ours' ? .7 : .55, m.x, m.y); return; }
   if (m.t === 'garnison' && mien) { snd2('porte-ferme', .35); if (!D.garnVue) { D.garnVue = 1; toast('Ils montent dans la tour : à l\'abri, ils tirent d\'en haut', 2.6); } return; }
   if (m.t === 'soldat' && mien) { toast(UNITES[m.type].nom + ' prêt : il suit ton héros', 1.8); snd2('epee', .4); D.nbSoldats = (D.nbSoldats || 0) + 1; if (D.nbSoldats === 2) setTimeout(() => carte('soldat'), 600); if (D.nbSoldats === 4) setTimeout(() => carte('ordre'), 600); }
   if (m.t === 'herosTombe') { toast(mien ? 'Ton héros est tombé ! Il se relève au donjon dans 10 s' : 'Le héros adverse est tombé !', 2.6); snd2('mort', .6); }
@@ -341,7 +353,7 @@ export function majHud() {
   const html = ['bois', 'pierre', 'or'].map(k => `<div class="chip"><img src="${ICO[k]}" alt="">${Math.floor(r[k])}</div>`).join('') +
     `<div class="chip"><img src="a/ico-recrue.webp" alt="">${pop}/${cap}</div>`;
   if (rhud.innerHTML !== html) rhud.innerHTML = html;
-  majFile();
+  majFile(); if (D.escouades) majEscouades();
 }
 function majJour() {
   let tps = '';
@@ -354,17 +366,19 @@ function majJour() {
   if (phaseDuJour(D.tt || 0).nuit && !D.nuitVue) { D.nuitVue = true; setTimeout(() => carte('nuit'), 500); }
   const p = phaseDuJour(D.tt || 0), camp = D.mode === 'campagne';
   const s = Math.ceil(resteReel(D.tt || 0, camp)), txt = (p.nuit ? '🌙 aube dans ' : '☀️ nuit dans ') + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + tps;
-  if (!rjour.firstChild || rjour.firstChild.nodeName !== 'SPAN') { rjour.innerHTML = '<span></span><button id="rnuit">🌙 Lancer la nuit</button>'; document.getElementById('rnuit').onclick = lancerNuit; }
-  const sp = rjour.firstChild; if (sp.textContent !== txt) sp.textContent = txt;
-  // en campagne, le joueur prêt peut lancer la nuit tout de suite (comme dans Thronefall)
-  const bn = document.getElementById('rnuit'), voir = camp && !p.nuit && p.x < 95 - 14 && !(D.camp && D.camp.feu === false);
-  if (bn.hidden === voir) bn.hidden = !voir;
-  const sur = D.nuitSur && performance.now() - D.nuitSur < 3000, lib = sur ? 'Sûr ? Touche encore' : '🌙 Lancer la nuit';
-  if (bn.textContent !== lib) { bn.textContent = lib; bn.classList.toggle('sur', !!sur); }
+  if (rjour.textContent !== txt) rjour.textContent = txt;
+  // en campagne, le joueur prêt peut lancer la nuit tout de suite (comme dans Thronefall) : le bouton est en bas, sous le pouce
+  let bn = document.getElementById('rnuit');
+  if (!bn) { bn = document.createElement('button'); bn.id = 'rnuit'; bn.className = 'btn sec'; bn.onclick = lancerNuit; rbar.appendChild(bn); }
+  const voir = camp && !p.nuit && p.x < 95 - 14 && !(D.camp && D.camp.feu === false);
+  if ((bn.style.display !== 'none') !== voir) bn.style.display = voir ? '' : 'none';
+  const P = D.camp && D.camp.prochaine, sur = D.nuitSur && performance.now() - D.nuitSur < 3000;
+  const lib = sur ? 'Sûr ?' : '🌙' + (P ? '<i>⚔️' + P.n + '</i>' : '');
+  if (bn.innerHTML !== lib) { bn.innerHTML = lib; bn.classList.toggle('sur', !!sur); bn.setAttribute('aria-label', P ? 'Lancer la nuit : ' + P.n + ' assaillants' : 'Lancer la nuit'); }
 }
 function lancerNuit(e) {
   if (e) e.stopPropagation();
-  if (!(D.nuitSur && performance.now() - D.nuitSur < 3000)) { D.nuitSur = performance.now(); return; }
+  if (!(D.nuitSur && performance.now() - D.nuitSur < 3000)) { D.nuitSur = performance.now(); const P = D.camp && D.camp.prochaine; toast(P ? `Lancer la nuit ? ${P.n} ${P.j === -1 ? 'pillards' : 'assaillants'} viendront. Touche encore 🌙` : 'Lancer la nuit ? Elle sera calme. Touche encore 🌙', 2.6); return; }
   D.nuitSur = 0; envoyer({ t: 'nuit' }); toast('Le soleil se couche… Les villageois rentrent dormir.', 2.6);
 }
 
@@ -420,10 +434,13 @@ function recopie(a, b) {
 function ouvrirPanel(html, ui) {
   html = '<button class="rx" aria-label="Fermer">✕</button>' + html;
   const t = document.createElement('div'); t.innerHTML = html;
+  // les longues explications se replient sur deux lignes : un toucher les déplie (l'essentiel d'abord, le détail sur demande)
+  for (const p of t.querySelectorAll('p')) if (p.textContent.length > 120 && !p.classList.contains('il-manque')) { p.classList.add('pli'); if (D.plis && D.plis.has(p.textContent.slice(0, 50))) p.classList.add('ouvert'); }
   if (D.ui === ui && !panel.classList.contains('hidden') && memeForme(panel, t)) for (let i = 0; i < panel.childNodes.length; i++) recopie(panel.childNodes[i], t.childNodes[i]);
   else panel.innerHTML = html;
   panel.classList.remove('hidden'); D.ui = ui;
   const x = panel.querySelector('.rx'); if (x) x.onclick = e => { e.stopPropagation(); fermerPanel(); };
+  for (const p of panel.querySelectorAll('p.pli')) p.onclick = e => { e.stopPropagation(); const k = p.textContent.slice(0, 50); D.plis = D.plis || new Set(); if (p.classList.toggle('ouvert')) D.plis.add(k); else D.plis.delete(k); };
 }
 export function fermerPanneau() { if (D && D.ui) fermerPanel(); }
 const ouvrirPanelF = Object.assign((h, u) => ouvrirPanel(h, u), { fermer: () => fermerPanel() });
@@ -440,7 +457,30 @@ export function voler(k, x, y, n) {
 // le bandeau qui reste affiché tant qu'une recrue attend sa destination
 function choixIds(c) { const L = c.tous.filter(o => c.types.has(o.type)); c.max = L.length; c.n = Math.max(1, Math.min(c.n, L.length)); c.ids = L.slice(0, c.n).map(o => o.id); }
 const NOMS_P = { lancier: 'Lanciers', archer: 'Archers', cavalier: 'Cavaliers', catapulte: 'Catapultes' };
+// les escouades : des groupes gardés sous un numéro, rappelés d'une touche (à droite, au-dessus des boutons)
+function majEscouades() {
+  let el = document.getElementById('resc');
+  if (!el) { el = document.createElement('div'); el.id = 'resc'; document.body.appendChild(el); }
+  const E = D.escouades || {}, U = D.uni || new Map();
+  let h = '';
+  for (const k of [1, 2, 3]) { const L = (E[k] || []).filter(id => { const u = U.get(id); return u && u.j === D.vous && u.etat !== 3; }); if (L.length) h += `<button data-k="${k}" class="${D.choix && D.choix.esc == k ? 'on' : ''}"><b>${k}</b><span>${L.length}</span></button>`; }
+  if (el.innerHTML !== h) { el.innerHTML = h; el.querySelectorAll('[data-k]').forEach(b => b.onclick = e => { e.stopPropagation(); choisirEscouade(+b.dataset.k); }); }
+  el.style.display = D.actif && h && !D.trace && !D.place ? '' : 'none';
+}
+function choisirEscouade(k) {
+  const U = D.uni || new Map(), L = ((D.escouades || {})[k] || []).map(id => U.get(id)).filter(u => u && u.j === D.vous && u.etat !== 3);
+  if (!L.length) return;
+  const x = L.reduce((a, u) => a + u.x, 0) / L.length, y = L.reduce((a, u) => a + u.y, 0) / L.length;
+  const tous = L.map(u => ({ id: u.id, type: u.type, d: Math.hypot(u.x - x, u.y - y) })).sort((a, b) => a.d - b.d);
+  fermerPanel(); D.drapeauMode = false;
+  D.choix = { id: tous[0].id, x, y, vil: false, tous, types: new Set(tous.map(o => o.type)), n: tous.length, esc: k }; choixIds(D.choix);
+  bandeauChoix(); majEscouades(); vibre(10);
+}
 function bandeauChoix() {
+  // en campagne, le temps ralentit pendant qu'on choisit où envoyer ses soldats (comme dans Bad North)
+  const lent = D.mode === 'campagne' && !!D.choix && !D.choix.vil;
+  if (lent !== !!D.ralentiOn) { D.ralentiOn = lent; envoyer({ t: 'ralenti', on: lent }); }
+  if (D.escouades) majEscouades();
   let el = document.getElementById('rchoix');
   if (!D.choix) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'rchoix'; document.body.appendChild(el); }
@@ -449,11 +489,12 @@ function bandeauChoix() {
   else {
     const parType = {}; for (const o of c.tous) parType[o.type] = (parType[o.type] || 0) + 1;
     const ty = Object.keys(parType);
-    el.innerHTML = `<b>${c.ids.length > 1 ? c.ids.length + ' soldats' : '1 soldat'} : où ?</b> Touche un lieu à garder, une de tes tours pour y monter, ou ton héros pour qu'ils te suivent.`
-      + (ty.length > 1 ? `<div class="chips">${ty.map(t => `<button data-ty="${t}" class="${c.types.has(t) ? 'on' : ''}"><img src="${portrait(t)}" alt="" style="width:22px;height:22px;border-radius:50%;vertical-align:middle"> ${NOMS_P[t] || UNITES[t].nom} ${parType[t]}</button>`).join('')}</div>` : '')
-      + (c.max > 1 ? `<div class="nb"><button data-d="-1">−</button><b>${c.n} / ${c.max}</b><button data-d="1">+</button></div>` : '');
+    el.innerHTML = `<b>${c.ids.length > 1 ? c.ids.length + ' soldats' : '1 soldat'} : où ?</b>${D.mode === 'campagne' ? ' <span title="Le temps ralentit pendant que tu choisis">⏳</span>' : ''} Touche un lieu à garder, une de tes tours, ou ton héros pour qu'ils te suivent.`
+      + (ty.length > 1 ? `<div class="chips">${ty.map(t => `<button data-ty="${t}" class="${c.types.has(t) ? 'on' : ''}"><img src="${portrait(t)}" alt="" style="width:22px;height:22px;border-radius:50%;vertical-align:middle"> ${NOMS_P[t] || UNITES[t].nom.split(' ')[0]} ${parType[t]}</button>`).join('')}</div>` : '')
+      + `<div class="l2">${c.max > 1 ? `<span class="nb"><button data-d="-1" aria-label="Moins">−</button><b>${c.n}/${c.max}</b><button data-d="1" aria-label="Plus">+</button></span>` : ''}<span class="esc">Escouade ${[1, 2, 3].map(k => `<button data-e="${k}" class="${c.esc == k ? 'on' : ''}">${k}</button>`).join('')}</span></div>`;
     el.querySelectorAll('[data-ty]').forEach(x => x.onclick = e => { e.stopPropagation(); const t = x.dataset.ty; if (c.types.has(t)) { if (c.types.size > 1) c.types.delete(t); } else c.types.add(t); c.n = 999; choixIds(c); bandeauChoix(); });
     el.querySelectorAll('[data-d]').forEach(x => x.onclick = e => { e.stopPropagation(); c.n += +x.dataset.d; choixIds(c); bandeauChoix(); });
+    el.querySelectorAll('[data-e]').forEach(x => x.onclick = e => { e.stopPropagation(); (D.escouades || (D.escouades = {}))[x.dataset.e] = [...c.ids]; c.esc = +x.dataset.e; bandeauChoix(); toast('Escouade ' + x.dataset.e + ' : ' + c.ids.length + ' soldat' + (c.ids.length > 1 ? 's' : ''), 1.8); vibre(15); majEscouades(); });
   }
   const b = document.createElement('button'); b.textContent = 'Annuler'; b.onclick = e => { e.stopPropagation(); D.choix = null; bandeauChoix(); }; el.appendChild(b);
 }
@@ -649,9 +690,11 @@ function toucher(sx, sy) {
   if (D.place) { const h = mondeVersHex(w.x, w.y); D.place.q = h.q; D.place.r = h.r; majPlacement(); return; }
   if (D.ui) { fermerPanel(); return; }
   // une de mes recrues sous le doigt ? (villageois ou soldat, au plus près)
-  let rec = null, bd = 46;
-  for (const v of D.vil.values()) if (v.j === D.vous) { const d = Math.hypot(v.x - w.x, v.y - 45 - w.y); if (d < bd) { bd = d; rec = { id: v.id, x: v.x, y: v.y, vil: true }; } }
-  for (const u of (D.uni || new Map()).values()) if (u.j === D.vous && u.etat !== 3) { const d = Math.hypot(u.x - w.x, u.y - 45 - w.y); if (d < bd) { bd = d; rec = { id: u.id, x: u.x, y: u.y, vil: false }; } }
+  // une zone de toucher plus large que le dessin : environ 34 px d'écran autour du corps, quel que soit le zoom
+  const zz = ZOOM * .92 * (D.zk || 1);
+  let rec = null, bd = Math.max(60, 34 / zz);
+  for (const v of D.vil.values()) if (v.j === D.vous && v.etat !== 3) { const d = Math.hypot(v.x - w.x, (v.y - 45 - w.y) * .8); if (d < bd) { bd = d; rec = { id: v.id, x: v.x, y: v.y, vil: true }; } }
+  for (const u of (D.uni || new Map()).values()) if (u.j === D.vous && u.etat !== 3) { const d = Math.hypot(u.x - w.x, (u.y - 45 - w.y) * .8); if (d < bd) { bd = d; rec = { id: u.id, x: u.x, y: u.y, vil: false }; } }
   if (rec) {
     // les soldats voisins viennent avec (même groupe)
     rec.ids = [rec.id];

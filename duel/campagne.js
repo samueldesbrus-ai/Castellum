@@ -144,6 +144,21 @@ export class SalleCampagne {
     S.noeuds.r = carte.rochers.map(() => 30); // une campagne dure : des rochers plus riches
     initCombat(S, carte, { pillards: true });
     this.fort();
+    this.faune();
+  }
+
+  // la faune (comme dans l'ancienne campagne) : des sangliers près de la colline, sources d'or du début,
+  // et des bêtes qui gardent les coffres, des ours dans les confins
+  faune() {
+    const S = this.s, carte = this.carte, C = LIEUX.camp; S.st.faune = 1;
+    // le destrier du père, caché dans une clairière loin du hameau, avec son vieil écuyer
+    if (!S.monture) for (let k = 0; k < 80 && !S.monture; k++) { const a = 2.2 + k * .29, d = 2900 + (k % 7) * 120, x = C.x + Math.cos(a) * d, y = C.y + Math.sin(a) * d * .7; if (x > 300 && y > 300 && x < carte.w - 300 && y < carte.h - 300 && carte.arbres.every(t => Math.hypot(t.x - x, (t.y - y) * 1.3) > 170) && carte.rochers.every(t => Math.hypot(t.x - x, t.y - y) > 170) && (!carte.riviere || distRiviere(carte.riviere, x, y) > 300)) S.monture = { x: Math.round(x), y: Math.round(y), pris: false }; }
+    const libre = (x, y) => x > 200 && y > 200 && x < carte.w - 200 && y < carte.h - 200 && carte.arbres.every(t => Math.hypot(t.x - x, (t.y - y) * 1.3) > 120) && carte.rochers.every(t => Math.hypot(t.x - x, t.y - y) > 130) && (!carte.riviere || distRiviere(carte.riviere, x, y) > 260);
+    const pose = (type, x, y) => { for (let k = 0; k < 14; k++) { const a = k * 2.4, r = k * 40, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r * .7; if (libre(px, py)) { const g = { x: Math.round(px), y: Math.round(py) }; S.unites.push(nouvelle(S, -1, type, g.x, g.y, { garde: g, gite: g })); return; } } };
+    [[1.0, 760], [3.6, 800], [5.9, 920], [2.7, 1080]].forEach(([a, d]) => pose('sanglier', C.x + Math.cos(a) * d, C.y + Math.sin(a) * d * .75));
+    // un coffre sur deux, du plus proche au plus loin (14 au plus) : un sanglier près de la colline, un ours au-delà
+    [...(carte.coffres || [])].sort((a, b) => Math.hypot(a.x - C.x, a.y - C.y) - Math.hypot(b.x - C.x, b.y - C.y)).filter((c, i) => i % 2 === 0).slice(0, 14)
+      .forEach(c => pose(Math.hypot(c.x - C.x, c.y - C.y) > 3500 ? 'ours' : 'sanglier', c.x - 110, c.y + 90));
   }
 
   // le fort du baron : château, tours, palissade de pierre, garnison ; l'avant-poste et les cages
@@ -194,7 +209,7 @@ export class SalleCampagne {
   }
 
   liste() { return [{ heros: 'prince', nom: 'Le Prince', enLigne: true }, { heros: 'corvin', nom: this.s.ch >= 8 ? 'Les Écorcheurs' : 'Baron Corvin', enLigne: true }]; }
-  campInfo() { const S = this.s; return { feu: !!S.st.feu, errants: S.errants, ruine: !!S.ruine, ponts: S.pontsCasses || null, imgDonjon: S.imgDonjon || null, limite: this.limite(), cages: S.cages, forge: !!S.forge, badruk: S.badruk ? { x: Math.round(S.badruk.x), y: Math.round(S.badruk.y), etat: S.badruk.etat } : null }; }
+  campInfo() { const S = this.s; return { monture: S.monture || null, feu: !!S.st.feu, errants: S.errants, ruine: !!S.ruine, ponts: S.pontsCasses || null, imgDonjon: S.imgDonjon || null, limite: this.limite(), cages: S.cages, forge: !!S.forge, prochaine: S.prochaine && !S.prochaine.vide ? { x: S.prochaine.de.x, y: S.prochaine.de.y, n: S.prochaine.types.length, j: S.prochaine.j, types: S.prochaine.types.reduce((o, t) => (o[t] = (o[t] || 0) + 1, o), {}) } : null, badruk: S.badruk ? { x: Math.round(S.badruk.x), y: Math.round(S.badruk.y), etat: S.badruk.etat } : null }; }
   limite() { const L = LIM[this.s.ch]; return L ? { x: LIEUX.camp.x + 900, y: LIEUX.camp.y, rx: L[0], ry: L[1] } : (this.s.ch <= 7 ? { x: 0, y: 0, rx: 0, ry: 0, yMin: 2300 } : null); }
   noeudsChanges() { const L = [], N = this.s.noeuds, base = { a: STOCK.bois, r: STOCK.pierre, f: STOCK.or }; for (const k in N) N[k].forEach((v, i) => { if (v !== base[k]) L.push([k, i, v]); }); return L; }
   etat() { return this.s.joueurs.map(J => [Math.round(J.x), Math.round(J.y), J.dir | 0, J.bouge ? 1 : J.travail ? 2 : 0, ...(J.charge ? [J.charge.bois, J.charge.pierre, J.charge.or] : [0, 0, 0]), Math.round((J.pv == null ? 1 : J.pv / J.pvMax) * 100), Math.ceil(J.mort || 0), J.drapeau ? Math.round(J.drapeau.x) : -1, J.drapeau ? Math.round(J.drapeau.y) : -1]); }
@@ -229,7 +244,10 @@ export class SalleCampagne {
       const dx = J.x - B.x, dy = J.y - B.y, l = Math.hypot(dx, dy) || 1;
       if (l < 130) {
         B.etat = 'parle'; B.t = 0;
-        const o = this.cadeauBadruk(au);
+        S.st.badrukN = (S.st.badrukN || 0) + 1;
+        // la troisième rencontre : un cadeau qui dure, sa vieille bourse qui se remplit seule à chaque aube
+        const o = S.st.badrukN === 3 && !S.st.bourse ? (S.st.bourse = 1, { genre: 'bourse', phrase: 'Trois fois que tu me trouves. Les autres ne me trouvent jamais deux. Tiens, ma vieille bourse.' }) : this.cadeauBadruk(au);
+        if (o.genre === 'bourse') setTimeout(() => this.recit('carte-badruk', 'La bourse de Badruk', '« Trois fois que tu me trouves. Tiens, ma vieille bourse : elle se remplit toute seule, chaque matin. Ne l\'ouvre pas la nuit, elle n\'aime pas ça. » Désormais, chaque aube t\'apporte 10 pièces d\'or de plus.'), 2500);
         if (!S.st.badrukVu) { S.st.badrukVu = 1; this.recit('carte-badruk', 'Badruk', '« Badruk. C\'est mon nom, et le tien n\'a pas d\'importance aujourd\'hui. » Un petit homme à la cape rousse, sorti de nulle part. Il sent la pluie et la cannelle.'); }
         this.envoi({ t: 'evt', t2: 'badruk', e: 'parle', x: Math.round(B.x), y: Math.round(B.y), ...o });
       } else if (B.t > 30) { B.etat = 'part'; B.t = 0; this.envoi({ t: 'evt', t2: 'badruk', e: 'part', rate: 1 }); }
@@ -264,6 +282,7 @@ export class SalleCampagne {
     const S = this.s, J = S.joueurs[0];
     if (m.t === 'in') { const x = +m.x || 0, y = +m.y || 0, l = Math.hypot(x, y); J.ix = l > 1 ? x / l : x; J.iy = l > 1 ? y / l : y; }
     else if (m.t === 'reprendre') { this.pause = Math.max(0, this.pause - 1); this.dernier = performance.now(); }
+    else if (m.t === 'ralenti') { this.ralenti = m.on ? .35 : 1; }
     else if (m.t === 'pause') { this.pauseJoueur = !!m.on; this.dernier = performance.now(); if (m.on) this.sauve(); }
     else if (m.t === 'amel' && S.ruine && donjonDe(S, 0).id === m.id) {
       // relever la ruine : 40 bois, un chantier de 20 s
@@ -289,7 +308,7 @@ export class SalleCampagne {
   }
 
   pas() {
-    const now = performance.now(), dt = Math.min(0.2, (now - this.dernier) / 1000); this.dernier = now;
+    const now = performance.now(), dt = Math.min(0.2, (now - this.dernier) / 1000) * (this.ralenti || 1); this.dernier = now;
     if (this.pause || this.pauseJoueur || this.fini) return;
     if (typeof document !== 'undefined' && document.hidden) return;
     const S = this.s, J = S.joueurs[0];
@@ -310,6 +329,8 @@ export class SalleCampagne {
     const S = this.s, J = S.joueurs[0], carte = this.carte, st = S.st;
     this.badruk(dt);
     for (const e of evts) {
+      if (e.t === 'batTombe' && e.j === 0 && S.vagueEnCours) S.vagueEnCours.perdus++;
+      if (e.t === 'impot' && e.j === 0) { S.impotAube = e.n; if (st.bourse) { S.res[0].or += 10; S.impotAube += 10; this.envoi({ t: 'msg', txt: '👝 La bourse de Badruk : +10 or' }); } }
       if (e.t === 'depot' && e.j === 0) st.bois += e.bois || 0;
       if (e.t === 'impot' && e.j === 0) {
         st.impots = (st.impots || 0) + 1;
@@ -344,6 +365,12 @@ export class SalleCampagne {
       S.vil.push({ id: S.nid++, j: 0, x: p.x + 40, y: p.y + 30, dir: 0, etat: 'repos', tache: null, cible: null, charge: 0, porte: null, t: 0, chantier: null, skin: skinErrant(i) });
       this.envoi({ t: 'evt', t2: 'errant', x: p.x, y: p.y }); this.envoieEco();
     });
+    if (!S.st.faune && S.st) this.faune(); // une partie sauvegardée avant leur retour
+    // le destrier : le prince s'en approche et le monte (il va plus vite pour le reste de la campagne)
+    if (S.monture && !S.monture.pris && !J.mort && Math.hypot(J.x - S.monture.x, (J.y - S.monture.y) * 1.2) < 140) {
+      S.monture.pris = true; J.monture = true; this.envoieEco();
+      this.recit('carte-prince', 'Le destrier de ton père', 'Un vieil écuyer sort de l\'ombre des arbres, tenant par la bride un grand cheval gris. « Je l\'ai caché le jour de l\'incendie, mon prince. Il vous attendait. » Désormais, tu vas plus vite partout.');
+    }
     // la nuit : les attaques selon le chapitre (une nuit sur deux, de plus en plus fortes)
     const cyc = Math.floor(S.t / CYCLE), nuit = S.t % CYCLE >= JOUR;
     if (nuit && S.vague !== cyc) { S.vague = cyc; st.nuits++; this.attaque(cyc); }
@@ -352,8 +379,13 @@ export class SalleCampagne {
       S.retraite = cyc; let n = 0;
       for (const u of S.unites) if ((u.j === 1 && u.ia && !u.garnison) || (u.j === -1 && u.raid != null)) { u.ia = null; u.raid = null; u.repli = S.ch >= 8 ? { ...LIEUX.repaire } : { x: LIEUX.fort.x - 900, y: LIEUX.fort.y + 300 }; n++; }
       if (n) this.envoi({ t: 'evt', t2: 'repli', n });
+      // le bilan de la nuit d'attaque : ce qui est tombé de chaque côté, l'impôt du matin, une étoile si rien n'a été perdu
+      const V = S.vagueEnCours; if (V) { S.vagueEnCours = null; const vivants = V.ids.filter(id => S.unites.some(u => u.id === id && u.pv > 0 && !u.efface)).length; this.envoi({ t: 'evt', t2: 'bilan', tues: V.ids.length - vivants, total: V.ids.length, perdus: V.perdus, or: S.impotAube || 0, etoile: V.perdus === 0, etoiles: (st.etoiles = (st.etoiles || 0) + (V.perdus === 0 ? 1 : 0)), jour: Math.floor(S.t / CYCLE) + 1 }); }
     }
     for (const u of S.unites) if (u.repli) { u.ordre = u.repli; if (Math.hypot(u.x - u.repli.x, u.y - u.repli.y) < 260 || (u.j === -1 && Math.hypot(u.x - J.x, u.y - J.y) > 2600)) u.pv = 0, u.efface = 1; }
+    // le jour, la vague de la nuit qui vient est déjà connue : bannières au bord de la carte, nombre sur le bouton de nuit
+    if (!nuit && this.attaqueProchaine()) { if (!S.prochaine || S.prochaine.cyc !== cyc) { const P = this.planVague(st.nuits + 1); S.prochaine = P ? { cyc, ...P } : { cyc, vide: 1 }; this.envoieEco(); } }
+    else if (!nuit && S.prochaine && S.prochaine.cyc !== cyc) { S.prochaine = null; this.envoieEco(); }
     // au crépuscule, on prévient quand la nuit qui vient sera une nuit d'attaque
     if (!nuit && S.t % CYCLE > JOUR - 25 && S.alerte !== cyc) { S.alerte = cyc; if (this.attaqueProchaine()) this.envoi({ t: 'evt', t2: 'alerte', ch: S.ch }); }
     // réparer un pont : le prince s'en approche avec 60 bois
@@ -395,23 +427,31 @@ export class SalleCampagne {
   }
 
   attaqueProchaine() { const S = this.s, ch = S.ch; if (ch < 2 || ch >= 10) return false; if ((S.st.nuits + 1) % 2 === 1 && ch !== 7) return false; if (ch >= 8) return !!(S.pontsCasses && S.pontsCasses.some(x => !x) && !S.st.repaire); return true; }
-  attaque(cyc) {
-    const S = this.s, ch = S.ch, carte = this.carte;
-    if (ch < 2 || ch >= 10) return;
-    if (S.st.nuits % 2 === 1 && ch !== 7) return; // une nuit sur deux (toutes les nuits pendant le siège du fort)
-    const dj = centreBat(donjonDe(S, 0)), cible = { x: dj.x, y: dj.y };
-    const vague = (j, types, de) => { types.forEach((t, k) => S.unites.push(nouvelle(S, j, t, de.x + (k % 4) * 50, de.y + Math.floor(k / 4) * 50, j === -1 ? { raid: 0 } : { ia: cible }))); this.envoi({ t: 'evt', t2: 'vague', j, n: types.length }); };
-    if (ch <= 3) { const a = Math.random() * Math.PI - Math.PI / 2, n = ch === 2 ? 2 : 3; vague(-1, Array.from({ length: n }, (_, k) => k === 2 ? 'pillardArcher' : 'pillard'), { x: dj.x + 1600 * Math.cos(a), y: Math.max(2600, dj.y + 1100 * Math.sin(a)) }); return; }
+  // la vague de la nuit qui vient, tirée dès le jour pour l'annoncer (d'où elle vient, combien)
+  planVague(k) {
+    const S = this.s, ch = S.ch, dj = centreBat(donjonDe(S, 0));
+    if (ch <= 3) { const a = Math.random() * Math.PI - Math.PI / 2, n = ch === 2 ? 2 : 3; return { j: -1, types: Array.from({ length: n }, (_, i) => i === 2 ? 'pillardArcher' : 'pillard'), de: { x: Math.round(dj.x + 1600 * Math.cos(a)), y: Math.round(Math.max(2600, dj.y + 1100 * Math.sin(a))) } }; }
     if (ch <= 7) {
-      const k = S.st.nuits, n = Math.min(ch >= 7 ? 12 : 9, 2 + (ch - 4) * 2 + Math.floor(k / 6));
-      const types = Array.from({ length: n }, (_, i) => (ch >= 6 && i === 0 ? 'capitaine' : i % 3 === 2 ? 'arbaletrier' : 'sergent'));
-      vague(1, types, { x: LIEUX.fort.x - 1400, y: LIEUX.fort.y + 200 }); return;
+      const n = Math.min(ch >= 7 ? 12 : 9, 2 + (ch - 4) * 2 + Math.floor(k / 6));
+      return { j: 1, types: Array.from({ length: n }, (_, i) => (ch >= 6 && i === 0 ? 'capitaine' : i % 3 === 2 ? 'arbaletrier' : 'sergent')), de: { x: LIEUX.fort.x - 1400, y: LIEUX.fort.y + 200 } };
     }
-    // acte II : les Écorcheurs passent les ponts réparés
     if (S.pontsCasses && S.pontsCasses.some(x => !x) && !S.st.repaire) {
-      const n = Math.min(12, 3 + Math.floor(S.st.nuits / 3));
-      vague(1, Array.from({ length: n }, (_, i) => (i === 0 && ch === 9 ? 'chefPillard' : i % 3 === 2 ? 'pillardArcher' : 'pillard')), { x: LIEUX.repaire.x, y: LIEUX.repaire.y + 500 });
+      const n = Math.min(12, 3 + Math.floor(k / 3));
+      return { j: 1, types: Array.from({ length: n }, (_, i) => (i === 0 && ch === 9 ? 'chefPillard' : i % 3 === 2 ? 'pillardArcher' : 'pillard')), de: { x: LIEUX.repaire.x, y: LIEUX.repaire.y + 500 } };
     }
+    return null;
+  }
+  attaque(cyc) {
+    const S = this.s, ch = S.ch;
+    if (ch < 2 || ch >= 10) { S.prochaine = null; return; }
+    if (S.st.nuits % 2 === 1 && ch !== 7) { S.prochaine = null; return; } // une nuit sur deux (toutes les nuits pendant le siège du fort)
+    const P = S.prochaine && S.prochaine.cyc === cyc && !S.prochaine.vide ? S.prochaine : this.planVague(S.st.nuits); S.prochaine = null;
+    if (!P) return;
+    const dj = centreBat(donjonDe(S, 0)), cible = { x: dj.x, y: dj.y };
+    const ids = [];
+    P.types.forEach((t, k) => { const u = nouvelle(S, P.j, t, P.de.x + (k % 4) * 50, P.de.y + Math.floor(k / 4) * 50, P.j === -1 ? { raid: 0 } : { ia: cible }); S.unites.push(u); ids.push(u.id); });
+    S.vagueEnCours = { ids, perdus: 0, nuit: S.st.nuits };
+    this.envoi({ t: 'evt', t2: 'vague', j: P.j, n: P.types.length });
   }
 
   chapitreSuivant() {

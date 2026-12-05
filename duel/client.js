@@ -4,9 +4,9 @@ import { HEROS, ORDRE_HEROS, TAILLES, VERSION, genCarte, grilleCollisions, pasHe
 import { BAT, capHeros } from './regles.js';
 import { socketLocal } from './local.js';
 import { montrerCarte, initRoyaume, montrerUI, recevoirInit, recevoirEco, recevoirEtat, recevoirEvt, recevoirChat, avancer, listeDessin, dessinerChamps, dessinerGrille, dessinerFantome, dessinerTrace, dessinerFleches, dessinerNuit, sourcesVue, nuitForce, miniCarte, niveauDonjon, traceActif, fermerPanneau } from './royaume.js';
-import { repousseMurs, donjonDe, centreBat } from './regles.js';
+import { repousseMurs, donjonDe, centreBat, phaseDuJour } from './regles.js';
 import { socketCampagne, infoCampagne, aubeDispo, effaceCampagne } from './campagne.js';
-import { initRecit, recevoirCampagne, borne, dessinerLimite, avancerCampagne, dessinCampagne, imageDonjon, positionDonjon, pontCasse, feuAllume, pause as pauseCampagne, brancherUI, fermerTout, nomChapitre, texteObjectif, panneauObjectifs } from './recit.js';
+import { initRecit, recevoirCampagne, borne, dessinerLimite, avancerCampagne, dessinCampagne, imageDonjon, positionDonjon, pontCasse, feuAllume, pause as pauseCampagne, brancherUI, fermerTout, nomChapitre, texteObjectif, panneauObjectifs, prochaineAttaque } from './recit.js';
 
 const Q = new URLSearchParams(location.search);
 const SERVEUR = Q.get('serveur') || (/^(localhost|127\.)/.test(location.hostname) ? 'http://127.0.0.1:8787' : 'https://ex-ruinis.samuel-desbrus.workers.dev');
@@ -80,7 +80,8 @@ css.textContent = `
 .pastille{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:middle}
 #dhud{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 8px);display:flex;gap:6px;align-items:center;z-index:5}
 #dhud .chip{gap:8px}
-#dmini{position:fixed;left:auto;bottom:auto;right:10px;top:calc(env(safe-area-inset-top) + 8px);width:170px;height:auto;border-radius:12px;pointer-events:none;z-index:5}
+#dmini{position:fixed;left:auto;bottom:auto;right:10px;top:calc(env(safe-area-inset-top) + 8px);width:170px;height:auto;border-radius:12px;pointer-events:auto;cursor:pointer;z-index:5;transition:width .2s,height .2s,border-radius .2s}
+#dmini.replie{width:52px!important;height:52px!important;border-radius:50%;object-fit:cover;border:2px solid rgba(255,226,168,.6);box-shadow:0 3px 8px rgba(0,0,0,.45)}
 @media (max-width:600px){#dmini{width:120px;top:calc(env(safe-area-inset-top) + 100px)}}
 `;
 document.head.appendChild(css);
@@ -96,6 +97,10 @@ hud.id = 'dhud'; hud.className = 'hidden';
 hud.innerHTML = '<button class="hbtn" id="dquit" title="Quitter" style="width:auto;padding:0 12px;font-size:15px">✕</button><button class="hbtn" id="dpause" title="Pause" style="width:auto;padding:0 12px;font-size:15px;display:none">⏸</button><div class="chip" id="dinfo"></div>';
 document.body.appendChild(hud);
 const mini = document.createElement('canvas'); mini.id = 'dmini'; mini.width = 340; mini.height = 220; mini.className = 'hidden';
+// la minicarte se replie en petite boussole ronde (repliée d'office sur téléphone) : un toucher l'ouvre ou la referme
+{ let r = null; try { r = localStorage.getItem('exr-mini'); } catch (e) {} if (r === '1' || (r == null && innerWidth < 600)) mini.classList.add('replie'); }
+mini.addEventListener('pointerdown', e => e.stopPropagation());
+mini.addEventListener('click', e => { e.stopPropagation(); const on = mini.classList.toggle('replie'); try { localStorage.setItem('exr-mini', on ? '1' : '0'); } catch (x) {} });
 document.body.appendChild(mini);
 
 const choix = { nom: memo.get('nom', ''), heros: memo.get('heros', 'prince'), taille: 'moyenne', brouillard: true, pillards: true, riviere: true };
@@ -431,6 +436,7 @@ function image(dt) {
     me.ix = v.x; me.iy = v.y;
     if ((v.x || v.y) && !D.bougeait) fermerPanneau(); // le héros repart : le panneau se range
     D.bougeait = !!(v.x || v.y); if (D.bougeait) D.aMarche = true;
+    me.monture = !!(D.mode === 'campagne' && D.camp && D.camp.monture && D.camp.monture.pris);
     pasHeros(me, dt, D.grille, D.carte);
     if (D.S) repousseMurs(D.S, me, D.vous);
     if (D.mode === 'campagne') borne(me);
@@ -442,6 +448,8 @@ function image(dt) {
     me.animT += dt;
   }
   sonsDuel(dt, me);
+  // la première bête croisée : sa carte
+  if (me && D.mode === 'campagne' && D.uni && !D.beteVue) for (const u of D.uni.values()) if ((u.type === 'sanglier' || u.type === 'ours') && Math.hypot(u.x - me.x, u.y - me.y) < 560) { D.beteVue = u.type; montrerCarte(u.type); break; }
   if (me && D.carte.riviere && !D.rivVue && Math.abs(me.y - D.carte.riviere.pts[0].y) < 900) { D.rivVue = true; montrerCarte('riviere'); }
   const now = performance.now();
   const dv = Math.hypot(v.x - D.envoye.x, v.y - D.envoye.y);
@@ -638,6 +646,22 @@ function dessiner() {
     ctx.save(); ctx.translate(VW / 2 + Math.cos(a) * r, VH / 2 + Math.sin(a) * r); ctx.rotate(a);
     ctx.fillStyle = D.joueurs[D.vous] ? HEROS[D.joueurs[D.vous].heros].couleur : '#F0A25A'; ctx.strokeStyle = '#231A36'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-10, -11); ctx.lineTo(-10, 11); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+  // le danger hors de l'écran : d'où viendra la vague (le jour), où sont les assaillants (la nuit)
+  const fleche = (x, y, txt) => {
+    const dx = x - cam.x, dy = y - cam.y; if (Math.abs(dx) * z < VW / 2 - 30 && Math.abs(dy) * z < VH / 2 - 30) return;
+    const a = Math.atan2(dy, dx), mx = VW / 2 - 46, my = VH / 2 - 120, k = Math.min(mx / Math.abs(Math.cos(a) || 1e-6), my / Math.abs(Math.sin(a) || 1e-6)), px = VW / 2 + Math.cos(a) * k, py = VH / 2 + Math.sin(a) * k, pu = 1 + Math.sin(G.t * 6) * .08;
+    ctx.save(); ctx.translate(px, py); ctx.save(); ctx.rotate(a); ctx.scale(pu, pu); ctx.fillStyle = '#C8282E'; ctx.strokeStyle = '#FFE2A8'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(-12, -16); ctx.lineTo(-12, 16); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    if (txt) { ctx.font = 'bold 15px Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(35,26,54,.95)'; ctx.fillStyle = '#FFE2A8'; const ty = Math.sin(a) > .5 ? -26 : 34; ctx.strokeText(txt, 0, ty); ctx.fillText(txt, 0, ty); }
+    ctx.restore();
+  };
+  const P = D.mode === 'campagne' && prochaineAttaque();
+  if (P) fleche(P.x, P.y, '⚔️ ' + P.n);
+  if (phaseDuJour(D.tt || 0).nuit && me) {
+    let best = null, bd = 3200; const dj2 = D.S && D.S.bat && D.S.bat.find(b => b.j === D.vous && b.type === 'donjon'), c2 = dj2 ? centreBat(dj2) : me;
+    for (const u of (D.uni || new Map()).values()) { if (u.j === D.vous || u.type === 'sanglier' || u.type === 'ours' || (u.j === -1 && D.mode !== 'campagne')) continue; const d = Math.min(Math.hypot(u.x - me.x, u.y - me.y), Math.hypot(u.x - c2.x, u.y - c2.y)); if (d < bd) { bd = d; best = u; } }
+    if (best) fleche(best.x, best.y, '');
   }
 }
 
